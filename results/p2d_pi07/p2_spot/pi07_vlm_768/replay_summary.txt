@@ -1,0 +1,18 @@
+/workspace/PyTorchSim/TOGSim/build/bin/Simulator --config /workspace/3-MDP/configs/pytorchsim/p2d_pi07.yml --models_list /tmp/tmppyotw3ra.trace --log_level trace
+cycles: replay 3,303,339 vs original 3,303,339 (identical)
+DRAM requests: Ramulator 51,975,018 reads / 8,469,892 writes; DMA instructions 51,975,018 / 8,469,892 (+0.00%); skipped MOVINs 0
+array busy: 1,233,593 (TOGSim SA active 1,142,826, summed over arrays)
+vector busy: 533,034 (TOGSim 541,761); DMA busy: 3,171,944 (TOGSim 945,376)
+time: array 37.3%, vector 16.1%, exposed_mem 46.5%, other 0.0% of 3,303,338 cycles
+  rd_compulsory             403.6 MB ( 20.9%)
+  rd_intermediate           388.2 MB ( 20.1%)
+  rd_cross_kernel            20.5 MB (  1.1%)
+  rd_partial_sum              2.1 MB (  0.1%)
+  rd_tiling_external        667.1 MB ( 34.5%)
+  rd_tiling_produced        178.3 MB (  9.2%)
+  rd_misaligned               3.5 MB (  0.2%)
+  wr_intermediate           243.7 MB ( 12.6%)
+  wr_output                  19.2 MB (  1.0%)
+  wr_rewrites                 4.7 MB (  0.2%)
+  wr_misaligned               3.4 MB (  0.2%)
+wrote /workspace/3-MDP/results/p2d_pi07/p2_spot/pi07_vlm_768/inst_kernels.csv and inst_traffic.csv

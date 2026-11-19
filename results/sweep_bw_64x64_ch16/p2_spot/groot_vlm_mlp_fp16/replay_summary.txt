@@ -1,0 +1,18 @@
+/workspace/PyTorchSim/TOGSim/build/bin/Simulator --config /workspace/3-MDP/configs/pytorchsim/sweep_bw_64x64_ch16.yml --models_list /tmp/tmpjny7vgx7.trace --log_level trace
+cycles: replay 2,026,931 vs original 2,026,931 (identical)
+DRAM requests: Ramulator 3,856,128 reads / 230,784 writes; DMA instructions 3,856,128 / 230,784 (+0.00%); skipped MOVINs 0
+array busy: 1,776,260 (TOGSim SA active 1,769,472, summed over arrays)
+vector busy: 196,112 (TOGSim 199,708); DMA busy: 860,893 (TOGSim 255,432)
+time: array 87.6%, vector 9.6%, exposed_mem 2.2%, other 0.5% of 2,026,930 cycles
+  rd_compulsory              76.8 MB ( 58.7%)
+  rd_intermediate             5.5 MB (  4.2%)
+  rd_cross_kernel             0.8 MB (  0.6%)
+  rd_partial_sum              0.0 MB (  0.0%)
+  rd_tiling_external          9.5 MB (  7.3%)
+  rd_tiling_produced         27.5 MB ( 21.0%)
+  rd_misaligned               3.3 MB (  2.6%)
+  wr_intermediate             5.5 MB (  4.2%)
+  wr_output                   1.8 MB (  1.4%)
+  wr_rewrites                 0.0 MB (  0.0%)
+  wr_misaligned               0.0 MB (  0.0%)
+wrote /workspace/3-MDP/results/sweep_bw_64x64_ch16/p2_spot/groot_vlm_mlp_fp16/inst_kernels.csv and inst_traffic.csv

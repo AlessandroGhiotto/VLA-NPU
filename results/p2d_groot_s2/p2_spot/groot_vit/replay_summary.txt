@@ -1,0 +1,18 @@
+/workspace/PyTorchSim/TOGSim/build/bin/Simulator --config /workspace/3-MDP/configs/pytorchsim/p2d_groot_s2.yml --models_list /tmp/tmp3x1uanhn.trace --log_level trace
+cycles: replay 1,233,101 vs original 1,233,101 (identical)
+DRAM requests: Ramulator 2,756,344 reads / 590,980 writes; DMA instructions 2,756,344 / 590,980 (+0.00%); skipped MOVINs 0
+array busy: 898,667 (TOGSim SA active 819,221, summed over arrays)
+vector busy: 246,714 (TOGSim 251,782); DMA busy: 635,648 (TOGSim 209,496)
+time: array 72.9%, vector 12.4%, exposed_mem 14.3%, other 0.4% of 1,233,100 cycles
+  rd_compulsory              52.6 MB ( 49.1%)
+  rd_intermediate            21.0 MB ( 19.6%)
+  rd_cross_kernel             4.3 MB (  4.0%)
+  rd_partial_sum              0.0 MB (  0.0%)
+  rd_tiling_external          0.0 MB (  0.0%)
+  rd_tiling_produced          7.3 MB (  6.9%)
+  rd_misaligned               2.9 MB (  2.7%)
+  wr_intermediate            15.7 MB ( 14.7%)
+  wr_output                   2.1 MB (  2.0%)
+  wr_rewrites                 1.0 MB (  1.0%)
+  wr_misaligned               0.0 MB (  0.0%)
+wrote /workspace/3-MDP/results/p2d_groot_s2/p2_spot/groot_vit/inst_kernels.csv and inst_traffic.csv

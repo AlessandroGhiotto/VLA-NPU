@@ -1,0 +1,40 @@
+% !TEX root = ../main.tex
+% π0.7 as a workload: block height is proportional to the number of tokens of each stage
+% (scale: 3.2 cm = 1606 tokens, about half the SmolVLA figure). Numbers: results/p2_workloads/workload_summary.csv.
+% The action-expert width is our assumption (see src/p2_workloads/record_pi07.py).
+\begin{tikzpicture}[
+    font=\footnotesize,
+    blk/.style={draw=#1, fill=#1!18, line width=0.8pt},
+    lab/.style={align=center, inner sep=1pt},
+    arr/.style={-{Stealth[length=2mm]}, line width=0.7pt, draw=black!70},
+  ]
+  \def\h{3.2/1606}   % cm per token
+  % ---- input: one frame at a time
+  \draw[fill=black!8, draw=black!50] (0, 0.55) rectangle ++(0.9, 0.9);
+  \node[lab, above] at (0.45, 1.5) {1 frame\\$448{\times}448$};
+  % ---- vision encoder: 1024 patches
+  \draw[blk=visc] (1.9, 0) rectangle (4.5, 1024*\h);
+  \node[lab] at (3.2, 1.02) {\textbf{Vision encoder}\\(SigLIP, 400M)\\27 layers, $d{=}1152$\\\textbf{1024 tokens}};
+  \draw[visc!80!black, line width=0.7pt] (0, 2.35) -- (0, 2.5) -- node[lab, above] {\textbf{$\times$21} frames: 3 cameras $\times$ 6 history\\+ 3 subgoal images} (4.5, 2.5) -- (4.5, 2.35);
+  \draw[arr] (0.95, 1.0) -- node[lab, above] {\scriptsize $14{\times}14$} node[lab, below] {\scriptsize patches} (1.85, 1.0);
+  % ---- prefix: 3x256 observation + 3x256 subgoal + 64 text + 6 state = 1606 tokens
+  \draw[blk=prec] (6.3, 0) rectangle (8.9, 1606*\h);
+  \node[lab] at (7.6, 1.6) {\textbf{VLM} (Gemma3-4B)\\34 layers\\$d{=}2560$, MLP 10240\\[2pt]\textbf{1606 tokens} =\\768 observation\\+ 768 subgoal\\+ 64 text + 6 state};
+  \draw[arr] (4.5, 0.1) -- node[lab, above] {\scriptsize pool to 256} node[lab, below=1pt] {\scriptsize $6{\times}256$} (6.3, 0.1);
+  \node[lab, anchor=north] (txt) at (7.6, -0.55) {task, subtask, metadata, state};
+  \draw[arr] (txt.north) -- (7.6, 0);
+  % ---- action expert: 50 tokens, 5 steps
+  \draw[blk=denc] (11.0, 0) rectangle (13.6, 50*\h);
+  \node[lab, above] at (12.3, 50*\h+0.95) {\textbf{Action expert} (860M)\\34 layers, $d{=}1024$, MLP 4096\\[2pt]\textbf{50 tokens} (the action chunk)};
+  \draw[arr] (8.9, 0.1) -- node[lab, above] {\scriptsize KV cache} node[lab, below=1pt] {\scriptsize 1606 keys} (11.0, 0.1);
+  \draw[arr, draw=denc!80!black] (13.6, 0.08) -- ++(0.35, 0) -- ++(0, 0.6) -- node[lab, above] {\textbf{$\times$5} denoise steps} ++(-2.95, 0) -- ++(0, -0.3);
+  \node[lab, anchor=north] (noise) at (12.3, -0.55) {noisy actions};
+  \draw[arr] (noise.north) -- (12.3, 0);
+  \draw[arr] (13.95, 0.08) -- (14.6, 0.08) node[lab, right] {50\\actions};
+  % ---- arithmetic intensity row
+  \draw[black!30] (-0.1, -1.15) -- (16.9, -1.15);
+  \node[lab, anchor=west] at (-0.1, -1.5) {FLOP/B (fp32):};
+  \node[lab] at (3.2, -1.5) {\textbf{584}};
+  \node[lab] at (7.6, -1.5) {\textbf{828}};
+  \node[lab] at (12.3, -1.5) {\textbf{23}};
+\end{tikzpicture}

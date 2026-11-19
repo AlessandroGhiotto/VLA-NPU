@@ -1,0 +1,8 @@
+{
+ "layer": "pi07_expert_fold",
+ "config": "/workspace/3-MDP/configs/pytorchsim/sweep_sa_128x128_spad4m.yml",
+ "dtype": "fp32",
+ "outputs": [
+  "B51"
+ ]
+}

@@ -1,0 +1,18 @@
+/workspace/PyTorchSim/TOGSim/build/bin/Simulator --config /workspace/3-MDP/configs/pytorchsim/p2v_64x64_ch16_mt.yml --models_list /tmp/tmpkq_p35tg.trace --log_level trace
+cycles: replay 2,274,249 vs original 2,274,249 (identical)
+DRAM requests: Ramulator 9,898,194 reads / 447,996 writes; DMA instructions 9,898,194 / 447,996 (+0.00%); skipped MOVINs 0
+array busy: 927,181 (TOGSim SA active 827,300, summed over arrays)
+vector busy: 131,636 (TOGSim 134,279); DMA busy: 2,152,170 (TOGSim 646,844)
+time: array 40.8%, vector 5.7%, exposed_mem 53.4%, other 0.1% of 2,274,248 cycles
+  rd_compulsory             273.1 MB ( 82.5%)
+  rd_intermediate            18.8 MB (  5.7%)
+  rd_cross_kernel             3.8 MB (  1.1%)
+  rd_partial_sum              0.1 MB (  0.0%)
+  rd_tiling_external          3.2 MB (  1.0%)
+  rd_tiling_produced          1.3 MB (  0.4%)
+  rd_misaligned              16.3 MB (  4.9%)
+  wr_intermediate            13.5 MB (  4.1%)
+  wr_output                   0.8 MB (  0.2%)
+  wr_rewrites                 0.0 MB (  0.0%)
+  wr_misaligned               0.0 MB (  0.0%)
+wrote /workspace/3-MDP/results/p2v_64x64_ch16_mt/p2_spot/groot_dit/inst_kernels.csv and inst_traffic.csv

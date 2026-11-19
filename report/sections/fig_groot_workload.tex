@@ -1,0 +1,45 @@
+% !TEX root = ../main.tex
+% GR00T N1.7 as a workload: block height is proportional to the number of tokens of each stage
+% (scale: 3.2 cm = 256 tokens, 4x the SmolVLA figure). Numbers: results/p2_workloads/workload_summary.csv.
+\begin{tikzpicture}[
+    font=\footnotesize,
+    blk/.style={draw=#1, fill=#1!18, line width=0.8pt},
+    lab/.style={align=center, inner sep=1pt},
+    arr/.style={-{Stealth[length=2mm]}, line width=0.7pt, draw=black!70},
+  ]
+  \def\h{3.2/256}   % cm per token
+  % ---- input: one camera image at a time (2 cameras)
+  \draw[fill=black!8, draw=black!50] (0, 1.15) rectangle ++(0.9, 0.9);
+  \node[lab, above] at (0.45, 2.1) {1 camera\\$256{\times}256$};
+  % ---- vision encoder: 256 patches
+  \draw[blk=visc] (1.9, 0) rectangle (4.5, 256*\h);
+  \node[lab] at (3.2, 1.6) {\textbf{Vision encoder}\\(Qwen3-VL ViT)\\[2pt]24 layers\\$d{=}1024$, MLP 4096\\[2pt]\textbf{256 tokens}};
+  \draw[visc!80!black, line width=0.7pt] (0, 3.35) -- (0, 3.5) -- node[lab, above] {\textbf{$\times$2} cameras, one image at a time} (4.5, 3.5) -- (4.5, 3.35);
+  \draw[arr] (0.95, 1.6) -- node[lab, above] {\scriptsize $16{\times}16$} node[lab, below] {\scriptsize patches} (1.85, 1.6);
+  % ---- prefix: 2 x 64 image + 21 text = 149 tokens, first 16 of 28 layers
+  \draw[blk=prec] (6.0, 0) rectangle (8.6, 149*\h);
+  \node[lab, above] at (7.3, 149*\h) {\textbf{VLM} (Cosmos-Reason2-2B)\\first 16 of 28 layers\\$d{=}2048$, MLP 6144\\[2pt]\textbf{149 tokens} = 128 image\\+ 21 text};
+  \draw[arr] (4.5, 0.1) -- node[lab, above] {\scriptsize $2{\times}2$ merge} node[lab, below=1pt] {\scriptsize $2{\times}64$} (6.0, 0.1);
+  \draw[arr, dashed] (4.5, 1.0) -- node[lab, above, sloped] {\scriptsize DeepStack} (6.0, 0.9);
+  \node[lab, anchor=north] (txt) at (7.3, -0.55) {task text};
+  \draw[arr] (txt.north) -- (7.3, 0);
+  % ---- VL adapter: 4 self-attention layers on the 149 backbone tokens
+  \draw[blk=conc] (9.6, 0) rectangle (11.0, 149*\h);
+  \node[lab] at (10.3, 0.95) {\textbf{VL}\\\textbf{adapter}\\4 layers\\$d{=}2048$};
+  \draw[arr] (8.6, 0.1) -- (9.6, 0.1);
+  % ---- action head: DiT, 1 state + 40 action tokens, 4 steps
+  \draw[blk=denc] (12.6, 0) rectangle (15.2, 41*\h);
+  \node[lab, above] at (13.9, 41*\h+0.95) {\textbf{Action head} (DiT)\\32 layers, $d{=}1536$, MLP 6144\\[2pt]\textbf{41 tokens} = 40 actions + state};
+  \draw[arr] (11.0, 0.1) -- node[lab, above] {\scriptsize cross-attn.} node[lab, below=1pt] {\scriptsize 149 keys} (12.6, 0.1);
+  \draw[arr, draw=denc!80!black] (15.2, 0.08) -- ++(0.35, 0) -- ++(0, 0.95) -- node[lab, above] {\textbf{$\times$4} denoise steps} ++(-2.95, 0) -- ++(0, -0.3);
+  \node[lab, anchor=north] (noise) at (13.9, -0.55) {noisy actions, state};
+  \draw[arr] (noise.north) -- (13.9, 0);
+  \draw[arr] (15.55, 0.08) -- (16.2, 0.08) node[lab, right] {40\\actions};
+  % ---- arithmetic intensity row
+  \draw[black!30] (-0.1, -1.15) -- (16.9, -1.15);
+  \node[lab, anchor=west] at (-0.1, -1.5) {FLOP/B (fp32):};
+  \node[lab] at (3.2, -1.5) {\textbf{108}};
+  \node[lab] at (7.3, -1.5) {\textbf{75}};
+  \node[lab] at (10.3, -1.5) {\textbf{75}};
+  \node[lab] at (13.9, -1.5) {\textbf{23}};
+\end{tikzpicture}

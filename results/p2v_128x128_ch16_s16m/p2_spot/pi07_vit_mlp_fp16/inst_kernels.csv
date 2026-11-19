@@ -1,0 +1,4 @@
+kernel,operation,class,start,cycles,array,vector,exposed_mem,other,sa_busy,vu_busy,dma_busy,dma_hidden,rd_requests,rd_compulsory,rd_intermediate,rd_cross_kernel,rd_partial_sum,rd_tiling_external,rd_tiling_produced,rd_misaligned,wr_requests,wr_intermediate,wr_output,wr_rewrites,wr_misaligned
+0,addmm,GEMM (linear layers),1,335916,314399,0,20694,823,314399,0,128250,107556,710688,387344,0,0,0,313616,0,9728,278528,275456,3072,0,0
+1,mul_4_mul_2_mul_1_mul_add_1_tanh_mul_3_convert_element_type_3_add_convert_element_type_4_mul_5,"other vector (norms, RoPE, act., copies)",335917,522874,0,473279,49595,0,0,473279,520904,471309,275456,0,275456,0,0,0,0,0,275456,275456,0,0,0
+2,addmm_1,GEMM (linear layers),858791,365999,315291,161,44883,5664,315291,161,286585,241702,1462418,316488,275456,0,0,319560,550912,2,74752,0,73728,0,1024

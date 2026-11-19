@@ -1,0 +1,180 @@
+variant,experiment,config,ratio
+6 params,current,edge_32x32_lpddr5,0.8417
+6 params,current,edge_64x64_lpddr5,1.0158
+6 params,current,extmap_64x64_ch1,0.9613
+6 params,current,extmap_64x64_ch4,1.0188
+6 params,current,sweep_bw_64x64_ch1,0.9594
+6 params,current,sweep_bw_64x64_ch16,0.9558
+6 params,current,sweep_bw_64x64_ch2,1.0339
+6 params,current,sweep_bw_64x64_ch8,0.9738
+6 params,current,sweep_sa_128x128_spad4m,1.0432
+6 params,current,sweep_sa_32x32_spad4m,0.8373
+6 params,smolvla-only,edge_32x32_lpddr5,0.9362
+6 params,smolvla-only,edge_64x64_lpddr5,1.0408
+6 params,smolvla-only,extmap_64x64_ch1,0.989
+6 params,smolvla-only,extmap_64x64_ch4,1.0412
+6 params,smolvla-only,sweep_bw_64x64_ch1,0.9885
+6 params,smolvla-only,sweep_bw_64x64_ch16,1.0203
+6 params,smolvla-only,sweep_bw_64x64_ch2,1.0632
+6 params,smolvla-only,sweep_bw_64x64_ch8,1.0249
+6 params,smolvla-only,sweep_sa_128x128_spad4m,1.0647
+6 params,smolvla-only,sweep_sa_32x32_spad4m,0.9303
+6 params,all,edge_32x32_lpddr5,0.924
+6 params,all,edge_64x64_lpddr5,1.0131
+6 params,all,extmap_64x64_ch1,0.963
+6 params,all,extmap_64x64_ch4,1.0145
+6 params,all,sweep_bw_64x64_ch1,0.9617
+6 params,all,sweep_bw_64x64_ch16,1.005
+6 params,all,sweep_bw_64x64_ch2,1.0347
+6 params,all,sweep_bw_64x64_ch8,1.002
+6 params,all,sweep_sa_128x128_spad4m,1.0379
+6 params,all,sweep_sa_32x32_spad4m,0.918
+6 params,leave-one-config-out,edge_32x32_lpddr5,0.9167
+6 params,leave-one-config-out,edge_64x64_lpddr5,1.0187
+6 params,leave-one-config-out,extmap_64x64_ch1,0.9524
+6 params,leave-one-config-out,extmap_64x64_ch4,1.0178
+6 params,leave-one-config-out,sweep_bw_64x64_ch1,0.9528
+6 params,leave-one-config-out,sweep_bw_64x64_ch16,1.0543
+6 params,leave-one-config-out,sweep_bw_64x64_ch2,1.0314
+6 params,leave-one-config-out,sweep_bw_64x64_ch8,0.9995
+6 params,leave-one-config-out,sweep_sa_128x128_spad4m,1.0474
+6 params,leave-one-config-out,sweep_sa_32x32_spad4m,0.9076
+6 params,leave-one-model-out,edge_32x32_lpddr5,0.7773
+6 params,leave-one-model-out,edge_64x64_lpddr5,0.9536
+6 params,leave-one-model-out,extmap_64x64_ch1,0.9037
+6 params,leave-one-model-out,extmap_64x64_ch4,0.9578
+6 params,leave-one-model-out,sweep_bw_64x64_ch1,0.9006
+6 params,leave-one-model-out,sweep_bw_64x64_ch16,0.9089
+6 params,leave-one-model-out,sweep_bw_64x64_ch2,0.9706
+6 params,leave-one-model-out,sweep_bw_64x64_ch8,0.9059
+6 params,leave-one-model-out,sweep_sa_128x128_spad4m,0.9816
+6 params,leave-one-model-out,sweep_sa_32x32_spad4m,0.773
+6 params,"design check, current fit",p2d_smolvla,0.8935
+6 params,"design check, smolvla-only fit",p2d_smolvla,0.9233
+6 params,"design check, all fit",p2d_smolvla,0.9054
+7 params,smolvla-only,edge_32x32_lpddr5,0.9372
+7 params,smolvla-only,edge_64x64_lpddr5,1.0307
+7 params,smolvla-only,extmap_64x64_ch1,0.9763
+7 params,smolvla-only,extmap_64x64_ch4,1.0338
+7 params,smolvla-only,sweep_bw_64x64_ch1,0.9741
+7 params,smolvla-only,sweep_bw_64x64_ch16,1.0318
+7 params,smolvla-only,sweep_bw_64x64_ch2,1.0495
+7 params,smolvla-only,sweep_bw_64x64_ch8,1.0247
+7 params,smolvla-only,sweep_sa_128x128_spad4m,1.0587
+7 params,smolvla-only,sweep_sa_32x32_spad4m,0.9309
+7 params,all,edge_32x32_lpddr5,0.9255
+7 params,all,edge_64x64_lpddr5,1.0046
+7 params,all,extmap_64x64_ch1,0.9517
+7 params,all,extmap_64x64_ch4,1.0088
+7 params,all,sweep_bw_64x64_ch1,0.9487
+7 params,all,sweep_bw_64x64_ch16,1.0181
+7 params,all,sweep_bw_64x64_ch2,1.0224
+7 params,all,sweep_bw_64x64_ch8,1.003
+7 params,all,sweep_sa_128x128_spad4m,1.0337
+7 params,all,sweep_sa_32x32_spad4m,0.9192
+7 params,leave-one-config-out,edge_32x32_lpddr5,0.9179
+7 params,leave-one-config-out,edge_64x64_lpddr5,1.0088
+7 params,leave-one-config-out,extmap_64x64_ch1,0.9401
+7 params,leave-one-config-out,extmap_64x64_ch4,1.0121
+7 params,leave-one-config-out,sweep_bw_64x64_ch1,0.9386
+7 params,leave-one-config-out,sweep_bw_64x64_ch16,1.1187
+7 params,leave-one-config-out,sweep_bw_64x64_ch2,1.0178
+7 params,leave-one-config-out,sweep_bw_64x64_ch8,1.001
+7 params,leave-one-config-out,sweep_sa_128x128_spad4m,1.043
+7 params,leave-one-config-out,sweep_sa_32x32_spad4m,0.9087
+7 params,leave-one-model-out,edge_32x32_lpddr5,0.779
+7 params,leave-one-model-out,edge_64x64_lpddr5,0.954
+7 params,leave-one-model-out,extmap_64x64_ch1,0.9026
+7 params,leave-one-model-out,extmap_64x64_ch4,0.9597
+7 params,leave-one-model-out,sweep_bw_64x64_ch1,0.8986
+7 params,leave-one-model-out,sweep_bw_64x64_ch16,0.9151
+7 params,leave-one-model-out,sweep_bw_64x64_ch2,0.9693
+7 params,leave-one-model-out,sweep_bw_64x64_ch8,0.909
+7 params,leave-one-model-out,sweep_sa_128x128_spad4m,0.9843
+7 params,leave-one-model-out,sweep_sa_32x32_spad4m,0.7746
+7 params,"design check, smolvla-only fit",p2d_smolvla,0.9252
+7 params,"design check, all fit",p2d_smolvla,0.9088
+8 params,smolvla-only,edge_32x32_lpddr5,0.9381
+8 params,smolvla-only,edge_64x64_lpddr5,1.0415
+8 params,smolvla-only,extmap_64x64_ch1,0.9879
+8 params,smolvla-only,extmap_64x64_ch4,1.0467
+8 params,smolvla-only,sweep_bw_64x64_ch1,0.9838
+8 params,smolvla-only,sweep_bw_64x64_ch16,1.0269
+8 params,smolvla-only,sweep_bw_64x64_ch2,1.0602
+8 params,smolvla-only,sweep_bw_64x64_ch8,1.0267
+8 params,smolvla-only,sweep_sa_128x128_spad4m,1.0731
+8 params,smolvla-only,sweep_sa_32x32_spad4m,0.9319
+8 params,all,edge_32x32_lpddr5,0.9269
+8 params,all,edge_64x64_lpddr5,1.0139
+8 params,all,extmap_64x64_ch1,0.961
+8 params,all,extmap_64x64_ch4,1.02
+8 params,all,sweep_bw_64x64_ch1,0.9563
+8 params,all,sweep_bw_64x64_ch16,1.0169
+8 params,all,sweep_bw_64x64_ch2,1.031
+8 params,all,sweep_bw_64x64_ch8,1.0061
+8 params,all,sweep_sa_128x128_spad4m,1.0463
+8 params,all,sweep_sa_32x32_spad4m,0.9206
+8 params,leave-one-config-out,edge_32x32_lpddr5,0.9195
+8 params,leave-one-config-out,edge_64x64_lpddr5,1.0168
+8 params,leave-one-config-out,extmap_64x64_ch1,0.9508
+8 params,leave-one-config-out,extmap_64x64_ch4,1.0213
+8 params,leave-one-config-out,sweep_bw_64x64_ch1,0.9474
+8 params,leave-one-config-out,sweep_bw_64x64_ch16,1.1161
+8 params,leave-one-config-out,sweep_bw_64x64_ch2,1.0276
+8 params,leave-one-config-out,sweep_bw_64x64_ch8,1.0045
+8 params,leave-one-config-out,sweep_sa_128x128_spad4m,1.057
+8 params,leave-one-config-out,sweep_sa_32x32_spad4m,0.9103
+8 params,leave-one-model-out,edge_32x32_lpddr5,0.7723
+8 params,leave-one-model-out,edge_64x64_lpddr5,0.9434
+8 params,leave-one-model-out,extmap_64x64_ch1,0.8981
+8 params,leave-one-model-out,extmap_64x64_ch4,0.9437
+8 params,leave-one-model-out,sweep_bw_64x64_ch1,0.8975
+8 params,leave-one-model-out,sweep_bw_64x64_ch16,0.8927
+8 params,leave-one-model-out,sweep_bw_64x64_ch2,0.9649
+8 params,leave-one-model-out,sweep_bw_64x64_ch8,0.8944
+8 params,leave-one-model-out,sweep_sa_128x128_spad4m,0.9649
+8 params,leave-one-model-out,sweep_sa_32x32_spad4m,0.7682
+8 params,"design check, smolvla-only fit",p2d_smolvla,0.9386
+8 params,"design check, all fit",p2d_smolvla,0.9208
+6 + serial,smolvla-only,edge_32x32_lpddr5,0.9835
+6 + serial,smolvla-only,edge_64x64_lpddr5,1.0537
+6 + serial,smolvla-only,extmap_64x64_ch1,0.9629
+6 + serial,smolvla-only,extmap_64x64_ch4,1.0657
+6 + serial,smolvla-only,sweep_bw_64x64_ch1,0.9594
+6 + serial,smolvla-only,sweep_bw_64x64_ch16,1.0499
+6 + serial,smolvla-only,sweep_bw_64x64_ch2,1.0469
+6 + serial,smolvla-only,sweep_bw_64x64_ch8,1.0494
+6 + serial,smolvla-only,sweep_sa_128x128_spad4m,1.0445
+6 + serial,smolvla-only,sweep_sa_32x32_spad4m,0.9698
+6 + serial,all,edge_32x32_lpddr5,0.9585
+6 + serial,all,edge_64x64_lpddr5,1.0206
+6 + serial,all,extmap_64x64_ch1,0.9396
+6 + serial,all,extmap_64x64_ch4,1.0312
+6 + serial,all,sweep_bw_64x64_ch1,0.9359
+6 + serial,all,sweep_bw_64x64_ch16,1.0242
+6 + serial,all,sweep_bw_64x64_ch2,1.0187
+6 + serial,all,sweep_bw_64x64_ch8,1.0175
+6 + serial,all,sweep_sa_128x128_spad4m,1.0195
+6 + serial,all,sweep_sa_32x32_spad4m,0.9463
+6 + serial,leave-one-config-out,edge_32x32_lpddr5,0.956
+6 + serial,leave-one-config-out,edge_64x64_lpddr5,1.0272
+6 + serial,leave-one-config-out,extmap_64x64_ch1,0.9204
+6 + serial,leave-one-config-out,extmap_64x64_ch4,1.0335
+6 + serial,leave-one-config-out,sweep_bw_64x64_ch1,0.9183
+6 + serial,leave-one-config-out,sweep_bw_64x64_ch16,1.0605
+6 + serial,leave-one-config-out,sweep_bw_64x64_ch2,1.0126
+6 + serial,leave-one-config-out,sweep_bw_64x64_ch8,1.0163
+6 + serial,leave-one-config-out,sweep_sa_128x128_spad4m,1.0281
+6 + serial,leave-one-config-out,sweep_sa_32x32_spad4m,0.9344
+6 + serial,leave-one-model-out,edge_32x32_lpddr5,0.8394
+6 + serial,leave-one-model-out,edge_64x64_lpddr5,0.9548
+6 + serial,leave-one-model-out,extmap_64x64_ch1,0.8606
+6 + serial,leave-one-model-out,extmap_64x64_ch4,0.968
+6 + serial,leave-one-model-out,sweep_bw_64x64_ch1,0.8575
+6 + serial,leave-one-model-out,sweep_bw_64x64_ch16,0.9538
+6 + serial,leave-one-model-out,sweep_bw_64x64_ch2,0.9401
+6 + serial,leave-one-model-out,sweep_bw_64x64_ch8,0.9407
+6 + serial,leave-one-model-out,sweep_sa_128x128_spad4m,0.9515
+6 + serial,leave-one-model-out,sweep_sa_32x32_spad4m,0.8271
+6 + serial,"design check, smolvla-only fit",p2d_smolvla,0.9643
+6 + serial,"design check, all fit",p2d_smolvla,0.9358

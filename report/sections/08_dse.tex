@@ -1,0 +1,143 @@
+% !TEX root = ../main.tex
+
+\section{Design-Space Exploration}
+\label{sec:dse}
+
+The last step asks which NPU each model needs to meet its latency budget, what each of its two systems needs, and whether one NPU or two engines are cheaper (\texttt{src/p2\_dse/dse.py}, \texttt{results/p2\_dse/}).
+
+\subsection{Space, cost and constraints}
+\label{subsec:dse-space}
+
+A design is one weight-stationary $N\times N$ array with $N$ vector lanes, as in PyTorchSim. The knobs are the array ($N$ from 32 to 512), the scratchpad (32--256~KB per lane, 1--128~MB), the DRAM bandwidth (12.8--409.6~GB/s, one to 32 LPDDR5 channels), the precision (fp32, bf16, int8), the clock (0.5--1.5~GHz) and the tiling (PyTorchSim's heuristic or the traffic-minimising one): 2880 points per model and system. They evaluate in seconds, because a kernel's compute cycles and bytes do not depend on bandwidth or clock and are computed once per (array, scratchpad, precision, tiling). The weight preload is physical (\cref{subsec:al-mapping}).
+
+The cost of a design is its area and its power. Area counts PEs (an int8 PE is about a quarter of a bf16 one and a twelfth of an fp32 one), vector lanes, SRAM and the DRAM interface; energy counts MACs, vector operations, SRAM and DRAM bytes, with dynamic energy scaled by $V(f)^2$ and leakage per mm$^2$. The constants are order-of-magnitude values for a 7~nm-class node, derived from Horowitz~\cite{horowitz2014energy}, the TPU~\cite{jouppi2017datacenter} and LPDDR5, and stated in \texttt{configs/p2/energy.json}: only comparisons between designs are meaningful. The precision changes the bytes of weights and activations and the cost of a PE; whether a model keeps its accuracy in int8 is not evaluated here.
+
+The constraints are those of \cref{sec:realtime}, and the design with the least area, then the least power, is kept:
+\begin{dashlist}
+    \item \textbf{one NPU}: System~2 then System~1, $T_{S2}+T_{S1}$ within the budget of \cref{eq:budget}. The two systems share the hardware; the clock may differ between them.
+    \item \textbf{two engines, pipelined}: one engine per system, each with its own knobs, under the constraints of \cref{subsec:rt-rates}.
+    \item \textbf{dual-rate} (what-if): System~2 at 1~Hz, only $T_{S1}$ within the budget, on one NPU shared by the two systems or on two engines.
+\end{dashlist}
+
+\subsection{Which knob helps which phase}
+\label{subsec:dse-knobs}
+
+\begin{figure}[tp]
+\centering
+\includegraphics[width=0.85\textwidth]{p2/dse_knobs.pdf}
+\caption{Speed-up and energy ratio of one knob change per stage, from a middle design ($128\times128$, bf16, 8~MB, 102.4~GB/s, 1~GHz, heuristic tiling).}
+\label{fig:dse-knobs}
+\end{figure}
+
+\Cref{fig:dse-knobs} changes one knob at a time. The action expert responds only to the number of bytes and to the bandwidth: $1.6$--$1.8\times$ from twice the bandwidth and $1.6$--$2.0\times$ from int8, and at most $1.1\times$ from a larger array, more scratchpad, a faster clock or a better tiling, in all three models. Vision and the VLM also respond to capacity and mapping: SmolVLA's vision gains $1.6\times$ from a larger array, GR00T's VLM $1.5\times$ from a larger array, more scratchpad or the traffic-minimising tiling, and $\pi_{0.7}$'s VLM up to $2\times$ from the traffic-minimising tiling, which removes re-reads. Since most of the energy is DRAM traffic, int8 also cuts energy by $2.2$--$4.8\times$. A $1.5\times$ faster clock gives at most $1.16\times$ and costs 6--20\% more energy.
+
+\subsection{Least-area designs}
+\label{subsec:dse-designs}
+
+\begin{figure}[tp]
+\centering
+\includegraphics[width=\textwidth]{p2/dse_pareto.pdf}
+\caption{One NPU: least area against the latency of one inference, per precision. Dashed: the budget of \cref{eq:budget}; dotted: GR00T's 10~Hz target; stars: the designs of \cref{tab:dse}.}
+\label{fig:dse-pareto}
+\vspace{1em}
+\includegraphics[width=\textwidth]{p2/dse_designs.pdf}
+\caption{Least area meeting the deadlines per model, operating point and design (labels: average power). Crosses: no feasible design.}
+\label{fig:dse-designs}
+\end{figure}
+
+\begin{table}[tp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l r X r r}
+\toprule
+Model & Budget & Least-area design (int8 allowed) & mm$^2$ & W \\
+\midrule
+SmolVLA & 500~ms & one NPU: $64\times64$, 2~MB, 12.8~GB/s & 2.6 & 0.4 \\
+GR00T N1.7 & 267~ms & one NPU: $64\times64$, 2~MB, 51~GB/s & 4.4 & 1.2 \\
+ & 100~ms & two engines: S2 $64\times64$, 51~GB/s; S1 $64\times64$, 102~GB/s (one NPU: 14.7~mm$^2$) & 11.3 & 3.3 \\
+$\pi_{0.7}$ minimal & 240~ms & one NPU: $256\times256$, 8~MB, 205~GB/s & 23.6 & 3.8 \\
+$\pi_{0.7}$ full & 240~ms & none: the fastest design of the grid takes 323~ms & -- & -- \\
+\midrule
+\multicolumn{5}{l}{\emph{Dual-rate what-if: System~2 at 1~Hz, one shared NPU}} \\
+SmolVLA & 500~ms & $32\times32$, 1~MB, 12.8~GB/s & 1.5 & 0.3 \\
+GR00T N1.7 & 267~ms & $64\times64$, 2~MB, 51~GB/s & 4.4 & 0.8 \\
+ & 100~ms & $64\times64$, 2~MB, 102~GB/s & 6.8 & 2.0 \\
+$\pi_{0.7}$ minimal & 240~ms & $128\times128$, 4~MB, 102~GB/s & 9.8 & 1.7 \\
+$\pi_{0.7}$ full & 240~ms & $256\times256$, 8~MB, 205~GB/s & 23.6 & 4.4 \\
+\bottomrule
+\end{tabularx}
+\caption{Least-area designs. Every design uses int8 and the traffic-minimising tiling. Restricted to bf16, area grows $1.9$--$2.5\times$ and power $2.4$--$3.0\times$.}
+\label{tab:dse}
+\end{table}
+
+\Cref{fig:dse-pareto} shows the execution time as a knob: the least area of one NPU for any latency budget. \Cref{tab:dse,fig:dse-designs} give the designs at the operating points of \cref{sec:realtime}.
+\begin{dashlist}
+    \item \textbf{One NPU is the cheapest design when the two systems run in sequence}, as every released model does: the hardware sized for one system also serves the other. Two engines cost 15--50\% more area for SmolVLA, GR00T at 267~ms and $\pi_{0.7}$.
+    \item \textbf{Two engines are cheaper only when pipelining relaxes the deadline}: at GR00T's 10~Hz target each system gets the full 100~ms, and two $64\times64$ engines need 11.3~mm$^2$ instead of 14.7.
+    \item \textbf{$\pi_{0.7}$ fits only with the minimal context}, on a $256\times256$ NPU with 205~GB/s. With the full context (21 frames, counted as an upper bound in \cref{subsec:models-arch}) no design of the grid meets 240~ms.
+    \item \textbf{The mapping and the precision are design knobs}: every chosen design uses the traffic-minimising tiling, never PyTorchSim's heuristic, and int8 roughly halves the area.
+    \item \textbf{A clock per system saves little}: on one NPU, letting the two systems run at different clocks lowers the power by 0--15\% compared with one clock. The least-area designs leave little time to spare in either system, so they choose the same or a similar clock for both (0.75--1.5~GHz).
+\end{dashlist}
+
+\paragraph{What limits the chosen designs.}
+\label{subsec:dse-bounds}
+\Cref{tab:dse-bounds} splits the time of each system on the one-NPU designs (\texttt{src/p2\_dse/bounds.py}). The array time is split into the cycles the array spends multiplying, filling and draining, and the cycles it waits for the next weights when a fold streams fewer tokens than the array has rows ($M < R$, \cref{subsec:al-mapping}). In fp32 with PyTorchSim's tiling, on the part-1 edge NPU, both systems spend 66--83\% of their time on DRAM (\cref{sec:models}). In the chosen designs, int8 and the traffic-minimising tiling remove most of the DRAM time of System~2: it spends 57--74\% of its time on the array, so its time is set by its FLOPs. System~1 spends 45--82\% of its time moving weights, from DRAM or into the array, so its time is set by the weight bytes of the expert and the number of denoising steps.
+
+\begin{table}[tp]
+\centering
+\small
+\begin{tabular}{l l r r r r r r}
+\toprule
+& & \multicolumn{2}{c}{System~2} & \multicolumn{4}{c}{System~1} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-8}
+Model & Budget & array & DRAM & array & weight wait & DRAM & vector \\
+\midrule
+SmolVLA & 500~ms & 57\% & 25\% & 8\% & 2\% & 80\% & 5\% \\
+GR00T N1.7 & 267~ms & 74\% & 10\% & 29\% & 15\% & 49\% & 4\% \\
+ & 100~ms & 69\% & 3\% & 36\% & 44\% & 1\% & 8\% \\
+$\pi_{0.7}$ minimal & 240~ms & 62\% & 10\% & 17\% & 26\% & 30\% & 7\% \\
+\bottomrule
+\end{tabular}
+\caption{Share of the time of each system on the least-area one-NPU designs of \cref{tab:dse} (int8, traffic-minimising tiling). The rest is vector time of System~2 (14--25\%) and the fixed start-up cost of each kernel. Weight wait: array cycles spent waiting for the next block of weights.}
+\label{tab:dse-bounds}
+\end{table}
+
+\paragraph{Similar or ad-hoc architectures per phase?} The engines that the two-engine designs choose for each system show whether the two systems need the same architecture. The System~1 engine has the same structure for every model: a small array ($32\times32$ to $128\times128$) with 1--4~MB of scratchpad, and a bandwidth that grows with the weight bytes of the expert and the deadline (12.8 to 102~GB/s). About 90\% of its energy is DRAM traffic. The System~2 engine depends on the model: from $32\times32$ at 12.8~GB/s for SmolVLA to $256\times256$ at 205~GB/s for $\pi_{0.7}$; its array and scratchpad grow with the number of tokens. On one NPU the array and the scratchpad are therefore sized by System~2 and the bandwidth by whichever system moves more bytes per unit of time.
+
+\paragraph{What a dual-rate model would save.} If the models were trained to let System~1 replan from a context refreshed at 1~Hz (\cref{subsec:rt-rates}), the area would fall by up to $2.4\times$ (\cref{tab:dse}): SmolVLA from 2.6 to 1.5~mm$^2$, $\pi_{0.7}$ minimal from 23.6 to 9.8, and $\pi_{0.7}$ with the full context would become feasible. For GR00T at 267~ms the hardware stays the same and the power falls by a third. One shared NPU is as cheap as two engines in this mode: System~2 runs in the time System~1 leaves free.
+
+\paragraph{Opportunities not explored.}
+\begin{dashlist}
+    \item \textbf{Encoding the images in parallel.} The camera images, history frames and subgoal images are independent until the VLM. In int8 the vision encoder is limited by the array, so several arrays (multi-core), each encoding some of the images, would divide its time. For $\pi_{0.7}$ with the full context this is necessary: its 21 images take 285~ms even on the largest NPU of the grid ($512\times512$, int8, 410~GB/s), more than the whole budget. Batching the images on one array gains little: 1024 tokens per image already fill the array, and with the same tiling the weights are re-read as often.
+    \item \textbf{Reusing the features of past frames.} If the vision encoder processes each frame on its own, as we assume, a history frame can be encoded once when it arrives and its features kept; each inference then encodes only the new frames, which brings $\pi_{0.7}$'s vision cost close to that of its minimal context. The subgoal images change rarely and can be kept in the same way. $\pi_{0.7}$'s MEM may not allow this, since it treats past frames differently in its upper layers.
+    \item \textbf{Computing the cross-attention keys and values once per chunk.} GR00T's expert recomputes them at every denoising step, 30\% of the FLOPs of a step, although they do not change within a chunk; NVIDIA's optimised pipeline computes them once.
+    \item \textbf{Fewer weight bytes for System~1.} System~1 reads all the expert's weights at every step and they do not fit on chip (int8: 0.1~GB for SmolVLA, 0.86~GB for $\pi_{0.7}$, 1.1~GB for GR00T). Only fewer steps, a smaller expert or fewer bits (int4) reduce this traffic, and they are choices of the model.
+    \item \textbf{An array shaped for System~1.} The expert's GEMMs stream about 50 tokens; an array with fewer rows than tokens, or a double-buffered output-stationary array (\cref{subsec:al-dataflow}), would not wait for weights. The vector unit, whose width equals the array's in our designs, could also be sized on its own: it takes 14--25\% of System~2's time on the chosen designs.
+\end{dashlist}
+
+\subsection{Checking the cost model on PyTorchSim}
+\label{subsec:dse-spot}
+
+Every number of this section comes from the cost model, whose six parameters were fitted on two SmolVLA runs (\cref{subsec:al-cost}). The chosen designs use int8, arrays up to $256\times256$ and bandwidths up to 205~GB/s, and none of this was simulated for the fit. We therefore checked the model against 74 further PyTorchSim layer runs, five stage runs and the instruction replays of eleven part-1 stage runs (\texttt{src/p2\_alignment/spot\_layers.py}, \texttt{validate\_all.py}; \cref{fig:cost-crossval}):
+\begin{dashlist}
+    \item \textbf{Layers of the new models}: one layer of each part of GR00T (vision block, LLM layer, DiT block pair) and $\pi_{0.7}$ (SigLIP layer, Gemma3 decoder layer at the minimal context, expert layer), fp32 with random weights, on eight NPUs: $32\times32$ to $256\times256$, 51.2 and 205~GB/s, 2 to 16~MB, PyTorchSim's tiling and forced min-traffic tiles.
+    \item \textbf{fp16}: PyTorchSim cannot lower norms or softmax in 16 bits, so the MLP blocks (three GEMMs and the activation) were run in fp16.
+    \item \textbf{The chosen designs themselves}: an int8 design run in fp32 with four times its scratchpad bytes and four times its bandwidth holds the same elements and moves the same elements per cycle, so it picks the same tiles (checked for all 43 GEMM shapes) and has the same array and DRAM time. The one-NPU designs of SmolVLA, GR00T and $\pi_{0.7}$ were simulated this way at their own clocks, with the DSE's tiles. They were never used in a fit.
+    \item \textbf{SmolVLA}: the instruction replays of three more part-1 runs. At 25.6 and 102~GB/s the chunk is within 3\%; $32\times32$ with 4~MB is 16\% too fast, as is $32\times32$ with 2~MB (\cref{subsec:al-cost}: the flash attention's vector cost per tile pair changes with the lane count).
+    \item \textbf{SCALE-Sim}: the closed-form array cycles were compared with the patched SCALE-Sim on all 94 GEMMs (one M tile each) that the chosen designs run, on arrays of $32\times32$ to $256\times256$ with their int8 and bf16 tiles: within one cycle.
+\end{dashlist}
+
+\begin{figure}[tp]
+\centering
+\includegraphics[width=\textwidth]{p2/cost_model_crossval.pdf}
+\caption{Cost model time over PyTorchSim time, with the parameters the DSE uses, one column per simulated hardware configuration. Squares: SmolVLA's whole action chunk (hollow: the two runs the parameters were fitted on). Dots: one layer run of GR00T or $\pi_{0.7}$ (hollow: fp16); none of these was used in the fit. Stars: the chosen int8 designs run in fp32 (SmolVLA: whole chunk; GR00T and $\pi_{0.7}$: one star per layer type). Cross: the run with an element-by-element store (see text). Below 1 the model is too fast. Band: $\pm10\%$; dashed: $\pm20\%$.}
+\label{fig:cost-crossval}
+\end{figure}
+
+With the parameters fitted on two SmolVLA runs, the 58 fp32 layer runs of GR00T and $\pi_{0.7}$ have a median error of 8\% and lie between $-14\%$ and $+31\%$; 93\% are within 20\%. The nine fp16 runs have a median error of 9\%. The model tends to be slow on large arrays at high bandwidth (GR00T's vision block: up to $+31\%$), where PyTorchSim's DMA reaches a higher fraction of the bandwidth than on the $64\times64$ fit. Refitting the six parameters on all comparison points changes them little ($\eta$ 0.80, $\eta_{vec}$ 0.67) and does not reduce the error on runs left out of the fit (median 9\%, 93\% within 20\% when a whole configuration is left out); a separate start-up time for vector kernels or a separate DRAM efficiency for copies does not help either.
+
+The chosen designs are the hardest test, and the model is optimistic on two of them. Weighted by how often each layer runs in one inference, GR00T's design is predicted within 2\%. $\pi_{0.7}$'s is 8\% too fast: its VLM and vision layers are within 2--9\%, its expert layer 19\% too fast, because in the spot layer grouped-query attention is written out (PyTorchSim's flash template does not accept it) and the copy that expands K and V runs at a low DRAM efficiency; the fused attention costed by the DSE has no such copy. SmolVLA's design, simulated stage by stage, takes 558~ms per chunk in PyTorchSim against the model's 499~ms (11\% too fast), so it would miss its 500~ms deadline. The difference is in the vision stage, and it depends on the clock: the same stage is predicted exactly on the part-1 NPU (4~MB, PyTorchSim's tiling, 1~GHz), 11\% too fast on the design's hardware at 1~GHz and 19\% too fast at the design's 0.75~GHz. Lowering the clock from 1 to 0.75~GHz costs this stage 14\% more time in PyTorchSim but 3\% in the model: the model treats it as limited by DRAM, while in PyTorchSim compute and transfers do not overlap fully. A seventh parameter for this, a fraction of the shorter of compute and DRAM time that is not hidden (fitted: 0.16), reduces the error of predicting SmolVLA from the other two models from 10\% to 6\% and brings SmolVLA's design to 7\% too fast.
+
+Three sensitivity checks bound the effect on the designs. Rerunning the DSE with the six parameters refitted on all points leaves 19 of the 20 int8 designs and 19 of the 20 bf16 designs unchanged; with the seven-parameter model, 18 of 20 int8 designs are unchanged and the two that change are pipelined two-engine designs that become dearer (SmolVLA $3.0\to3.6$~mm$^2$, GR00T at 10~Hz $11.3\to13.7$~mm$^2$). Requiring every design to meet its deadline with a 10\% margin on all predicted times leaves 13 of the 20 int8 designs unchanged and moves seven up by one bandwidth or array step (SmolVLA's one NPU from 2.6 to 3.2~mm$^2$); none becomes infeasible. In all three cases the comparisons between design types of \cref{tab:dse} are unchanged. The least-area designs meet their deadlines with 0--4\% slack by construction, so their exact size carries the model's uncertainty of about 10\%; the conclusions do not depend on it.
+
+Limits found by these runs. PyTorchSim's DRAM efficiency depends on the access pattern: the forced min-traffic tiles of part 1, which reserve room for two fused buffers, give long-$K$, narrow-$N$ GEMMs whose transfers reach about half the usual efficiency (per GEMM kernel the model is within 20\% for 91\% of the kernels, 96\% of the GEMM time; the exceptions are these). In one $\pi_{0.7}$ expert run PyTorchSim's code generator stores the scaled transposed keys element by element (1.3~million rewrites of DRAM lines already written, 43\% of the layer's time); that run is shown but not fitted. The vector unit is not faster per element in fp16 in PyTorchSim, while the model only halves the bytes. Several layers needed workarounds: PyTorchSim's flash template rejects head dimensions 48 and 72 and the grouped-query fold, its \texttt{cat} template fails for some token counts (the Gemma3 layer runs with 832 or 768 tokens instead of 833), and dead code is removed when a layer's hidden state is not an output.

@@ -1,0 +1,23 @@
+# Part-2 cost-model validation, wave C: forced min-traffic tiles (mapping_<stem>.json from spot_layers.py tiles)
+pi07_vlm configs/pytorchsim/p2v_64x64_ch16_mt.yml
+pi07_vit configs/pytorchsim/p2v_64x64_ch16_mt.yml
+groot_vlm configs/pytorchsim/p2v_64x64_ch16_mt.yml
+groot_dit configs/pytorchsim/p2v_64x64_ch16_mt.yml
+pi07_expert configs/pytorchsim/p2v_64x64_ch16_mt.yml
+groot_vit configs/pytorchsim/p2v_64x64_ch16_mt.yml
+pi07_vlm configs/pytorchsim/p2v_128x128_ch16_s16m_mt.yml
+pi07_vit configs/pytorchsim/p2v_128x128_ch16_s16m_mt.yml
+groot_vlm configs/pytorchsim/p2v_128x128_ch16_s16m_mt.yml
+groot_dit configs/pytorchsim/p2v_128x128_ch16_s16m_mt.yml
+pi07_expert configs/pytorchsim/p2v_128x128_ch16_s16m_mt.yml
+groot_vit configs/pytorchsim/p2v_128x128_ch16_s16m_mt.yml
+pi07_expert_fold configs/pytorchsim/edge_64x64_lpddr5.yml
+pi07_expert_fold configs/pytorchsim/sweep_sa_128x128_spad4m.yml
+pi07_expert_fold configs/pytorchsim/p2v_256x256_ch16.yml
+pi07_expert_fold configs/pytorchsim/sweep_bw_64x64_ch16.yml
+pi07_expert_fold configs/pytorchsim/p2v_128x128_ch16_s16m.yml
+pi07_expert_fold configs/pytorchsim/edge_32x32_lpddr5.yml
+pi07_expert_fold configs/pytorchsim/p2v_64x64_ch16_mt.yml
+pi07_expert_fold configs/pytorchsim/p2v_128x128_ch16_s16m_mt.yml
+pi07_vlm configs/pytorchsim/edge_64x64_lpddr5.yml
+pi07_vlm configs/pytorchsim/p2v_256x256_ch16.yml

@@ -1,0 +1,3 @@
+# Same SmolVLA design hardware at 1 GHz (p2d_smolvla_s1): is the vision gap at 0.75 GHz a clock effect?
+stage vision configs/pytorchsim/p2d_smolvla_s1.yml
+replay vision configs/pytorchsim/p2d_smolvla_s1.yml

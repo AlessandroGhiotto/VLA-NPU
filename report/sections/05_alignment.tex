@@ -1,0 +1,79 @@
+% !TEX root = ../main.tex
+
+\section{Part 2: One Mapping and One Model for Both Simulators}
+\label{sec:alignment}
+
+Part 1 left two tools that disagreed (\cref{subsec:wl-scalesim}): SCALE-Sim was up to $4.6\times$ slower than PyTorchSim on the thin GEMMs of the VLM and of the action expert. A design-space exploration needs a fast tool, but its results are valid only if they agree with the accurate tool under the \emph{same mapping}. This section explains the disagreement, removes it, compares the array dataflows, and adds to the array model an analytical cost model of the whole NPU, calibrated and validated against the part-1 simulations. The code is in \texttt{src/common/mapping.py}, \texttt{src/p2\_dse/} and \texttt{src/p2\_alignment/}; the SCALE-Sim change is \texttt{patches/scalesim\_dbws.patch}.
+
+\subsection{Why the two simulators disagreed}
+\label{subsec:al-why}
+
+A weight-stationary array of $R\times C$ PEs processes a linear layer $Y = XW$ ($X$ of $M\times K$, $W$ of $K\times N$) one $R\times C$ block of weights, a \emph{fold}, at a time: $\lceil K/R\rceil\lceil N/C\rceil$ folds, each loading its weights ($\approx R$ cycles), streaming the $M$ input rows ($M$ cycles) and filling and draining the pipeline ($\approx R+C$). Reading both codes gave three differences.
+\begin{dashlist}
+    \item \textbf{Weight double buffering.} SCALE-Sim's weight-stationary model executes the folds strictly in sequence, $2R + C + M - 2$ cycles each. PyTorchSim loads the next fold's weights while the current one computes (the PEs hold two weights), so a fold starts every $\max(M, R)$ cycles. With $M = 50 < R = 64$ (the action expert) the load and drain dominate, and SCALE-Sim is $4.6\times$ slower.
+    \item \textbf{Tiling.} PyTorchSim tiles every GEMM to fit its scratchpad and loads the weights once per row tile of $X$; SCALE-Sim has no tiling and streams all $M$ rows through each fold once.
+    \item \textbf{What SCALE-Sim does not model}: the vector unit, DRAM bandwidth (its fast mode is stall-free) and per-kernel overheads, which take most of the time on the edge NPUs.
+\end{dashlist}
+
+\subsection{A shared, explicit mapping}
+\label{subsec:al-mapping}
+
+The tiling is now computed outside the simulators, by one module that every tool uses. It reproduces PyTorchSim's heuristic exactly (the tile that fills the most double-buffered scratchpad; it matches every tile of the part-1 runs) and provides the traffic-minimising tiling of part 1. From a tiling it derives the DRAM bytes (weights read $\lceil M/T_M\rceil$ times, inputs $\lceil N/T_N\rceil$ times), the list of per-tile GEMMs to give SCALE-Sim, and the array cycles. SCALE-Sim received a \texttt{WeightDoubleBuffer} option: every fold after the first starts $\max(M,R)$ cycles after the previous one (default off, original behaviour).
+
+\begin{figure}[tp]
+\centering
+\includegraphics[width=0.85\textwidth]{p2/gemm_alignment.pdf}
+\caption{SCALE-Sim cycles over PyTorchSim's array-busy cycles for the six check GEMMs ($64\times64$): part 1, with PyTorchSim's tiling, and with tiling and double-buffered weights.}
+\label{fig:gemm-alignment}
+\end{figure}
+
+With the same tiling and double buffering the two simulators agree within 1\% whenever $M \geq R$ (\cref{fig:gemm-alignment}), and our closed-form fold model equals the patched SCALE-Sim within one cycle. The remaining 22--24\% gap on the expert is a simplification of PyTorchSim: it charges $M$ cycles per fold even when $M<R$, as if 64 weight rows could enter the array in 50 cycles. It changes nothing in part 1 (the expert waits on DRAM there), but would make low-precision, high-bandwidth designs look up to $1.26\times$ too fast, so the exploration uses the physical $\max(M,R)$.
+
+\subsection{Weight-, output- or input-stationary?}
+\label{subsec:al-dataflow}
+
+A GEMM has three dimensions (the $M$ tokens, the $N$ outputs, the $K$ inputs) and the array has two, so a dataflow places two dimensions on the array and streams the third. Weight-stationary (WS) holds a $K\times N$ block of weights and streams the tokens; output-stationary (OS) holds an $M\times N$ block of outputs and streams the $K$ operand pairs; input-stationary (IS) holds a block of inputs and streams the weights. We ran SCALE-Sim's three models on the same six tiled GEMMs (\texttt{src/p2\_alignment/dataflows.py}); the closed forms in the shared mapping module equal SCALE-Sim within one cycle for each dataflow.
+
+\begin{table}[tp]
+\centering
+\small
+\begin{tabular}{l r r r r r r}
+\toprule
+& \multicolumn{3}{c}{serial} & \multicolumn{3}{c}{double-buffered} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+GEMM ($M\times N\times K$, one row tile) & WS & OS & IS & WS & OS$^*$ & IS$^*$ \\
+\midrule
+vision q/k/v/o ($1024\times768\times768$) & 1.19 & 1.16 & 1.25 & 1.00 & 1.00 & 1.00 \\
+vision MLP ($128\times3072\times768$) & 2.48 & 1.16 & 1.06 & 1.00 & 1.00 & 1.00 \\
+VLM MLP ($64\times2560\times960$) & 3.97 & 1.13 & 1.07 & 1.00 & 1.00 & 1.00 \\
+expert MLP up ($50\times2048\times720$) & 5.12 & 1.50 & 1.49 & 1.38 & 1.29 & 1.38 \\
+expert MLP down ($50\times720\times2048$) & 5.12 & 1.45 & 1.62 & 1.38 & 1.37 & 1.29 \\
+expert cross K/V ($256\times320\times320$) & 1.74 & 1.39 & 1.59 & 1.03 & 1.02 & 1.03 \\
+\bottomrule
+\end{tabular}
+\caption{Array cycles over the ideal $MNK/(RC)$ on a $64\times64$ array, per dataflow. SCALE-Sim, except $^*$: closed forms of the shared mapping module (SCALE-Sim has no double-buffered OS or IS).}
+\label{tab:dataflows}
+\end{table}
+
+\Cref{tab:dataflows} gives three results. Without double buffering, WS is the worst dataflow for GEMMs with few tokens (up to $5\times$ the ideal), because every fold waits for its weights, its fill and its drain. Double buffering applies to the other dataflows too: in OS each PE keeps a second accumulator, so the finished outputs are shifted out while the next fold accumulates (one fold every $\max(K,R)$ cycles); in IS each PE keeps a second input register, as WS keeps a second weight (one fold every $\max(N,R)$ cycles). With double buffering all three dataflows give better results: at most 3\% above the ideal on every GEMM with $M \ge R$. On the expert's GEMMs ($M = 50 < R$) double-buffered OS or IS is up to 7\% better than WS, because it streams the long dimension ($K$ or $N$) and does not wait for weights.
+
+Over whole models, on the three reference NPUs of \cref{sec:realtime} (bf16, PyTorchSim's tiling), OS and IS without double buffering need 6--57\% more array cycles than double-buffered WS (serial WS up to $3.5\times$), and double-buffered OS needs up to 14\% fewer on System~1. Against double-buffered WS, the latency of a system changes by less than 6\% with OS or IS and by less than 3\% with their double-buffered versions (serial WS: up to 28\%), because at these settings most of the time is DRAM and vector time. The rest of the work uses double-buffered WS, which PyTorchSim also implements; the mapping choices that change the latency are the tiling (\cref{subsec:al-mapping}) and the precision.
+
+\subsection{An analytical cost model of the whole NPU}
+\label{subsec:al-cost}
+
+The exploration must evaluate thousands of designs for three models; PyTorchSim needs hours per configuration and SCALE-Sim models only the array. The cost model covers the whole NPU and evaluates a design in milliseconds. It works in three steps.
+\begin{dashlist}
+    \item \textbf{Recording.} Every aten operation of a model call is recorded with its shapes and the tensors it reads and writes. The recorder also works on \emph{meta} tensors (shapes without data), so models of billions of parameters need neither weights nor memory. On SmolVLA it reproduces lerobot's GEMM list exactly (839.59~GFLOP per chunk).
+    \item \textbf{Kernels.} Operations are grouped into kernels with the fusion rules Inductor applied in the part-1 runs: GEMMs, attention and copies standalone; elementwise operations fused, with a new kernel where an operation consumes a reduction of the current one; LayerNorm in two passes, softmax in three. The kernel counts per class match PyTorchSim (73 of 73 GEMMs, 48 of 48 softmax kernels) and the per-stage traffic is within 1--9\%.
+    \item \textbf{Cost per kernel.} Compute and transfers overlap, so a kernel takes $\max(\text{compute}, \text{bytes}/(\eta B)) + \text{latency}$. GEMMs use the shared mapping and the fold model; the fused flash attention is modelled as PyTorchSim runs it (per pair of query and key tiles, a matmul, a chain of vector operations and a second matmul, with no pipelining across pairs); vector kernels cost their lane operations over the number of lanes.
+\end{dashlist}
+
+\begin{figure}[tp]
+\centering
+\includegraphics[width=\textwidth]{p2/cost_model_validation.pdf}
+\caption{Cost model against PyTorchSim. Left: one stage instance per configuration (hollow: the two calibration configurations). Right: whole action chunk.}
+\label{fig:cost-validation}
+\end{figure}
+
+Six parameters are fitted on two part-1 runs only, the $64\times64$ NPU at 51.2 and 205~GB/s, so that compute and memory costs can be separated: GEMM transfers reach 80\% of the peak bandwidth, vector kernels 66\%, and a kernel costs about 2.3k cycles to start. On the five runs not used for the fit (other array sizes, other bandwidths, the forced tiling) the chunk time is within 2--5\%, except $32\times32$ ($-16\%$, the flash attention's vector cost per tile pair changes with the lane count), and the stage shares within 2--3 points (\cref{fig:cost-validation}). Seven configurations evaluate in about a second. \Cref{subsec:dse-spot} checks the same parameters on 74 further PyTorchSim runs of GR00T and $\pi_{0.7}$ layers, on arrays up to $256\times256$, in fp16, and on the chosen designs themselves.

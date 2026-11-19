@@ -1,0 +1,12 @@
+# Chosen int8 designs run in fp32 (same elements per scratchpad / per DRAM cycle, same clock, DSE tiles)
+groot_vit configs/pytorchsim/p2d_groot_s2.yml
+groot_vlm configs/pytorchsim/p2d_groot_s2.yml
+groot_dit configs/pytorchsim/p2d_groot_s1.yml
+pi07_expert_fold configs/pytorchsim/p2d_pi07.yml
+pi07_vit configs/pytorchsim/p2d_pi07.yml
+pi07_vlm_768 configs/pytorchsim/p2d_pi07.yml
+pi07_expert_fold configs/pytorchsim/edge_64x64_lpddr5.yml
+pi07_expert_fold configs/pytorchsim/sweep_sa_128x128_spad4m.yml
+pi07_expert_fold configs/pytorchsim/p2v_256x256_ch16.yml
+pi07_expert_fold configs/pytorchsim/sweep_bw_64x64_ch16.yml
+pi07_vlm_768 configs/pytorchsim/p2v_256x256_ch16.yml

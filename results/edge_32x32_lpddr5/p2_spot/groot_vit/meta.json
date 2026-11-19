@@ -1,0 +1,8 @@
+{
+ "layer": "groot_vit",
+ "config": "/workspace/3-MDP/configs/pytorchsim/edge_32x32_lpddr5.yml",
+ "dtype": "fp32",
+ "outputs": [
+  "B25"
+ ]
+}

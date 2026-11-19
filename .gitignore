@@ -11,6 +11,8 @@
 /PyTorchSim/**
 /SCALE-Sim/
 /SCALE-Sim/**
+/external/
+/external/**
 *build-temp*/**
 *build-temp*/
 /logs/**

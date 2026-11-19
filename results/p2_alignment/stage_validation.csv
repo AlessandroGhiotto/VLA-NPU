@@ -1,0 +1,92 @@
+config,role,stage,class,kernels_model,kernels_sim,cycles_model,cycles_sim,mb_model,mb_sim
+edge_64x64_lpddr5,calibration,vision,GEMM (linear layers),73,73,83310140,75494162,3412.66,3368.42
+edge_64x64_lpddr5,calibration,vision,attention (fused flash),12,12,31296106,36202172,1283.46,1283.42
+edge_64x64_lpddr5,calibration,vision,"other vector (norms, RoPE, act., copies)",62,68,22822955,25905026,770.86,885.03
+edge_64x64_lpddr5,calibration,connector,GEMM (linear layers),1,1,1234509,1081192,50.58,50.58
+edge_64x64_lpddr5,calibration,connector,"other vector (norms, RoPE, act., copies)",1,1,187414,102776,6.29,6.29
+edge_64x64_lpddr5,calibration,prefix,GEMM (linear layers),112,112,60050127,54014152,2454.22,2479.38
+edge_64x64_lpddr5,calibration,prefix,"attention matmul (QK^T, PV)",32,32,4233732,4360628,170.74,188.79
+edge_64x64_lpddr5,calibration,prefix,attention softmax,48,48,7000934,8277423,234.18,369.89
+edge_64x64_lpddr5,calibration,prefix,"other vector (norms, RoPE, act., copies)",209,232,15648910,12793653,515.47,506.69
+edge_64x64_lpddr5,calibration,denoise,GEMM (linear layers),117,117,11811607,12018862,473.72,510.81
+edge_64x64_lpddr5,calibration,denoise,"attention matmul (QK^T, PV)",32,32,1642096,1795489,64.37,73.28
+edge_64x64_lpddr5,calibration,denoise,attention softmax,48,48,1688710,1912991,53.63,81.33
+edge_64x64_lpddr5,calibration,denoise,"other vector (norms, RoPE, act., copies)",211,235,4481397,3573269,135.74,134.16
+sweep_bw_64x64_ch16,calibration,vision,GEMM (linear layers),73,73,23926244,23611420,3412.66,3368.45
+sweep_bw_64x64_ch16,calibration,vision,attention (fused flash),12,12,23902762,23902762,1283.46,1283.39
+sweep_bw_64x64_ch16,calibration,vision,"other vector (norms, RoPE, act., copies)",62,68,8279784,12083144,770.86,885.03
+sweep_bw_64x64_ch16,calibration,connector,GEMM (linear layers),1,1,310361,292106,50.58,50.58
+sweep_bw_64x64_ch16,calibration,connector,"other vector (norms, RoPE, act., copies)",1,1,48587,67890,6.29,6.29
+sweep_bw_64x64_ch16,calibration,prefix,GEMM (linear layers),112,112,15976762,15169767,2454.22,2479.38
+sweep_bw_64x64_ch16,calibration,prefix,"attention matmul (QK^T, PV)",32,32,1113911,1170864,170.74,188.79
+sweep_bw_64x64_ch16,calibration,prefix,attention softmax,48,48,2419031,2141699,234.18,369.89
+sweep_bw_64x64_ch16,calibration,prefix,"other vector (norms, RoPE, act., copies)",209,232,4274565,4931002,515.47,506.7
+sweep_bw_64x64_ch16,calibration,denoise,GEMM (linear layers),117,117,3161143,3388927,473.72,510.81
+sweep_bw_64x64_ch16,calibration,denoise,"attention matmul (QK^T, PV)",32,32,466002,501572,64.37,73.27
+sweep_bw_64x64_ch16,calibration,denoise,attention softmax,48,48,639483,568098,53.63,81.33
+sweep_bw_64x64_ch16,calibration,denoise,"other vector (norms, RoPE, act., copies)",211,235,1486154,1443458,135.74,134.18
+edge_32x32_lpddr5,validation,vision,GEMM (linear layers),73,73,85706948,92630795,1939.68,2223.6
+edge_32x32_lpddr5,validation,vision,attention (fused flash),12,12,81077144,113056140,2491.42,2491.41
+edge_32x32_lpddr5,validation,vision,"other vector (norms, RoPE, act., copies)",62,68,23313600,34267410,770.86,888.67
+edge_32x32_lpddr5,validation,connector,GEMM (linear layers),1,1,1234509,1169425,50.58,50.58
+edge_32x32_lpddr5,validation,connector,"other vector (norms, RoPE, act., copies)",1,1,187414,163986,6.29,6.29
+edge_32x32_lpddr5,validation,prefix,GEMM (linear layers),112,112,61264563,57172171,2504.07,2538.16
+edge_32x32_lpddr5,validation,prefix,"attention matmul (QK^T, PV)",32,32,4233732,4358520,170.74,188.77
+edge_32x32_lpddr5,validation,prefix,attention softmax,48,48,7000934,9831520,234.18,373.54
+edge_32x32_lpddr5,validation,prefix,"other vector (norms, RoPE, act., copies)",209,232,15648910,13814042,515.47,504.9
+edge_32x32_lpddr5,validation,denoise,GEMM (linear layers),117,117,12483937,13532153,501.32,536.93
+edge_32x32_lpddr5,validation,denoise,"attention matmul (QK^T, PV)",32,32,1642096,1901762,64.37,78.67
+edge_32x32_lpddr5,validation,denoise,attention softmax,48,48,1688710,2236166,53.63,82.01
+edge_32x32_lpddr5,validation,denoise,"other vector (norms, RoPE, act., copies)",211,235,4481397,4272387,135.74,134.52
+sweep_sa_128x128_spad4m,validation,vision,GEMM (linear layers),73,73,52980591,50335770,2167.74,2307.17
+sweep_sa_128x128_spad4m,validation,vision,attention (fused flash),12,12,16581580,17121739,679.48,679.41
+sweep_sa_128x128_spad4m,validation,vision,"other vector (norms, RoPE, act., copies)",62,68,22822955,21557367,770.86,879.06
+sweep_sa_128x128_spad4m,validation,connector,GEMM (linear layers),1,1,1464424,1397045,60.01,63.18
+sweep_sa_128x128_spad4m,validation,connector,"other vector (norms, RoPE, act., copies)",1,1,187414,151780,6.29,6.29
+sweep_sa_128x128_spad4m,validation,prefix,GEMM (linear layers),112,112,36581688,35415870,1490.92,1631.28
+sweep_sa_128x128_spad4m,validation,prefix,"attention matmul (QK^T, PV)",32,32,4233732,4429902,170.74,188.79
+sweep_sa_128x128_spad4m,validation,prefix,attention softmax,48,48,7000934,6888355,234.18,346.67
+sweep_sa_128x128_spad4m,validation,prefix,"other vector (norms, RoPE, act., copies)",209,232,15648910,11232353,515.47,501.25
+sweep_sa_128x128_spad4m,validation,denoise,GEMM (linear layers),117,117,11604544,11396538,465.22,517.84
+sweep_sa_128x128_spad4m,validation,denoise,"attention matmul (QK^T, PV)",32,32,1642096,1967819,64.37,80.66
+sweep_sa_128x128_spad4m,validation,denoise,attention softmax,48,48,1688710,1889193,53.63,88.5
+sweep_sa_128x128_spad4m,validation,denoise,"other vector (norms, RoPE, act., copies)",211,235,4481397,3518035,135.74,133.75
+sweep_bw_64x64_ch1,validation,vision,GEMM (linear layers),73,73,332734329,341936703,3412.66,3368.59
+sweep_bw_64x64_ch1,validation,vision,attention (fused flash),12,12,125101207,120354788,1283.46,1283.26
+sweep_bw_64x64_ch1,validation,vision,"other vector (norms, RoPE, act., copies)",62,68,90861869,115607989,770.86,885.03
+sweep_bw_64x64_ch1,validation,connector,GEMM (linear layers),1,1,4931103,6942354,50.58,50.58
+sweep_bw_64x64_ch1,validation,connector,"other vector (norms, RoPE, act., copies)",1,1,742723,917862,6.29,6.29
+sweep_bw_64x64_ch1,validation,prefix,GEMM (linear layers),112,112,239423824,232055748,2454.22,2479.38
+sweep_bw_64x64_ch1,validation,prefix,"attention matmul (QK^T, PV)",32,32,16713019,17764971,170.74,188.79
+sweep_bw_64x64_ch1,validation,prefix,attention softmax,48,48,27670871,33015240,234.18,369.89
+sweep_bw_64x64_ch1,validation,prefix,"other vector (norms, RoPE, act., copies)",209,232,61146289,56580541,515.47,506.69
+sweep_bw_64x64_ch1,validation,denoise,GEMM (linear layers),117,117,46435068,46996523,473.72,510.81
+sweep_bw_64x64_ch1,validation,denoise,"attention matmul (QK^T, PV)",32,32,6346474,6953061,64.37,73.28
+sweep_bw_64x64_ch1,validation,denoise,attention softmax,48,48,6421973,7505577,53.63,81.33
+sweep_bw_64x64_ch1,validation,denoise,"other vector (norms, RoPE, act., copies)",211,235,16462366,17034216,135.74,134.16
+extmap_64x64_ch1,validation,vision,GEMM (linear layers),73,73,233641195,209492977,2395.81,2398.15
+extmap_64x64_ch1,validation,vision,attention (fused flash),12,12,125101207,119470621,1283.46,1283.32
+extmap_64x64_ch1,validation,vision,"other vector (norms, RoPE, act., copies)",62,68,90861869,118701981,770.86,885.03
+extmap_64x64_ch1,validation,connector,GEMM (linear layers),1,1,4931103,7772987,50.58,50.58
+extmap_64x64_ch1,validation,connector,"other vector (norms, RoPE, act., copies)",1,1,742723,917862,6.29,6.29
+extmap_64x64_ch1,validation,prefix,GEMM (linear layers),112,112,112072766,108262897,1147.39,1181.77
+extmap_64x64_ch1,validation,prefix,"attention matmul (QK^T, PV)",32,32,16713019,17822857,170.74,188.79
+extmap_64x64_ch1,validation,prefix,attention softmax,48,48,27670871,33340956,234.18,369.89
+extmap_64x64_ch1,validation,prefix,"other vector (norms, RoPE, act., copies)",209,232,61146289,54853457,515.47,506.69
+extmap_64x64_ch1,validation,denoise,GEMM (linear layers),117,117,44219747,50855834,450.99,485.35
+extmap_64x64_ch1,validation,denoise,"attention matmul (QK^T, PV)",32,32,6346474,6945575,64.37,73.28
+extmap_64x64_ch1,validation,denoise,attention softmax,48,48,6421973,7519433,53.63,81.33
+extmap_64x64_ch1,validation,denoise,"other vector (norms, RoPE, act., copies)",211,235,16462366,17469032,135.74,134.16
+extmap_64x64_ch4,validation,vision,GEMM (linear layers),73,73,58536857,52354216,2395.81,2398.07
+extmap_64x64_ch4,validation,vision,attention (fused flash),12,12,31296106,36034265,1283.46,1283.41
+extmap_64x64_ch4,validation,vision,"other vector (norms, RoPE, act., copies)",62,68,22822955,24645388,770.86,885.03
+extmap_64x64_ch4,validation,connector,GEMM (linear layers),1,1,1234509,1071182,50.58,50.58
+extmap_64x64_ch4,validation,connector,"other vector (norms, RoPE, act., copies)",1,1,187414,103096,6.29,6.29
+extmap_64x64_ch4,validation,prefix,GEMM (linear layers),112,112,28212363,26726514,1147.39,1181.77
+extmap_64x64_ch4,validation,prefix,"attention matmul (QK^T, PV)",32,32,4233732,4392825,170.74,188.79
+extmap_64x64_ch4,validation,prefix,attention softmax,48,48,7000934,8367283,234.18,369.89
+extmap_64x64_ch4,validation,prefix,"other vector (norms, RoPE, act., copies)",209,232,15648910,11762283,515.47,506.69
+extmap_64x64_ch4,validation,denoise,GEMM (linear layers),117,117,11257776,10986836,450.99,485.35
+extmap_64x64_ch4,validation,denoise,"attention matmul (QK^T, PV)",32,32,1642096,1788083,64.37,73.28
+extmap_64x64_ch4,validation,denoise,attention softmax,48,48,1688710,1915848,53.63,81.33
+extmap_64x64_ch4,validation,denoise,"other vector (norms, RoPE, act., copies)",211,235,4481397,3639485,135.74,134.16

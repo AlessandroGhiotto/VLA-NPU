@@ -1,0 +1,13 @@
+{
+ "_doc": "Phase D cost assumptions, a 7 nm-class node at the reference voltage V(1 GHz) = 0.733 V (realtime.DVFS). Order-of-magnitude values scaled from Horowitz (ISSCC 2014, 45 nm: fp32 MAC 4.6 pJ, fp16 1.5 pJ, int8 0.23 pJ; 8-64 KB SRAM 10-20 pJ per 64-bit read; DRAM 1.3-2.6 nJ per 64 bits) by about 1/4 for logic and SRAM; DRAM from LPDDR5 (~4 pJ/bit). PE area from TPUv1 (28 nm, 64K int8 MACs in ~80 mm2) scaled to 7 nm, bf16 ~4x and fp32 ~12x an int8 MAC. Absolute values are indicative; comparisons between designs are what matters.",
+ "mac_pj": {"fp32": 1.0, "bf16": 0.35, "int8": 0.07},
+ "lane_op_pj": {"fp32": 0.8, "bf16": 0.4, "int8": 0.4},
+ "sram_pj_per_byte": 0.25,
+ "dram_pj_per_byte": 32.0,
+ "acc_bytes": {"fp32": 4, "bf16": 4, "int8": 4},
+ "pe_mm2": {"fp32": 0.0015, "bf16": 0.0005, "int8": 0.00012},
+ "lane_mm2": 0.01,
+ "sram_mm2_per_mb": 0.45,
+ "dram_phy_mm2_per_12_8_gbs": 0.6,
+ "leakage_w_per_mm2": 0.01
+}

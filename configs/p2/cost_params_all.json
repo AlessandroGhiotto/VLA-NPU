@@ -1,0 +1,10 @@
+{
+ "calibrated_on": "all SmolVLA stage runs and spot runs (214 points, validate_all.py, 6 + serial)",
+ "eta": 0.8307841709648743,
+ "eta_vec": 0.6871524884923471,
+ "lat": 1195.8679111078725,
+ "c_vec": 1.0445709306633193,
+ "c_sm0": 649.2864121263316,
+ "overlap": 0.9999999999995752,
+ "serial": 0.1597604634722319
+}

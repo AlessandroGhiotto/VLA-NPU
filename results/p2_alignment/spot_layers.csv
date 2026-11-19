@@ -1,0 +1,338 @@
+layer,config,dtype,class,kernels_model,kernels_sim,cycles_model,cycles_sim,ratio,mb_model,mb_sim
+groot_dit,edge_32x32_lpddr5,fp32,total,39,,8139380,8162545,0.997,321.0,
+groot_dit,edge_32x32_lpddr5,fp32,GEMM (linear layers),14,12,7500495,6398740,1.172,300.5,275.0
+groot_dit,edge_32x32_lpddr5,fp32,"attention matmul (QK^T, PV)",4,4,139259,272665,0.511,5.3,9.5
+groot_dit,edge_32x32_lpddr5,fp32,attention softmax,6,6,131218,134021,0.979,4.0,5.2
+groot_dit,edge_32x32_lpddr5,fp32,"other vector (norms, RoPE, act., copies)",15,17,368408,1357118,0.271,11.1,50.8
+groot_vit,edge_32x32_lpddr5,fp32,total,16,,5568514,4945286,1.126,180.7,
+groot_vit,edge_32x32_lpddr5,fp32,GEMM (linear layers),4,1,3876341,277092,13.989,124.8,10.5
+groot_vit,edge_32x32_lpddr5,fp32,attention (fused flash),1,3,565155,1066256,0.53,18.9,25.4
+groot_vit,edge_32x32_lpddr5,fp32,"other vector (norms, RoPE, act., copies)",11,13,1127019,3601937,0.313,37.0,105.0
+pi07_expert,edge_32x32_lpddr5,fp32,total,33,,4781708,4923696,0.971,181.6,
+pi07_expert,edge_32x32_lpddr5,fp32,GEMM (linear layers),9,9,2634285,2490662,1.058,107.3,109.4
+pi07_expert,edge_32x32_lpddr5,fp32,"attention matmul (QK^T, PV)",2,2,480295,477238,1.006,19.5,21.2
+pi07_expert,edge_32x32_lpddr5,fp32,attention softmax,3,3,173202,160590,1.079,5.7,6.5
+pi07_expert,edge_32x32_lpddr5,fp32,"other vector (norms, RoPE, act., copies)",19,20,1493927,1795205,0.832,49.2,47.5
+pi07_expert_fold,edge_32x32_lpddr5,fp32,total,34,,4808122,4698617,1.023,182.5,
+pi07_expert_fold,edge_32x32_lpddr5,fp32,GEMM (linear layers),9,9,2634285,2493557,1.056,107.3,109.4
+pi07_expert_fold,edge_32x32_lpddr5,fp32,"attention matmul (QK^T, PV)",2,2,480295,477220,1.006,19.5,21.2
+pi07_expert_fold,edge_32x32_lpddr5,fp32,attention softmax,3,3,173202,159727,1.084,5.7,6.5
+pi07_expert_fold,edge_32x32_lpddr5,fp32,"other vector (norms, RoPE, act., copies)",20,20,1520340,1568112,0.97,50.0,47.5
+pi07_vit,edge_32x32_lpddr5,fp32,total,18,,43308234,41376732,1.047,1513.2,
+pi07_vit,edge_32x32_lpddr5,fp32,GEMM (linear layers),6,6,27809589,26077642,1.066,957.3,960.4
+pi07_vit,edge_32x32_lpddr5,fp32,"attention matmul (QK^T, PV)",2,2,4539047,4679677,0.97,186.1,203.4
+pi07_vit,edge_32x32_lpddr5,fp32,attention softmax,3,3,7904660,6621616,1.194,268.4,270.7
+pi07_vit,edge_32x32_lpddr5,fp32,"other vector (norms, RoPE, act., copies)",7,7,3054937,3997796,0.764,101.3,106.6
+pi07_vlm,edge_32x32_lpddr5,fp32,total,35,,99427145,102645977,0.969,3284.7,
+pi07_vlm,edge_32x32_lpddr5,fp32,GEMM (linear layers),8,8,76704756,78139528,0.982,2494.1,2494.2
+pi07_vlm,edge_32x32_lpddr5,fp32,"attention matmul (QK^T, PV)",2,2,6412816,6391426,1.003,242.0,242.0
+pi07_vlm,edge_32x32_lpddr5,fp32,attention softmax,3,3,2858196,3827171,0.747,96.9,132.7
+pi07_vlm,edge_32x32_lpddr5,fp32,"other vector (norms, RoPE, act., copies)",22,25,13451379,14287851,0.941,451.7,390.5
+groot_dit,edge_64x64_lpddr5,fp32,total,39,,7928459,7509996,1.056,318.6,
+groot_dit,edge_64x64_lpddr5,fp32,GEMM (linear layers),14,12,7296122,5976592,1.221,298.2,265.6
+groot_dit,edge_64x64_lpddr5,fp32,"attention matmul (QK^T, PV)",4,4,139259,251306,0.554,5.3,7.1
+groot_dit,edge_64x64_lpddr5,fp32,attention softmax,6,6,131218,132653,0.989,4.0,4.6
+groot_dit,edge_64x64_lpddr5,fp32,"other vector (norms, RoPE, act., copies)",15,17,361859,1149444,0.315,11.1,50.7
+groot_vit,edge_64x64_lpddr5,fp32,total,16,,3118438,3465363,0.9,118.8,
+groot_vit,edge_64x64_lpddr5,fp32,GEMM (linear layers),4,1,1747276,123092,14.195,71.3,6.3
+groot_vit,edge_64x64_lpddr5,fp32,attention (fused flash),1,3,257772,496902,0.519,10.5,17.0
+groot_vit,edge_64x64_lpddr5,fp32,"other vector (norms, RoPE, act., copies)",11,13,1113390,2845368,0.391,37.0,124.0
+groot_vlm,edge_64x64_lpddr5,fp32,total,31,,9206009,8891996,1.035,361.5,
+groot_vlm,edge_64x64_lpddr5,fp32,GEMM (linear layers),7,7,7062101,6814913,1.036,289.2,314.7
+groot_vlm,edge_64x64_lpddr5,fp32,"attention matmul (QK^T, PV)",2,2,192804,305244,0.632,7.7,11.3
+groot_vlm,edge_64x64_lpddr5,fp32,attention softmax,3,3,181989,386753,0.471,5.9,17.9
+groot_vlm,edge_64x64_lpddr5,fp32,"other vector (norms, RoPE, act., copies)",19,21,1769115,1385085,1.277,58.6,58.1
+groot_vlm_attn,edge_64x64_lpddr5,fp32,total,17,,2488923,2722274,0.914,95.1,
+groot_vlm_attn,edge_64x64_lpddr5,fp32,GEMM (linear layers),4,4,1503092,1369258,1.098,61.3,64.5
+groot_vlm_attn,edge_64x64_lpddr5,fp32,"attention matmul (QK^T, PV)",2,2,192804,318506,0.605,7.7,11.3
+groot_vlm_attn,edge_64x64_lpddr5,fp32,attention softmax,3,3,181989,388262,0.469,5.9,17.9
+groot_vlm_attn,edge_64x64_lpddr5,fp32,"other vector (norms, RoPE, act., copies)",8,10,611039,646247,0.946,20.1,27.6
+groot_vlm_mlp,edge_64x64_lpddr5,fp32,total,5,,6102311,5762782,1.059,246.2,
+groot_vlm_mlp,edge_64x64_lpddr5,fp32,GEMM (linear layers),3,3,5559010,5439491,1.022,227.9,250.1
+groot_vlm_mlp,edge_64x64_lpddr5,fp32,"other vector (norms, RoPE, act., copies)",2,1,543302,323290,1.681,18.3,11.0
+groot_vlm_mlp_fp16,edge_64x64_lpddr5,fp16,total,5,,2997460,3017151,0.993,120.7,
+groot_vlm_mlp_fp16,edge_64x64_lpddr5,fp16,GEMM (linear layers),3,3,2723498,2786009,0.978,111.5,121.9
+groot_vlm_mlp_fp16,edge_64x64_lpddr5,fp16,"other vector (norms, RoPE, act., copies)",2,1,273962,231141,1.185,9.2,5.5
+pi07_expert,edge_64x64_lpddr5,fp32,total,33,,6589377,9772970,0.674,248.4,
+pi07_expert,edge_64x64_lpddr5,fp32,GEMM (linear layers),9,9,2968579,2812586,1.055,121.0,123.7
+pi07_expert,edge_64x64_lpddr5,fp32,"attention matmul (QK^T, PV)",2,2,879239,855473,1.028,35.9,37.1
+pi07_expert,edge_64x64_lpddr5,fp32,attention softmax,3,3,318755,300925,1.059,10.6,13.6
+pi07_expert,edge_64x64_lpddr5,fp32,"other vector (norms, RoPE, act., copies)",19,20,2422805,5803985,0.417,80.9,119.9
+pi07_expert_fold,edge_64x64_lpddr5,fp32,total,34,,5105335,4733341,1.079,194.8,
+pi07_expert_fold,edge_64x64_lpddr5,fp32,GEMM (linear layers),9,9,2968579,2808005,1.057,121.0,123.7
+pi07_expert_fold,edge_64x64_lpddr5,fp32,"attention matmul (QK^T, PV)",2,2,445876,450092,0.991,18.1,18.8
+pi07_expert_fold,edge_64x64_lpddr5,fp32,attention softmax,3,3,173202,156382,1.108,5.7,7.3
+pi07_expert_fold,edge_64x64_lpddr5,fp32,"other vector (norms, RoPE, act., copies)",20,20,1517678,1318861,1.151,50.0,47.5
+pi07_vit,edge_64x64_lpddr5,fp32,total,18,,35164989,31195721,1.127,1364.9,
+pi07_vit,edge_64x64_lpddr5,fp32,GEMM (linear layers),6,6,20183458,17858907,1.13,827.9,836.2
+pi07_vit,edge_64x64_lpddr5,fp32,"attention matmul (QK^T, PV)",2,2,4079218,4330818,0.942,167.2,193.0
+pi07_vit,edge_64x64_lpddr5,fp32,attention softmax,3,3,7904660,5983505,1.321,268.4,269.6
+pi07_vit,edge_64x64_lpddr5,fp32,"other vector (norms, RoPE, act., copies)",7,7,2997652,3022490,0.992,101.3,102.5
+pi07_vit_mlp,edge_64x64_lpddr5,fp32,total,3,,18799320,16833360,1.117,764.0,
+pi07_vit_mlp,edge_64x64_lpddr5,fp32,GEMM (linear layers),2,2,17759661,15641533,1.135,728.8,737.0
+pi07_vit_mlp,edge_64x64_lpddr5,fp32,"other vector (norms, RoPE, act., copies)",1,1,1039659,1191826,0.872,35.3,35.3
+pi07_vit_mlp_fp16,edge_64x64_lpddr5,fp16,total,3,,4162896,4409648,0.944,165.8,
+pi07_vit_mlp_fp16,edge_64x64_lpddr5,fp16,GEMM (linear layers),2,2,3613269,3389974,1.066,148.1,149.7
+pi07_vit_mlp_fp16,edge_64x64_lpddr5,fp16,"other vector (norms, RoPE, act., copies)",1,1,549628,1019673,0.539,17.6,17.6
+pi07_vlm,edge_64x64_lpddr5,fp32,total,35,,46515283,49307557,0.943,1792.1,
+pi07_vlm,edge_64x64_lpddr5,fp32,GEMM (linear layers),8,8,26575712,30074740,0.884,1090.1,1090.3
+pi07_vlm,edge_64x64_lpddr5,fp32,"attention matmul (QK^T, PV)",2,2,3740733,3682242,1.016,153.4,153.6
+pi07_vlm,edge_64x64_lpddr5,fp32,attention softmax,3,3,2858196,3561520,0.803,96.9,150.8
+pi07_vlm,edge_64x64_lpddr5,fp32,"other vector (norms, RoPE, act., copies)",22,25,13340643,11989054,1.113,451.7,405.4
+pi07_vlm_attn,edge_64x64_lpddr5,fp32,total,17,,14548678,15596256,0.933,551.7,
+pi07_vlm_attn,edge_64x64_lpddr5,fp32,GEMM (linear layers),4,4,4572410,5099977,0.897,187.3,187.3
+pi07_vlm_attn,edge_64x64_lpddr5,fp32,"attention matmul (QK^T, PV)",2,2,3740733,3690614,1.014,153.4,153.6
+pi07_vlm_attn,edge_64x64_lpddr5,fp32,attention softmax,3,3,2858196,3531047,0.809,96.9,150.8
+pi07_vlm_attn,edge_64x64_lpddr5,fp32,"other vector (norms, RoPE, act., copies)",8,10,3377339,3274617,1.031,114.2,125.7
+pi07_vlm_mlp,edge_64x64_lpddr5,fp32,total,5,,27010332,27904646,0.968,1072.8,
+pi07_vlm_mlp,edge_64x64_lpddr5,fp32,GEMM (linear layers),3,3,21992505,25257748,0.871,902.4,902.4
+pi07_vlm_mlp,edge_64x64_lpddr5,fp32,"other vector (norms, RoPE, act., copies)",2,1,5017827,2646897,1.896,170.4,102.2
+pi07_vlm_mlp_fp16,edge_64x64_lpddr5,fp16,total,5,,54567726,48662644,1.121,2219.4,
+pi07_vlm_mlp_fp16,edge_64x64_lpddr5,fp16,GEMM (linear layers),3,3,52001133,46657067,1.115,2134.2,2134.2
+pi07_vlm_mlp_fp16,edge_64x64_lpddr5,fp16,"other vector (norms, RoPE, act., copies)",2,1,2566593,2005576,1.28,85.2,51.1
+groot_dit,p2d_groot_s1,fp32,total,39,,2937412,2871474,1.023,303.5,
+groot_dit,p2d_groot_s1,fp32,GEMM (linear layers),14,14,2644424,2518426,1.05,283.0,286.0
+groot_dit,p2d_groot_s1,fp32,"attention matmul (QK^T, PV)",4,4,59648,100113,0.596,5.3,7.1
+groot_dit,p2d_groot_s1,fp32,attention softmax,6,6,57875,56084,1.032,4.0,4.6
+groot_dit,p2d_groot_s1,fp32,"other vector (norms, RoPE, act., copies)",15,15,175465,196850,0.891,11.1,12.6
+groot_vit,p2d_groot_s2,fp32,total,16,,1330482,1233101,1.079,115.7,
+groot_vit,p2d_groot_s2,fp32,GEMM (linear layers),4,2,796438,370906,2.147,68.2,28.3
+groot_vit,p2d_groot_s2,fp32,attention (fused flash),1,3,168110,214306,0.784,10.5,17.0
+groot_vit,p2d_groot_s2,fp32,"other vector (norms, RoPE, act., copies)",11,12,365933,647888,0.565,37.0,58.8
+groot_vlm,p2d_groot_s2,fp32,total,31,,2969445,3214604,0.924,299.3,
+groot_vlm,p2d_groot_s2,fp32,GEMM (linear layers),7,7,2376807,2515898,0.945,227.0,234.4
+groot_vlm,p2d_groot_s2,fp32,"attention matmul (QK^T, PV)",2,2,51668,80107,0.645,7.7,11.3
+groot_vlm,p2d_groot_s2,fp32,attention softmax,3,3,65751,108310,0.607,5.9,17.9
+groot_vlm,p2d_groot_s2,fp32,"other vector (norms, RoPE, act., copies)",19,21,475218,510288,0.931,58.6,58.1
+pi07_expert_fold,p2d_pi07,fp32,total,34,,374091,463450,0.807,179.6,
+pi07_expert_fold,p2d_pi07,fp32,GEMM (linear layers),9,9,181964,167971,1.083,105.8,107.5
+pi07_expert_fold,p2d_pi07,fp32,"attention matmul (QK^T, PV)",2,2,32201,35025,0.919,18.1,21.4
+pi07_expert_fold,p2d_pi07,fp32,attention softmax,3,3,18384,6688,2.749,5.7,3.6
+pi07_expert_fold,p2d_pi07,fp32,"other vector (norms, RoPE, act., copies)",20,20,141542,253765,0.558,50.0,48.5
+pi07_vit,p2d_pi07,fp32,total,18,,1364602,1493668,0.914,686.1,
+pi07_vit,p2d_pi07,fp32,GEMM (linear layers),6,6,301591,348121,0.866,163.2,183.2
+pi07_vit,p2d_pi07,fp32,"attention matmul (QK^T, PV)",2,2,237731,264767,0.898,153.1,154.1
+pi07_vit,p2d_pi07,fp32,attention softmax,3,3,550763,373311,1.475,268.4,267.8
+pi07_vit,p2d_pi07,fp32,"other vector (norms, RoPE, act., copies)",7,7,274518,507468,0.541,101.3,108.5
+pi07_vlm_768,p2d_pi07,fp32,total,35,,3352909,3303339,1.015,1918.6,
+pi07_vlm_768,p2d_pi07,fp32,GEMM (linear layers),8,8,2092428,1937173,1.08,1356.2,1357.8
+pi07_vlm_768,p2d_pi07,fp32,"attention matmul (QK^T, PV)",2,2,100421,136851,0.734,62.9,67.1
+pi07_vlm_768,p2d_pi07,fp32,attention softmax,3,3,202259,170191,1.188,82.6,136.6
+pi07_vlm_768,p2d_pi07,fp32,"other vector (norms, RoPE, act., copies)",22,25,957801,1059123,0.904,417.0,365.8
+groot_dit,p2v_128x128_ch16_s16m,fp32,total,39,,2213089,2063435,1.073,341.2,
+groot_dit,p2v_128x128_ch16_s16m,fp32,GEMM (linear layers),14,14,1985762,1848886,1.074,320.7,329.1
+groot_dit,p2v_128x128_ch16_s16m,fp32,"attention matmul (QK^T, PV)",4,4,66014,87722,0.753,5.3,8.8
+groot_dit,p2v_128x128_ch16_s16m,fp32,attention softmax,6,6,43207,24412,1.77,4.0,4.6
+groot_dit,p2v_128x128_ch16_s16m,fp32,"other vector (norms, RoPE, act., copies)",15,15,118107,102414,1.153,11.1,12.5
+groot_vit,p2v_128x128_ch16_s16m,fp32,total,16,,900037,767575,1.173,128.2,
+groot_vit,p2v_128x128_ch16_s16m,fp32,GEMM (linear layers),4,1,526778,47331,11.13,85.0,6.3
+groot_vit,p2v_128x128_ch16_s16m,fp32,attention (fused flash),1,3,72433,98973,0.732,6.3,12.8
+groot_vit,p2v_128x128_ch16_s16m,fp32,"other vector (norms, RoPE, act., copies)",11,13,300825,621270,0.484,37.0,98.7
+groot_vlm,p2v_128x128_ch16_s16m,fp32,total,31,,2977532,2822172,1.055,463.7,
+groot_vlm,p2v_128x128_ch16_s16m,fp32,GEMM (linear layers),7,7,2399947,2321783,1.034,391.4,419.8
+groot_vlm,p2v_128x128_ch16_s16m,fp32,"attention matmul (QK^T, PV)",2,2,51668,108401,0.477,7.7,17.1
+groot_vlm,p2v_128x128_ch16_s16m,fp32,attention softmax,3,3,50698,48620,1.043,5.9,8.5
+groot_vlm,p2v_128x128_ch16_s16m,fp32,"other vector (norms, RoPE, act., copies)",19,21,475218,343367,1.384,58.6,51.8
+groot_vlm_mlp_fp16,p2v_128x128_ch16_s16m,fp16,total,5,,669863,837229,0.8,95.6,
+groot_vlm_mlp_fp16,p2v_128x128_ch16_s16m,fp16,GEMM (linear layers),3,3,597905,731174,0.818,86.5,94.4
+groot_vlm_mlp_fp16,p2v_128x128_ch16_s16m,fp16,"other vector (norms, RoPE, act., copies)",2,1,71958,106054,0.679,9.2,5.5
+pi07_expert,p2v_128x128_ch16_s16m,fp32,total,33,,1252765,1221918,1.025,181.7,
+pi07_expert,p2v_128x128_ch16_s16m,fp32,GEMM (linear layers),9,9,682906,618717,1.104,108.7,110.0
+pi07_expert,p2v_128x128_ch16_s16m,fp32,"attention matmul (QK^T, PV)",2,2,114936,111656,1.029,18.1,18.8
+pi07_expert,p2v_128x128_ch16_s16m,fp32,attention softmax,3,3,48501,28526,1.7,5.7,6.4
+pi07_expert,p2v_128x128_ch16_s16m,fp32,"other vector (norms, RoPE, act., copies)",19,20,406421,463018,0.878,49.2,47.3
+pi07_expert_fold,p2v_128x128_ch16_s16m,fp32,total,34,,1261102,1196575,1.054,182.5,
+pi07_expert_fold,p2v_128x128_ch16_s16m,fp32,GEMM (linear layers),9,9,682906,617808,1.105,108.7,110.0
+pi07_expert_fold,p2v_128x128_ch16_s16m,fp32,"attention matmul (QK^T, PV)",2,2,114936,110839,1.037,18.1,18.8
+pi07_expert_fold,p2v_128x128_ch16_s16m,fp32,attention softmax,3,3,48501,28545,1.699,5.7,6.4
+pi07_expert_fold,p2v_128x128_ch16_s16m,fp32,"other vector (norms, RoPE, act., copies)",20,20,414759,439382,0.944,50.0,47.3
+pi07_vit,p2v_128x128_ch16_s16m,fp32,total,18,,5098080,4679618,1.089,741.7,
+pi07_vit,p2v_128x128_ch16_s16m,fp32,GEMM (linear layers),6,6,1403790,1502521,0.934,218.9,220.3
+pi07_vit,p2v_128x128_ch16_s16m,fp32,"attention matmul (QK^T, PV)",2,2,937054,901068,1.04,153.1,153.4
+pi07_vit,p2v_128x128_ch16_s16m,fp32,attention softmax,3,3,1981366,1479134,1.34,268.4,268.9
+pi07_vit,p2v_128x128_ch16_s16m,fp32,"other vector (norms, RoPE, act., copies)",7,7,775870,796894,0.974,101.3,105.2
+pi07_vit_mlp_fp16,p2v_128x128_ch16_s16m,fp16,total,3,,908809,1224790,0.742,97.3,
+pi07_vit_mlp_fp16,p2v_128x128_ch16_s16m,fp16,GEMM (linear layers),2,2,632839,701915,0.902,79.7,80.5
+pi07_vit_mlp_fp16,p2v_128x128_ch16_s16m,fp16,"other vector (norms, RoPE, act., copies)",1,1,275970,522874,0.528,17.6,17.6
+pi07_vlm,p2v_128x128_ch16_s16m,fp32,total,35,,20044996,18669340,1.074,3154.7,
+pi07_vlm,p2v_128x128_ch16_s16m,fp32,GEMM (linear layers),8,8,15483758,13752226,1.126,2534.5,2555.8
+pi07_vlm,p2v_128x128_ch16_s16m,fp32,"attention matmul (QK^T, PV)",2,2,440503,479281,0.919,71.6,81.8
+pi07_vlm,p2v_128x128_ch16_s16m,fp32,attention softmax,3,3,719750,900421,0.799,96.9,161.5
+pi07_vlm,p2v_128x128_ch16_s16m,fp32,"other vector (norms, RoPE, act., copies)",22,25,3400985,3537411,0.961,451.7,422.3
+pi07_vlm_mlp_fp16,p2v_128x128_ch16_s16m,fp16,total,5,,5218498,5749631,0.908,331.9,
+pi07_vlm_mlp_fp16,p2v_128x128_ch16_s16m,fp16,GEMM (linear layers),3,3,4308881,4452120,0.968,246.7,253.6
+pi07_vlm_mlp_fp16,p2v_128x128_ch16_s16m,fp16,"other vector (norms, RoPE, act., copies)",2,1,909618,1297510,0.701,85.2,51.1
+groot_dit,p2v_128x128_ch16_s16m_mt,fp32,total,39,,1983574,1776973,1.116,303.5,
+groot_dit,p2v_128x128_ch16_s16m_mt,fp32,GEMM (linear layers),14,12,1756246,1348882,1.302,283.0,249.9
+groot_dit,p2v_128x128_ch16_s16m_mt,fp32,"attention matmul (QK^T, PV)",4,4,66014,93737,0.704,5.3,8.8
+groot_dit,p2v_128x128_ch16_s16m_mt,fp32,attention softmax,6,6,43207,31470,1.373,4.0,4.6
+groot_dit,p2v_128x128_ch16_s16m_mt,fp32,"other vector (norms, RoPE, act., copies)",15,17,118107,302883,0.39,11.1,50.6
+groot_vit,p2v_128x128_ch16_s16m_mt,fp32,total,16,,804239,628081,1.28,112.5,
+groot_vit,p2v_128x128_ch16_s16m_mt,fp32,GEMM (linear layers),4,1,430981,37071,11.626,69.2,6.3
+groot_vit,p2v_128x128_ch16_s16m_mt,fp32,attention (fused flash),1,3,72433,102203,0.709,6.3,12.8
+groot_vit,p2v_128x128_ch16_s16m_mt,fp32,"other vector (norms, RoPE, act., copies)",11,13,300825,488806,0.615,37.0,81.9
+groot_vlm,p2v_128x128_ch16_s16m_mt,fp32,total,31,,1990965,2032696,0.979,301.7,
+groot_vlm,p2v_128x128_ch16_s16m_mt,fp32,GEMM (linear layers),7,7,1413380,1522714,0.928,229.4,249.9
+groot_vlm,p2v_128x128_ch16_s16m_mt,fp32,"attention matmul (QK^T, PV)",2,2,51668,110298,0.468,7.7,17.1
+groot_vlm,p2v_128x128_ch16_s16m_mt,fp32,attention softmax,3,3,50698,51232,0.99,5.9,8.5
+groot_vlm,p2v_128x128_ch16_s16m_mt,fp32,"other vector (norms, RoPE, act., copies)",19,21,475218,348451,1.364,58.6,51.8
+pi07_expert,p2v_128x128_ch16_s16m_mt,fp32,total,33,,1235302,1142378,1.081,178.8,
+pi07_expert,p2v_128x128_ch16_s16m_mt,fp32,GEMM (linear layers),9,9,665443,586498,1.135,105.8,106.8
+pi07_expert,p2v_128x128_ch16_s16m_mt,fp32,"attention matmul (QK^T, PV)",2,2,114936,111462,1.031,18.1,18.8
+pi07_expert,p2v_128x128_ch16_s16m_mt,fp32,attention softmax,3,3,48501,28805,1.684,5.7,6.4
+pi07_expert,p2v_128x128_ch16_s16m_mt,fp32,"other vector (norms, RoPE, act., copies)",19,20,406421,415612,0.978,49.2,47.3
+pi07_expert_fold,p2v_128x128_ch16_s16m_mt,fp32,total,34,,1243639,1201749,1.035,179.6,
+pi07_expert_fold,p2v_128x128_ch16_s16m_mt,fp32,GEMM (linear layers),9,9,665443,586551,1.135,105.8,106.8
+pi07_expert_fold,p2v_128x128_ch16_s16m_mt,fp32,"attention matmul (QK^T, PV)",2,2,114936,110990,1.036,18.1,18.8
+pi07_expert_fold,p2v_128x128_ch16_s16m_mt,fp32,attention softmax,3,3,48501,28304,1.714,5.7,6.4
+pi07_expert_fold,p2v_128x128_ch16_s16m_mt,fp32,"other vector (norms, RoPE, act., copies)",20,20,414759,475903,0.872,50.0,47.3
+pi07_vit,p2v_128x128_ch16_s16m_mt,fp32,total,18,,5222707,4695676,1.112,771.5,
+pi07_vit,p2v_128x128_ch16_s16m_mt,fp32,GEMM (linear layers),6,6,1528417,1510020,1.012,248.7,251.0
+pi07_vit,p2v_128x128_ch16_s16m_mt,fp32,"attention matmul (QK^T, PV)",2,2,937054,891113,1.052,153.1,153.4
+pi07_vit,p2v_128x128_ch16_s16m_mt,fp32,attention softmax,3,3,1981366,1464904,1.353,268.4,268.9
+pi07_vit,p2v_128x128_ch16_s16m_mt,fp32,"other vector (norms, RoPE, act., copies)",7,7,775870,829638,0.935,101.3,105.2
+pi07_vlm,p2v_128x128_ch16_s16m_mt,fp32,total,35,,10554838,12017825,0.878,1601.2,
+pi07_vlm,p2v_128x128_ch16_s16m_mt,fp32,GEMM (linear layers),8,8,5993600,7116796,0.842,981.0,1028.0
+pi07_vlm,p2v_128x128_ch16_s16m_mt,fp32,"attention matmul (QK^T, PV)",2,2,440503,479159,0.919,71.6,81.8
+pi07_vlm,p2v_128x128_ch16_s16m_mt,fp32,attention softmax,3,3,719750,887210,0.811,96.9,161.5
+pi07_vlm,p2v_128x128_ch16_s16m_mt,fp32,"other vector (norms, RoPE, act., copies)",22,25,3400985,3534659,0.962,451.7,422.3
+groot_dit,p2v_256x256_ch16,fp32,total,39,,2167247,1865436,1.162,326.3,
+groot_dit,p2v_256x256_ch16,fp32,GEMM (linear layers),14,14,1895028,1680460,1.128,305.8,310.0
+groot_dit,p2v_256x256_ch16,fp32,"attention matmul (QK^T, PV)",4,4,112542,99487,1.131,5.3,6.5
+groot_dit,p2v_256x256_ch16,fp32,attention softmax,6,6,43207,15958,2.708,4.0,4.4
+groot_dit,p2v_256x256_ch16,fp32,"other vector (norms, RoPE, act., copies)",15,15,116470,69530,1.675,11.1,12.4
+groot_vit,p2v_256x256_ch16,fp32,total,16,,781736,596852,1.31,113.6,
+groot_vit,p2v_256x256_ch16,fp32,GEMM (linear layers),4,2,450140,173289,2.598,72.4,32.5
+groot_vit,p2v_256x256_ch16,fp32,attention (fused flash),1,3,34178,73744,0.463,4.2,10.7
+groot_vit,p2v_256x256_ch16,fp32,"other vector (norms, RoPE, act., copies)",11,12,297418,349818,0.85,37.0,60.9
+groot_vlm,p2v_256x256_ch16,fp32,total,31,,2035571,1690696,1.204,309.0,
+groot_vlm,p2v_256x256_ch16,fp32,GEMM (linear layers),7,7,1457986,1302327,1.12,236.7,238.1
+groot_vlm,p2v_256x256_ch16,fp32,"attention matmul (QK^T, PV)",2,2,51668,63670,0.812,7.7,8.2
+groot_vlm,p2v_256x256_ch16,fp32,attention softmax,3,3,50698,38449,1.319,5.9,7.8
+groot_vlm,p2v_256x256_ch16,fp32,"other vector (norms, RoPE, act., copies)",19,21,475218,286249,1.66,58.6,52.1
+pi07_expert,p2v_256x256_ch16,fp32,total,33,,1259584,1081818,1.164,182.9,
+pi07_expert,p2v_256x256_ch16,fp32,GEMM (linear layers),9,9,690390,599269,1.152,109.9,112.1
+pi07_expert,p2v_256x256_ch16,fp32,"attention matmul (QK^T, PV)",2,2,114936,124632,0.922,18.1,21.4
+pi07_expert,p2v_256x256_ch16,fp32,attention softmax,3,3,48501,18509,2.62,5.7,3.6
+pi07_expert,p2v_256x256_ch16,fp32,"other vector (norms, RoPE, act., copies)",19,20,405756,339407,1.195,49.2,48.5
+pi07_expert_fold,p2v_256x256_ch16,fp32,total,34,,1267921,1060165,1.196,183.7,
+pi07_expert_fold,p2v_256x256_ch16,fp32,GEMM (linear layers),9,9,690390,599785,1.151,109.9,112.1
+pi07_expert_fold,p2v_256x256_ch16,fp32,"attention matmul (QK^T, PV)",2,2,114936,124521,0.923,18.1,21.4
+pi07_expert_fold,p2v_256x256_ch16,fp32,attention softmax,3,3,48501,18462,2.627,5.7,3.6
+pi07_expert_fold,p2v_256x256_ch16,fp32,"other vector (norms, RoPE, act., copies)",20,20,414093,317396,1.305,50.0,48.5
+pi07_vit,p2v_256x256_ch16,fp32,total,18,,6168458,5584078,1.105,929.2,
+pi07_vit,p2v_256x256_ch16,fp32,GEMM (linear layers),6,6,2459750,2601250,0.946,401.6,457.2
+pi07_vit,p2v_256x256_ch16,fp32,"attention matmul (QK^T, PV)",2,2,965793,932973,1.035,157.8,158.9
+pi07_vit,p2v_256x256_ch16,fp32,attention softmax,3,3,1981366,1411981,1.403,268.4,267.8
+pi07_vit,p2v_256x256_ch16,fp32,"other vector (norms, RoPE, act., copies)",7,7,761549,637873,1.194,101.3,108.5
+groot_dit,p2v_64x64_ch16_mt,fp32,total,39,,2124628,2274249,0.934,306.9,
+groot_dit,p2v_64x64_ch16_mt,fp32,GEMM (linear layers),14,12,1878304,1810712,1.037,286.5,252.3
+groot_dit,p2v_64x64_ch16_mt,fp32,"attention matmul (QK^T, PV)",4,4,47775,70648,0.676,5.3,7.1
+groot_dit,p2v_64x64_ch16_mt,fp32,attention softmax,6,6,46191,37059,1.246,4.0,4.6
+groot_dit,p2v_64x64_ch16_mt,fp32,"other vector (norms, RoPE, act., copies)",15,17,152357,355829,0.428,11.1,50.7
+groot_vit,p2v_64x64_ch16_mt,fp32,total,16,,1330482,1187981,1.12,132.4,
+groot_vit,p2v_64x64_ch16_mt,fp32,GEMM (linear layers),4,1,796438,70723,11.261,85.0,7.3
+groot_vit,p2v_64x64_ch16_mt,fp32,attention (fused flash),1,3,168110,216821,0.775,10.5,17.0
+groot_vit,p2v_64x64_ch16_mt,fp32,"other vector (norms, RoPE, act., copies)",11,13,365933,900436,0.406,37.0,96.6
+groot_vlm,p2v_64x64_ch16_mt,fp32,total,31,,2969445,3152159,0.942,334.7,
+groot_vlm,p2v_64x64_ch16_mt,fp32,GEMM (linear layers),7,7,2376807,2488670,0.955,262.4,280.1
+groot_vlm,p2v_64x64_ch16_mt,fp32,"attention matmul (QK^T, PV)",2,2,51668,80422,0.642,7.7,11.3
+groot_vlm,p2v_64x64_ch16_mt,fp32,attention softmax,3,3,65751,102002,0.645,5.9,17.9
+groot_vlm,p2v_64x64_ch16_mt,fp32,"other vector (norms, RoPE, act., copies)",19,21,475218,481064,0.988,58.6,58.1
+pi07_expert,p2v_64x64_ch16_mt,fp32,total,33,,1254742,1361381,0.922,179.2,
+pi07_expert,p2v_64x64_ch16_mt,fp32,GEMM (linear layers),9,9,667937,606403,1.101,106.3,107.2
+pi07_expert,p2v_64x64_ch16_mt,fp32,"attention matmul (QK^T, PV)",2,2,114936,114766,1.001,18.1,18.8
+pi07_expert,p2v_64x64_ch16_mt,fp32,attention softmax,3,3,52730,41769,1.262,5.7,7.3
+pi07_expert,p2v_64x64_ch16_mt,fp32,"other vector (norms, RoPE, act., copies)",19,20,419138,598442,0.7,49.2,47.5
+pi07_expert_fold,p2v_64x64_ch16_mt,fp32,total,34,,1263079,1444227,0.875,180.0,
+pi07_expert_fold,p2v_64x64_ch16_mt,fp32,GEMM (linear layers),9,9,667937,605669,1.103,106.3,107.2
+pi07_expert_fold,p2v_64x64_ch16_mt,fp32,"attention matmul (QK^T, PV)",2,2,114936,115043,0.999,18.1,18.8
+pi07_expert_fold,p2v_64x64_ch16_mt,fp32,attention softmax,3,3,52730,41500,1.271,5.7,7.3
+pi07_expert_fold,p2v_64x64_ch16_mt,fp32,"other vector (norms, RoPE, act., copies)",20,20,427475,682014,0.627,50.0,47.5
+pi07_vit,p2v_64x64_ch16_mt,fp32,total,18,,8168064,8154812,1.002,935.4,
+pi07_vit,p2v_64x64_ch16_mt,fp32,GEMM (linear layers),6,6,3851905,4007233,0.961,398.4,400.6
+pi07_vit,p2v_64x64_ch16_mt,fp32,"attention matmul (QK^T, PV)",2,2,1084384,1168507,0.928,167.2,193.0
+pi07_vit,p2v_64x64_ch16_mt,fp32,attention softmax,3,3,2182246,1563898,1.395,268.4,269.6
+pi07_vit,p2v_64x64_ch16_mt,fp32,"other vector (norms, RoPE, act., copies)",7,7,1049528,1415173,0.742,101.3,102.5
+pi07_vlm,p2v_64x64_ch16_mt,fp32,total,35,,25164371,29231323,0.861,3632.3,
+pi07_vlm,p2v_64x64_ch16_mt,fp32,GEMM (linear layers),8,8,19191224,22546651,0.851,2930.3,2930.5
+pi07_vlm,p2v_64x64_ch16_mt,fp32,"attention matmul (QK^T, PV)",2,2,1068343,1056895,1.011,153.4,153.6
+pi07_vlm,p2v_64x64_ch16_mt,fp32,attention softmax,3,3,923876,1003813,0.92,96.9,150.8
+pi07_vlm,p2v_64x64_ch16_mt,fp32,"other vector (norms, RoPE, act., copies)",22,25,3980929,4623963,0.861,451.7,405.4
+groot_dit,sweep_bw_64x64_ch16,fp32,total,39,,2210547,2073676,1.066,318.6,
+groot_dit,sweep_bw_64x64_ch16,fp32,GEMM (linear layers),14,12,1964223,1611563,1.219,298.2,265.6
+groot_dit,sweep_bw_64x64_ch16,fp32,"attention matmul (QK^T, PV)",4,4,47775,71353,0.67,5.3,7.1
+groot_dit,sweep_bw_64x64_ch16,fp32,attention softmax,6,6,46191,39795,1.161,4.0,4.6
+groot_dit,sweep_bw_64x64_ch16,fp32,"other vector (norms, RoPE, act., copies)",15,17,152357,350964,0.434,11.1,50.7
+groot_vit,sweep_bw_64x64_ch16,fp32,total,16,,1330482,1294997,1.027,118.8,
+groot_vit,sweep_bw_64x64_ch16,fp32,GEMM (linear layers),4,1,796438,72278,11.019,71.3,6.3
+groot_vit,sweep_bw_64x64_ch16,fp32,attention (fused flash),1,3,168110,210137,0.8,10.5,17.0
+groot_vit,sweep_bw_64x64_ch16,fp32,"other vector (norms, RoPE, act., copies)",11,13,365933,1012581,0.361,37.0,124.0
+groot_vlm,sweep_bw_64x64_ch16,fp32,total,31,,3050264,3210133,0.95,361.5,
+groot_vlm,sweep_bw_64x64_ch16,fp32,GEMM (linear layers),7,7,2457626,2535189,0.969,289.2,314.7
+groot_vlm,sweep_bw_64x64_ch16,fp32,"attention matmul (QK^T, PV)",2,2,51668,80532,0.642,7.7,11.3
+groot_vlm,sweep_bw_64x64_ch16,fp32,attention softmax,3,3,65751,110157,0.597,5.9,17.9
+groot_vlm,sweep_bw_64x64_ch16,fp32,"other vector (norms, RoPE, act., copies)",19,21,475218,484254,0.981,58.6,58.1
+groot_vlm_mlp_fp16,sweep_bw_64x64_ch16,fp16,total,5,,1848935,2026931,0.912,120.7,
+groot_vlm_mlp_fp16,sweep_bw_64x64_ch16,fp16,GEMM (linear layers),3,3,1776977,1818022,0.977,111.5,121.9
+groot_vlm_mlp_fp16,sweep_bw_64x64_ch16,fp16,"other vector (norms, RoPE, act., copies)",2,1,71958,208908,0.344,9.2,5.5
+pi07_expert,sweep_bw_64x64_ch16,fp32,total,33,,1344552,1528850,0.879,194.0,
+pi07_expert,sweep_bw_64x64_ch16,fp32,GEMM (linear layers),9,9,757748,719179,1.054,121.0,123.7
+pi07_expert,sweep_bw_64x64_ch16,fp32,"attention matmul (QK^T, PV)",2,2,114936,115000,0.999,18.1,18.8
+pi07_expert,sweep_bw_64x64_ch16,fp32,attention softmax,3,3,52730,41943,1.257,5.7,7.3
+pi07_expert,sweep_bw_64x64_ch16,fp32,"other vector (norms, RoPE, act., copies)",19,20,419138,652727,0.642,49.2,47.5
+pi07_expert_fold,sweep_bw_64x64_ch16,fp32,total,34,,1352889,1571551,0.861,194.8,
+pi07_expert_fold,sweep_bw_64x64_ch16,fp32,GEMM (linear layers),9,9,757748,718362,1.055,121.0,123.7
+pi07_expert_fold,sweep_bw_64x64_ch16,fp32,"attention matmul (QK^T, PV)",2,2,114936,115055,0.999,18.1,18.8
+pi07_expert_fold,sweep_bw_64x64_ch16,fp32,attention softmax,3,3,52730,40504,1.302,5.7,7.3
+pi07_expert_fold,sweep_bw_64x64_ch16,fp32,"other vector (norms, RoPE, act., copies)",20,20,427475,697629,0.613,50.0,47.5
+pi07_vit,sweep_bw_64x64_ch16,fp32,total,18,,10097411,9473453,1.066,1364.9,
+pi07_vit,sweep_bw_64x64_ch16,fp32,GEMM (linear layers),6,6,5781253,5325891,1.085,827.9,836.2
+pi07_vit,sweep_bw_64x64_ch16,fp32,"attention matmul (QK^T, PV)",2,2,1084384,1171615,0.926,167.2,193.0
+pi07_vit,sweep_bw_64x64_ch16,fp32,attention softmax,3,3,2182246,1564668,1.395,268.4,269.6
+pi07_vit,sweep_bw_64x64_ch16,fp32,"other vector (norms, RoPE, act., copies)",7,7,1049528,1411278,0.744,101.3,102.5
+pi07_vit_mlp_fp16,sweep_bw_64x64_ch16,fp16,total,3,,3062523,3557871,0.861,165.8,
+pi07_vit_mlp_fp16,sweep_bw_64x64_ch16,fp16,GEMM (linear layers),2,2,2512895,2562315,0.981,148.1,149.7
+pi07_vit_mlp_fp16,sweep_bw_64x64_ch16,fp16,"other vector (norms, RoPE, act., copies)",1,1,549628,995555,0.552,17.6,17.6
+pi07_vlm,sweep_bw_64x64_ch16,fp32,total,35,,25164371,26182043,0.961,1792.1,
+pi07_vlm,sweep_bw_64x64_ch16,fp32,GEMM (linear layers),8,8,19191224,19473567,0.986,1090.1,1090.3
+pi07_vlm,sweep_bw_64x64_ch16,fp32,"attention matmul (QK^T, PV)",2,2,1068343,1057387,1.01,153.4,153.6
+pi07_vlm,sweep_bw_64x64_ch16,fp32,attention softmax,3,3,923876,984807,0.938,96.9,150.8
+pi07_vlm,sweep_bw_64x64_ch16,fp32,"other vector (norms, RoPE, act., copies)",22,25,3980929,4666281,0.853,451.7,405.4
+pi07_vlm_mlp_fp16,sweep_bw_64x64_ch16,fp16,total,5,,17427367,18261156,0.954,2219.4,
+pi07_vlm_mlp_fp16,sweep_bw_64x64_ch16,fp16,GEMM (linear layers),3,3,15988745,16277562,0.982,2134.2,2134.2
+pi07_vlm_mlp_fp16,sweep_bw_64x64_ch16,fp16,"other vector (norms, RoPE, act., copies)",2,1,1438622,1983593,0.725,85.2,51.1
+groot_dit,sweep_sa_128x128_spad4m,fp32,total,39,,7656533,6907892,1.108,307.4,
+groot_dit,sweep_sa_128x128_spad4m,fp32,GEMM (linear layers),14,12,7024196,5369801,1.308,287.0,255.8
+groot_dit,sweep_sa_128x128_spad4m,fp32,"attention matmul (QK^T, PV)",4,4,139259,312140,0.446,5.3,8.8
+groot_dit,sweep_sa_128x128_spad4m,fp32,attention softmax,6,6,131218,98346,1.334,4.0,4.6
+groot_dit,sweep_sa_128x128_spad4m,fp32,"other vector (norms, RoPE, act., copies)",15,17,361859,1127604,0.321,11.1,50.6
+groot_vit,sweep_sa_128x128_spad4m,fp32,total,16,,3067346,2483653,1.235,116.7,
+groot_vit,sweep_sa_128x128_spad4m,fp32,GEMM (linear layers),4,1,1798368,117284,15.333,73.4,6.3
+groot_vit,sweep_sa_128x128_spad4m,fp32,attention (fused flash),1,3,155588,367631,0.423,6.3,12.8
+groot_vit,sweep_sa_128x128_spad4m,fp32,"other vector (norms, RoPE, act., copies)",11,13,1113390,1998737,0.557,37.0,85.0
+groot_vlm,sweep_sa_128x128_spad4m,fp32,total,31,,8730213,8669233,1.007,342.0,
+groot_vlm,sweep_sa_128x128_spad4m,fp32,GEMM (linear layers),7,7,6586306,6735952,0.978,269.7,319.1
+groot_vlm,sweep_sa_128x128_spad4m,fp32,"attention matmul (QK^T, PV)",2,2,192804,449057,0.429,7.7,17.1
+groot_vlm,sweep_sa_128x128_spad4m,fp32,attention softmax,3,3,181989,198843,0.915,5.9,8.5
+groot_vlm,sweep_sa_128x128_spad4m,fp32,"other vector (norms, RoPE, act., copies)",19,21,1769115,1285380,1.376,58.6,51.8
+pi07_expert,sweep_sa_128x128_spad4m,fp32,total,33,,4929237,4284977,1.15,187.8,
+pi07_expert,sweep_sa_128x128_spad4m,fp32,GEMM (linear layers),9,9,2818895,2603601,1.083,114.9,116.9
+pi07_expert,sweep_sa_128x128_spad4m,fp32,"attention matmul (QK^T, PV)",2,2,445876,445107,1.002,18.1,18.8
+pi07_expert,sweep_sa_128x128_spad4m,fp32,attention softmax,3,3,173202,108606,1.595,5.7,6.4
+pi07_expert,sweep_sa_128x128_spad4m,fp32,"other vector (norms, RoPE, act., copies)",19,20,1491265,1127662,1.322,49.2,47.3
+pi07_expert_fold,sweep_sa_128x128_spad4m,fp32,total,34,,4955651,4367493,1.135,188.6,
+pi07_expert_fold,sweep_sa_128x128_spad4m,fp32,GEMM (linear layers),9,9,2818895,2609957,1.08,114.9,116.9
+pi07_expert_fold,sweep_sa_128x128_spad4m,fp32,"attention matmul (QK^T, PV)",2,2,445876,444702,1.003,18.1,18.8
+pi07_expert_fold,sweep_sa_128x128_spad4m,fp32,attention softmax,3,3,173202,108498,1.596,5.7,6.4
+pi07_expert_fold,sweep_sa_128x128_spad4m,fp32,"other vector (norms, RoPE, act., copies)",20,20,1517678,1204335,1.26,50.0,47.3
+pi07_vit,sweep_sa_128x128_spad4m,fp32,total,18,,26711641,23009916,1.161,1017.9,
+pi07_vit,sweep_sa_128x128_spad4m,fp32,GEMM (linear layers),6,6,11730110,11007153,1.066,480.9,484.7
+pi07_vit,sweep_sa_128x128_spad4m,fp32,"attention matmul (QK^T, PV)",2,2,4079218,3846131,1.061,167.2,167.5
+pi07_vit,sweep_sa_128x128_spad4m,fp32,attention softmax,3,3,7904660,5690969,1.389,268.4,268.9
+pi07_vit,sweep_sa_128x128_spad4m,fp32,"other vector (norms, RoPE, act., copies)",7,7,2997652,2465662,1.216,101.3,105.2
+pi07_vlm,sweep_sa_128x128_spad4m,fp32,total,35,,98041669,87140939,1.125,3907.0,
+pi07_vlm,sweep_sa_128x128_spad4m,fp32,GEMM (linear layers),8,8,79098394,69340422,1.141,3246.0,3293.0
+pi07_vlm,sweep_sa_128x128_spad4m,fp32,"attention matmul (QK^T, PV)",2,2,2744437,3067149,0.895,112.5,125.8
+pi07_vlm,sweep_sa_128x128_spad4m,fp32,attention softmax,3,3,2858196,3421156,0.835,96.9,161.5
+pi07_vlm,sweep_sa_128x128_spad4m,fp32,"other vector (norms, RoPE, act., copies)",22,25,13340643,11312211,1.179,451.7,422.3

@@ -1,0 +1,8 @@
+{
+ "layer": "groot_vlm_attn",
+ "config": "/workspace/3-MDP/configs/pytorchsim/edge_64x64_lpddr5.yml",
+ "dtype": "fp16",
+ "outputs": [
+  "B22"
+ ]
+}

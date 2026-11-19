@@ -1,0 +1,8 @@
+{
+ "layer": "groot_vlm",
+ "config": "/workspace/3-MDP/configs/pytorchsim/p2v_128x128_ch16_s16m_mt.yml",
+ "dtype": "fp32",
+ "outputs": [
+  "B53"
+ ]
+}

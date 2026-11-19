@@ -1,0 +1,18 @@
+kernel,operation,class,start,cycles,array,vector,exposed_mem,other,sa_busy,vu_busy,dma_busy,dma_hidden,rd_requests,rd_compulsory,rd_intermediate,rd_cross_kernel,rd_partial_sum,rd_tiling_external,rd_tiling_produced,rd_misaligned,wr_requests,wr_intermediate,wr_output,wr_rewrites,wr_misaligned
+0,var_mean,"other vector (norms, RoPE, act., copies)",1,5732,0,800,4925,7,0,800,5525,600,32768,32768,0,0,0,0,0,0,0,0,0,0,0
+1,add_addmm_sub_mul_1_mul_add_1_rsqrt_var_mean,"other vector (norms, RoPE, act., copies)",5733,93996,52064,4680,37246,6,52064,9284,86328,49082,459776,393856,0,32768,64,33088,0,0,98368,32832,65536,0,0
+2,neg,"other vector (norms, RoPE, act., copies)",99729,16737,0,7760,8977,0,0,7760,16737,7760,16384,0,16384,0,0,0,0,0,16384,16384,0,0,0
+3,cat,"other vector (norms, RoPE, act., copies)",116466,5952,0,1051,4901,0,0,1051,5952,1051,16384,0,16384,0,0,0,0,0,16256,16256,0,0,0
+4,cat,"other vector (norms, RoPE, act., copies)",122418,15207,0,21,15181,5,0,21,15202,21,32768,0,32640,0,128,0,0,0,32896,16512,0,16384,0
+5,neg_1,"other vector (norms, RoPE, act., copies)",137625,8444,0,7761,682,1,0,7761,8443,7761,16384,0,16384,0,0,0,0,0,16384,16384,0,0,0
+6,cat_1,"other vector (norms, RoPE, act., copies)",146069,5674,0,1050,4624,0,0,1050,5674,1050,16384,0,16384,0,0,0,0,0,16256,16256,0,0,0
+7,cat,"other vector (norms, RoPE, act., copies)",151743,15241,0,21,15215,5,0,21,15236,21,32768,0,32768,0,0,0,0,0,32896,16512,0,16384,0
+8,_scaled_dot_product_fused_attention_overrideable,attention (fused flash),166984,15773,0,11643,4129,1,0,11643,15772,11643,69760,20480,49152,0,0,0,0,128,32512,32512,0,0,0
+9,_scaled_dot_product_fused_attention_overrideable,attention (fused flash),182757,14301,0,11904,2397,0,0,11904,14301,11904,69760,16384,49152,4096,0,0,0,128,32768,32768,0,0,0
+10,_scaled_dot_product_fused_attention_overrideable,attention (fused flash),197058,72129,44458,23635,4031,5,44458,52081,48102,44071,179200,0,98176,128,0,128,65408,15360,32000,32000,0,0,0
+11,addmm_1,GEMM (linear layers),269187,37071,17070,202,19793,6,17070,202,28529,8736,163968,131200,32256,512,0,0,0,0,33792,33792,0,0,0
+12,var_mean_1_add_4,"other vector (norms, RoPE, act., copies)",306258,17287,0,1064,16219,4,0,1064,17017,798,65536,0,32768,32768,0,0,0,0,0,0,0,0,0
+13,add_4_add_6_add_5_mul_7_sub_1_mul_6_rsqrt_1_var_mean_1,"other vector (norms, RoPE, act., copies)",323545,4376,0,960,3416,0,0,960,4375,959,66048,256,32832,32768,0,0,192,0,24640,24640,0,0,0
+14,add_8_mul_8_tanh_mul_10_mul_11_add_6_mul_9_addmm_2_sub_1_mul_6_rsqrt_1_mul_12_add_4_mul_13_add_5_mul_7_add_7_var_mean_1,"other vector (norms, RoPE, act., copies)",327921,131385,71248,4544,55587,6,71248,5460,126925,71338,608768,524800,32768,0,0,0,32768,18432,139264,139264,0,0,0
+15,add_8_mul_8_tanh_mul_12_mul_11_mul_10_mul_13_mul_9_add_7_addmm_3,"other vector (norms, RoPE, act., copies)",459306,130111,68255,2812,59038,6,68255,2812,121562,62524,655488,524416,131072,0,0,0,0,0,32768,32768,0,0,0
+16,add_9_add_4,"other vector (norms, RoPE, act., copies)",589417,38664,0,14336,24279,49,0,14336,38569,14290,98304,0,65536,32768,0,0,0,0,32768,32768,0,0,0

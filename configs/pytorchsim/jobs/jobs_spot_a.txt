@@ -1,0 +1,14 @@
+# Part-2 cost-model validation, wave A: the System-2 layers of the new models on 64x64 (heuristic tiling)
+pi07_vlm configs/pytorchsim/edge_64x64_lpddr5.yml
+pi07_vit configs/pytorchsim/edge_64x64_lpddr5.yml
+groot_vlm configs/pytorchsim/edge_64x64_lpddr5.yml
+pi07_vlm_mlp:fp16 configs/pytorchsim/edge_64x64_lpddr5.yml
+pi07_vlm_attn:fp16 configs/pytorchsim/edge_64x64_lpddr5.yml
+groot_vlm_mlp:fp16 configs/pytorchsim/edge_64x64_lpddr5.yml
+pi07_vit_mlp:fp16 configs/pytorchsim/edge_64x64_lpddr5.yml
+groot_vlm_attn:fp16 configs/pytorchsim/edge_64x64_lpddr5.yml
+pi07_vlm_mlp configs/pytorchsim/edge_64x64_lpddr5.yml
+pi07_vlm_attn configs/pytorchsim/edge_64x64_lpddr5.yml
+groot_vlm_mlp configs/pytorchsim/edge_64x64_lpddr5.yml
+pi07_vit_mlp configs/pytorchsim/edge_64x64_lpddr5.yml
+groot_vlm_attn configs/pytorchsim/edge_64x64_lpddr5.yml

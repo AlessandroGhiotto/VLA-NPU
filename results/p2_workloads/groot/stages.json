@@ -1,0 +1,46 @@
+{
+ "_model": {
+  "name": "GR00T N1.7 (3B)",
+  "action_horizon": 40,
+  "steps": 4,
+  "cameras": 2,
+  "image": 256,
+  "prefix_tokens": 149
+ },
+ "vision": {
+  "multiplier": 2,
+  "system": "S2",
+  "outputs": [
+   "B650",
+   "B164",
+   "B326",
+   "B488"
+  ],
+  "params": 406957056
+ },
+ "prefix": {
+  "multiplier": 1,
+  "system": "S2",
+  "outputs": [
+   "B930"
+  ],
+  "params": 805378048
+ },
+ "adapter": {
+  "multiplier": 1,
+  "system": "S2",
+  "outputs": [
+   "B75",
+   "B80"
+  ],
+  "params": 256176128
+ },
+ "denoise": {
+  "multiplier": 4,
+  "system": "S1",
+  "outputs": [
+   "B935"
+  ],
+  "params": 1364339840
+ }
+}

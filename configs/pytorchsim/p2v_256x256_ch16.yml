@@ -1,0 +1,29 @@
+# 256x256, 8 MB, 204.8 GB/s, heuristic tiling
+# Part-2 cost-model validation (src/p2_alignment/spot_layers.py). 1 GHz, LPDDR5-6400 x16 channels.
+num_cores: 1
+core_freq_mhz: 1000
+core_stats_print_period_cycles: 100000
+num_systolic_array_per_core: 1
+
+vpu_num_lanes: 256
+vpu_spad_size_kb_per_lane: 32
+vpu_vector_length_bits: 256
+
+dram_type: ramulator2
+dram_channels: 16
+dram_stats_print_period_cycles: 100000
+ramulator_config_path: /workspace/PyTorchSim/configs/ramulator2_configs/LPDDR5.yaml
+
+icnt_type: simple
+icnt_latency_cycles: 10
+icnt_freq_mhz: 1000
+icnt_injection_ports_per_core: 16
+
+pytorchsim_functional_mode: 0
+pytorchsim_timing_mode: 1
+
+codegen_mapping_strategy: heuristic
+codegen_external_mapping_file: ''
+codegen_compiler_optimization: all
+codegen_autotune_max_retry: 10
+codegen_autotune_template_topk: 4

@@ -1,0 +1,7 @@
+{
+ "layer": "groot_dit",
+ "config": "/workspace/3-MDP/configs/pytorchsim/edge_64x64_lpddr5.yml",
+ "outputs": [
+  "B52"
+ ]
+}

@@ -1,0 +1,18 @@
+/workspace/PyTorchSim/TOGSim/build/bin/Simulator --config /workspace/3-MDP/configs/pytorchsim/sweep_sa_128x128_spad4m.yml --models_list /tmp/tmpc83ni38v.trace --log_level trace
+cycles: replay 2,483,653 vs original 2,483,653 (identical)
+DRAM requests: Ramulator 2,742,104 reads / 589,952 writes; DMA instructions 2,742,104 / 589,952 (+0.00%); skipped MOVINs 0
+array busy: 285,910 (TOGSim SA active 213,013, summed over arrays)
+vector busy: 133,886 (TOGSim 136,562); DMA busy: 2,470,720 (TOGSim 833,224)
+time: array 11.5%, vector 5.3%, exposed_mem 83.2%, other 0.0% of 2,483,652 cycles
+  rd_compulsory              52.6 MB ( 49.3%)
+  rd_intermediate            19.9 MB ( 18.7%)
+  rd_cross_kernel             4.3 MB (  4.1%)
+  rd_partial_sum              1.1 MB (  1.0%)
+  rd_tiling_external          2.1 MB (  2.0%)
+  rd_tiling_produced          5.2 MB (  4.9%)
+  rd_misaligned               2.5 MB (  2.3%)
+  wr_intermediate            14.7 MB ( 13.8%)
+  wr_output                   3.1 MB (  3.0%)
+  wr_rewrites                 1.0 MB (  1.0%)
+  wr_misaligned               0.0 MB (  0.0%)
+wrote /workspace/3-MDP/results/sweep_sa_128x128_spad4m/p2_spot/groot_vit/inst_kernels.csv and inst_traffic.csv

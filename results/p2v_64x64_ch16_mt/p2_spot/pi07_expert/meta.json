@@ -1,0 +1,8 @@
+{
+ "layer": "pi07_expert",
+ "config": "/workspace/3-MDP/configs/pytorchsim/p2v_64x64_ch16_mt.yml",
+ "dtype": "fp32",
+ "outputs": [
+  "B50"
+ ]
+}

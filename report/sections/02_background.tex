@@ -20,6 +20,9 @@ Table of contents of this summaries:
     \begin{itemize}
         \item $\pi_0$ - A Vision-Language-Action Flow Model for General Robot Control \cite{black2024pi0} (Sec.~\ref{subsec:pi0})
         \item SmolVLA \cite{smolvla2025} (Sec.~\ref{subsec:smolvla})
+        \item $\pi_{0.7}$ - a Steerable Generalist Robotic Foundation Model \cite{pi07} (Sec.~\ref{subsec:pi07})
+        \item GR00T N1 - An Open Foundation Model for Generalist Humanoid Robots \cite{gr00tn1} (Sec.~\ref{subsec:gr00t})
+        \item Real-Time Execution of Action Chunking Flow Policies \cite{black2025rtc} (Sec.~\ref{subsec:rtc})
     \end{itemize}
     \item SotA architectures for VLA 
     \begin{itemize}
@@ -1088,6 +1091,74 @@ and so the new queue will be $\mathbf{A_{t+1}} \leftarrow \text{AGGR}[\mathbf{A}
         \item The predefined action tokens can be easily mapped back to robot action.
     \end{dashlist}
         
+\end{dashlist}
+
+%-------------------------------------------------------------------------
+% TWO-SYSTEM VLAS AND REAL-TIME EXECUTION (part 2)
+%-------------------------------------------------------------------------
+% Only what matters for the hardware: blocks, sizes, tokens, rates.
+
+\subsection{\texorpdfstring{$\pi_{0.7}$}{pi\_0.7} - a Steerable Generalist Robotic Foundation Model}
+\label{subsec:pi07}
+
+$\pi_{0.7}$ \cite{pi07} keeps the $\pi_0$ recipe (a VLM backbone plus a flow-matching action expert, \cref{subsec:pi0}) and scales the \emph{context}: the prompt contains not only the task, but subtask instructions, episode metadata (speed, quality) and subgoal images. Its novelty is in the training data and the prompt; architecturally it is a bigger $\pi_0$ (\cref{fig:pi07}).
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=\textwidth]{3.6-pi07.png}
+\caption{$\pi_{0.7}$ architecture: the VLA (top) with its context (observation memory, task and subtask instructions, subgoal images, metadata), fed by a high-level policy or a human and by a world model (bottom), credits \cite{pi07}}
+\label{fig:pi07}
+\end{figure}
+
+\begin{dashlist}
+    \item \textbf{Size.} About 5B parameters: a 4B VLM backbone initialised from Gemma~3~4B \cite{gemma3} (including a 400M-parameter vision encoder) and an 860M-parameter action expert.
+    \item \textbf{Vision.} Up to four cameras (front, two wrists, optional rear), each with up to six history frames, plus up to three subgoal images (explained below). Every image is resized to $448\times448$. A MEM-style video encoder compresses the history of a camera to the tokens of a single frame; the subgoal images go through the same encoder. The encoder therefore still has to process every frame, while the VLM sees a fixed number of tokens.
+    \item \textbf{VLM prefix.} Image tokens attend bidirectionally among themselves (subgoal tokens also see the observations), text tokens are causal (block-causal mask). The robot state is projected by a Linear layer into one token per history step. Training uses \emph{knowledge insulation}: the VLM is supervised with discrete FAST action tokens, and no gradient flows from the expert into the VLM.
+    \item \textbf{Action expert.} A transformer that processes 50 action tokens (a chunk of $H=50$ actions) with bidirectional attention among themselves, attending to the activations of every VLM layer; the flow-matching timestep enters through adaptive RMSNorm. Each chunk is produced with 5 denoising steps, and 15 or 25 of its actions are executed.
+    \item \textbf{Rates.} The robots run at 50~Hz (one at 20~Hz). The subgoal images come from a separate world model (BAGEL) and the subtask instructions from a high-level policy with the same 4B architecture; both run asynchronously, in separate threads, and refresh at most every 4~s or when the subtask changes. The VLA always uses the latest ones.
+    \item \textbf{Latency.} Trained with training-time RTC (\cref{subsec:rtc}) for delays of 0--12 steps, i.e.\ up to 240~ms at 50~Hz. On one H100 the minimal variant (3 cameras, no history, no subgoals) takes 38~ms; history and subgoals raise it to 127~ms in the worst case.
+    \item \textbf{For the hardware.} System~2 is large and its cost grows with the context (frames $\times$ cameras, tokens): it is the most expensive System~2 of the models considered. The expert's width is not published: in \cref{sec:models} we derive it from the 860M parameters.
+\end{dashlist}
+
+\paragraph{History frames and subgoal images, in practice.} Both are extra images in the VLM's input, one looking at the past and one at the near future.
+\begin{dashlist}
+    \item \textbf{History frames} (``observation memory'' in \cref{fig:pi07}) are the past images of the same cameras: besides the current frame, the model receives the frames taken 1, 2, \ldots, up to 5--6 seconds ago (one per second). They give the robot a short visual memory, e.g.\ to remember that it has already opened a drawer or where an object was before the arm occluded it, which a single frame cannot tell. To keep the VLM's input short, the video encoder compresses the frames of a camera in time and space into as many tokens as one frame. In training the history is dropped with probability 0.3, so the model also works without it.
+    \item \textbf{Subgoal images} are pictures of what the scene \emph{should look like} a few seconds from now, once the current subtask has succeeded, one per camera (front and wrists). A subtask such as ``open the fridge door'' says what to do but not how; an image of the open door with the gripper on the handle shows the target state, which the expert only has to reach. At runtime they are \emph{generated} by a separate world model (BAGEL, 14B parameters, \cref{fig:pi07}) from the current observation and the subtask, and regenerated when the subtask changes or every 4~s, in a separate thread. In training they are real future frames of the recorded episode (0--4~s ahead, or the end of the subtask segment) or world-model images, and they are present in only 25\% of the examples.
+    \item \textbf{For the workload.} Both multiply the images per inference: with three cameras, the current frame, five history frames and three subgoals we count 21 frames through the vision encoder (\cref{sec:models}), against 3 in SmolVLA. The world model and the high-level policy are not part of the VLA's inference loop and are left out of our workload.
+\end{dashlist}
+
+\subsection{GR00T N1 - An Open Foundation Model for Generalist Humanoid Robots}
+\label{subsec:gr00t}
+
+GR00T N1 \cite{gr00tn1} is NVIDIA's open VLA for humanoids, and names the two parts explicitly (after Kahneman): a \emph{System~2} VLM that interprets the scene and the instruction, and a \emph{System~1} diffusion transformer that generates the motor actions (\cref{fig:gr00t}).
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=0.9\textwidth]{3.7-gr00t-N1.png}
+\caption{GR00T N1 architecture: the Eagle-2 VLM (System~2) and the DiT blocks with embodiment-specific encoders and decoder (System~1), iterated $K$ times, credits \cite{gr00tn1}}
+\label{fig:gr00t}
+\end{figure}
+
+\begin{dashlist}
+    \item \textbf{Size.} GR00T-N1-2B has 2.2B parameters, 1.34B of them in the VLM.
+    \item \textbf{System~2.} The Eagle-2 VLM (SigLIP-2 image encoder, SmolLM2 LLM). Images are encoded at $224\times224$ and pixel-shuffled into 64 tokens per frame, then processed by the LLM together with the text. Like SmolVLA, only the LLM up to a middle layer (the 12th) is used: it was both faster and more accurate than the last layer.
+    \item \textbf{System~1.} A DiT: a transformer whose layer norms are conditioned on the denoising step (adaptive LayerNorm), with \emph{alternating} cross-attention blocks (to the VLM tokens) and self-attention blocks (over the action and state tokens). Small per-embodiment MLPs encode the state and the noised actions and decode the output, so one backbone serves different robots. A chunk has $H=16$ actions and is produced with $K=4$ Euler steps.
+    \item \textbf{Rates.} On an NVIDIA L40 the VLM runs at 10~Hz and the model outputs actions at 120~Hz; sampling a 16-action chunk takes 63.9~ms in bf16. These are a measured speed and an output rate, not two inference rates: the two systems are ``tightly coupled'' and the released code runs both at every inference.
+    \item \textbf{GR00T N1.7} (the version we study, from the released code and configurations \cite{isaacgr00t}) keeps this structure with larger blocks: the VLM is Cosmos-Reason2-2B (Qwen3-VL architecture \cite{qwen3vl}), cut after layer 16 of 28; four self-attention layers adapt its output; the DiT has 32 layers of width 1536 and denoises a chunk of $H=40$ actions in 4 steps (\cref{sec:models}).
+    \item \textbf{For the hardware.} System~2 is small (two low-resolution images, half a VLM), while System~1 is a 1B-parameter DiT whose weights are read at every denoising step with only a few tens of tokens: of the three models it is the one where System~1 costs the most relative to System~2.
+\end{dashlist}
+
+\subsection{Real-Time Execution of Action Chunking Flow Policies}
+\label{subsec:rtc}
+
+Real-Time Chunking (RTC) \cite{black2025rtc} is not a model but an inference algorithm for any diffusion- or flow-based policy that outputs action chunks. It defines how long an inference may take before the robot has to stop.
+\begin{dashlist}
+    \item \textbf{The problem.} A chunk holds $H$ actions (prediction horizon), of which the first $s$ (execution horizon) are executed, one every controller period $\Delta t$. With synchronous inference the robot stops while the next chunk is computed: visible pauses and a change in dynamics. With a latency $\delta$, the \emph{inference delay} is $d = \lfloor \delta/\Delta t \rfloor$ controller steps.
+    \item \textbf{Asynchronous inference.} Start the next inference $d$ steps before the current execution horizon ends, so that an action is always available. This is feasible if $d \le H - s$. Naively switching chunks, however, gives discontinuous, jerky motions, since the new chunk may follow a different strategy.
+    \item \textbf{RTC = inpainting.} The $d$ actions that will be executed while the new chunk is computed are \emph{frozen} (taken from the previous chunk), and the new chunk is generated to be consistent with them. A guidance term is added to the velocity field at each denoising step; soft masking weights the overlap of the two chunks, from 1 on the frozen actions down to 0 on the last $s$. The execution horizon must satisfy $d \le s \le H-d$.
+    \item \textbf{Cost.} The guidance is a vector-Jacobian product, i.e.\ a backward pass through the action expert at every denoising step. For $\pi_{0.5}$ on an RTX~4090 (bf16, 5 steps) the latency goes from 76 to 97~ms (+28\%), all on System~1. The training-time variant used by $\pi_{0.7}$ learns the inpainting during training and has no inference overhead.
+    \item \textbf{Results.} RTC stays robust with more than 300~ms of injected delay (over 30\% of the horizon), even in precise tasks such as lighting a match, and completes tasks faster than synchronous inference.
+    \item \textbf{For the hardware.} RTC gives the constraint on the execution time: the whole inference, from the observation to the new chunk, must take at most $\min(s,\,H-s)\,\Delta t$ (\cref{sec:realtime}). Inference and control are decoupled: the robot keeps moving while the model computes, as long as this budget is met.
 \end{dashlist}
 
 %-------------------------------------------------------------------------

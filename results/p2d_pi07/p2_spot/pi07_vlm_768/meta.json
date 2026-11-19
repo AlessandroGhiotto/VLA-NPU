@@ -1,0 +1,10 @@
+{
+ "layer": "pi07_vlm_768",
+ "config": "/workspace/3-MDP/configs/pytorchsim/p2d_pi07.yml",
+ "dtype": "fp32",
+ "outputs": [
+  "B73",
+  "B36",
+  "B26"
+ ]
+}

@@ -1,0 +1,69 @@
+% !TEX root = ../main.tex
+
+\section{Real-Time Constraints}
+\label{sec:realtime}
+
+A robot that has no action left to execute stops. This section turns that into a limit on the execution time of one inference, per model, and discusses how the two systems can be run to meet it (\texttt{src/p2\_dse/realtime.py}, \texttt{results/p2\_realtime/}).
+
+\subsection{The latency budget}
+\label{subsec:rt-budget}
+
+The controller executes one action every period $\Delta t$; a chunk holds $H$ actions, of which the first $s$, the \emph{execution horizon}, are executed. With synchronous inference the robot stops while the next chunk is computed: for an inference latency $\delta$ it is stopped for a fraction $\delta/(s\Delta t + \delta)$ of the time. Real-Time Chunking (RTC)~\cite{black2025rtc} computes the next chunk while the current one executes (\cref{subsec:rtc}). The delay $d = \lceil \delta/\Delta t\rceil$ is counted from the observation to the moment the new chunk is available; the $d$ actions executed in the meantime are fixed in the new chunk. RTC requires $d \le H - s$ (the new chunk arrives before the current one ends) and $d \le s$ (one inference ends before the next starts); $\pi_{0.7}$ was also trained only for $d\le 12$. The budget is therefore
+\begin{equation}
+  \delta \;\le\; \min(s,\; H - s,\; d_{\max})\,\Delta t ,
+  \label{eq:budget}
+\end{equation}
+at most $\lfloor H/2\rfloor\,\Delta t$. The execution horizon is a knob: a small $s$ replans often and reacts quickly, but leaves little time per inference. If the latency exceeds $s\Delta t$, RTC replans less often (the horizon grows to $d$): the robot keeps moving but reacts later. Above $\lfloor H/2\rfloor\Delta t$, or above $d_{\max}$, the robot has to stop.
+
+The operating points come from the papers and the vendors' documentation:
+\begin{dashlist}
+    \item \textbf{SmolVLA}: 30~fps, $H=50$, $s=15$: 500~ms.
+    \item \textbf{GR00T N1.7}: 30~fps, $H=40$, $s=8$ (NVIDIA's value for real-time deployment): 267~ms. NVIDIA also recommends an inference rate of at least 10~Hz, i.e.\ 100~ms ($s=3$); we report this target as a second operating point.
+    \item \textbf{$\pi_{0.7}$}: 50~Hz, $H=50$, $s=15$, $d_{\max}=12$: 240~ms.
+\end{dashlist}
+We assume that asynchronous execution adds no inference cost. This holds for $\pi_{0.7}$ (RTC is learned during training), for the variant in GR00T's code, and for SmolVLA's own asynchronous stack (\cref{subsec:rt-smolvla}). Test-time RTC, which could be applied to any of them, adds a backward pass through the expert at every denoising step ($2.5\times$ per step for $\pi_{0.5}$ in~\cite{black2025rtc}); it is not modelled.
+
+\paragraph{SmolVLA's asynchronous inference.}
+\label{subsec:rt-smolvla}
+SmolVLA~\cite{smolvla2025} has its own asynchronous stack, which differs from RTC in four ways. (1) A new inference starts when fewer than $g\,n$ actions remain in the queue ($g = 0.7$, $n = 50$: after 15 actions, hence $s = 15$), and observations too close to the previous one in joint space are skipped. (2) The new chunk is joined to the old one by aggregating the actions of the overlapping time steps; the new chunk is computed without knowing which actions were executed meanwhile, whereas RTC fixes those $d$ actions in the new chunk so that the motion continues from them. The aggregation costs nothing. (3) The policy may run on a remote server, so the latency includes the network; we assume an NPU on the robot. (4) The paper requires only that the queue never empties, $d \le g\,n = H - s$ (1.17~s). We also require $d \le s$, so that the robot replans every 15 actions as configured: the 500~ms budget is stricter than SmolVLA's own condition. With inferences back to back, both schemes stop the robot above $H/2$ (833~ms).
+
+\subsection{One inference: System 2, then System 1}
+\label{subsec:rt-systems}
+
+\begin{figure}[tp]
+\centering
+\includegraphics[width=\textwidth]{p2/realtime_latency.pdf}
+\caption{Latency of one inference (System~2 then System~1) on three reference NPUs at 1~GHz, against the budget of \cref{eq:budget}. Edge: $64\times64$, 51~GB/s; mid: $128\times128$, 102~GB/s; large: $256\times256$, 205~GB/s; 64~KB of scratchpad per lane.}
+\label{fig:rt-latency}
+\end{figure}
+
+Every released model runs System~2 and then System~1 at each inference, so the constraint is on the \emph{total} execution time $T_{S2} + T_{S1}$ (\cref{fig:rt-latency}).
+\begin{dashlist}
+    \item \textbf{SmolVLA} meets its budget on every reference NPU except the edge one in fp32.
+    \item \textbf{GR00T} meets 267~ms on the mid NPU in bf16 and on the large one. The 10~Hz target is missed by 19\% even on the large NPU in bf16.
+    \item \textbf{$\pi_{0.7}$} misses its budget on all three NPUs: by $1.8\times$ on the large bf16 NPU with the minimal context, by $6.6\times$ with the full one.
+\end{dashlist}
+Without asynchronous execution the robot would be stopped 13\%, 31\%, 60\% and 84\% of the time (SmolVLA, GR00T, $\pi_{0.7}$ minimal and full) on the large bf16 NPU. For reference, NVIDIA measures 77~ms on a Jetson AGX Thor and 149~ms on a Jetson Orin for a whole policy call in the same GR00T configuration (TensorRT); our large bf16 NPU takes 118~ms for the model alone.
+
+\subsection{Running the two systems at different rates}
+\label{subsec:rt-rates}
+
+The two systems have different costs, so they may be run at different rates. There are two ways, with different requirements.
+
+\paragraph{Pipelined, on two engines.} A System~2 engine starts on the next observation while a System~1 engine denoises the previous one. Each chunk is still computed from one observation, so the delay is still $T_{S2} + T_{S1}$ and must satisfy $d \le H-s$ and $d \le d_{\max}$. The condition $d \le s$ now holds per engine: $T_{S2} \le s\Delta t$ and $T_{S1} \le s\Delta t$. This needs no change to the model. It helps when $s$ is small: at GR00T's 10~Hz target each system gets 100~ms instead of sharing them. It does not help $\pi_{0.7}$, whose limit is the trained delay of 240~ms on the total.
+
+\paragraph{Dual-rate.} In every released model, each inference takes one observation (the camera images and the robot state), System~2 encodes it, and System~1 turns that encoding into a chunk. Both systems run once per replan period $s\Delta t$, and the delay is $T_{S2} + T_{S1}$. In a dual-rate model, System~2 runs less often, for example once per second, and its output is stored; System~1 runs every $s\Delta t$ and uses the stored output. Only $T_{S1}$ then counts as delay, and System~2 has a whole second to finish. For GR00T at $s = 8$, the NPU would run System~2 once per second instead of 3.75 times, and only System~1 would have to finish within 267~ms.
+
+The difficulty is the input of System~1. If it receives only the stored output of System~2, it plans from an observation up to one second old, and the chunk does not reflect what changed in the meantime. A dual-rate model therefore gives System~1 fresh inputs of its own, and must be trained that way: Figure's Helix~\cite{helix2025} gives its System~1 the robot state and its own small vision encoder. None of the three models is built like this. GR00T's expert receives the robot state directly but sees the images only through the VLM; SmolVLA and $\pi_{0.7}$ pass even the state through the VLM. The ``10~Hz and 120~Hz'' of the GR00T N1 paper are the measured rate of the VLM on one GPU and the rate at which actions are output, not two inference rates: the released code always runs both systems together. In \cref{sec:dse} we evaluate this mode only as a what-if: how much smaller the NPU could be if the models were trained for it.
+
+\subsection{A clock for each system}
+\label{subsec:rt-clock}
+
+\begin{figure}[tp]
+\centering
+\includegraphics[width=\textwidth]{p2/realtime_clock.pdf}
+\caption{System~2, System~1 and total latency against the core clock (bf16). The DRAM bandwidth is fixed in GB/s, so memory-bound latency stops falling.}
+\label{fig:rt-clock}
+\end{figure}
+
+The clock changes compute time, not DRAM time, so a memory-bound stage stops improving early (\cref{fig:rt-clock}). GR00T's System~1 on the large bf16 NPU takes 88, 74 and 67~ms at 0.5, 1 and 2~GHz: doubling the clock above 1~GHz saves 9\%, while running at 0.5~GHz costs 19\% of latency and saves about a third of the dynamic compute energy (assuming a linear voltage--frequency curve, 0.6~V at 0.5~GHz and 0.73~V at 1~GHz). On these NPUs System~2 behaves in the same way: with PyTorchSim's tiling its re-read traffic makes it memory-bound as well. A higher clock is therefore an expensive way to meet a deadline, for both systems. The exploration of \cref{sec:dse} lets each system have its own clock, on one NPU or on two engines, and measures what this saves.

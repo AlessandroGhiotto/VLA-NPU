@@ -1,0 +1,8 @@
+{
+ "layer": "pi07_vit",
+ "config": "/workspace/3-MDP/configs/pytorchsim/p2v_128x128_ch16_s16m.yml",
+ "dtype": "fp32",
+ "outputs": [
+  "B20"
+ ]
+}

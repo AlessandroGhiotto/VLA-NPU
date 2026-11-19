@@ -1,0 +1,95 @@
+array,rows,N,K,scalesim,closed_form,diff,used_by
+32,1,96,68,350,351,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic
+32,1,96,96,350,351,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic
+32,64,32,80,285,286,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
+32,64,64,67,477,478,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
+32,64,64,81,477,478,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
+32,64,67,64,477,478,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
+32,64,80,32,285,286,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
+32,64,80,80,669,670,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
+32,64,80,96,669,670,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
+32,64,81,64,477,478,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
+32,64,96,80,669,670,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
+32,64,96,96,669,670,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic; smolvla S2 bf16 min_traffic; smolvla S2 int8 min_traffic
+32,160,85,96,1533,1534,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic
+32,160,96,85,1533,1534,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic
+32,160,96,96,1533,1534,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic
+32,256,64,81,1629,1630,1,smolvla S2 bf16 min_traffic; smolvla S2 int8 min_traffic
+32,256,81,64,1629,1630,1,smolvla S2 bf16 min_traffic; smolvla S2 int8 min_traffic
+32,256,96,96,2397,2398,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic; smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic; smolvla S2 bf16 min_traffic; smolvla S2 int8 min_traffic
+32,512,96,96,4701,4702,1,smolvla S2 bf16 min_traffic; smolvla S2 int8 min_traffic
+64,1,192,132,702,703,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic
+64,1,192,192,702,703,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic; groot S2 bf16 min_traffic; groot S2 int8 min_traffic; pi07 S1 bf16 min_traffic; pi07 S1 int8 min_traffic; pi07_min S1 bf16 min_traffic; pi07_min S1 int8 min_traffic
+64,40,192,132,741,742,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
+64,40,192,192,741,742,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
+64,41,48,149,358,359,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
+64,41,132,192,742,743,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
+64,41,149,48,358,359,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
+64,41,192,192,742,743,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
+64,50,32,144,367,368,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
+64,50,32,192,367,368,1,pi07 S1 bf16 min_traffic; pi07 S1 int8 min_traffic; pi07_min S1 bf16 min_traffic; pi07_min S1 int8 min_traffic
+64,50,64,163,367,368,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
+64,50,64,177,367,368,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
+64,50,144,32,367,368,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
+64,50,144,144,751,752,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
+64,50,144,192,751,752,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
+64,50,163,64,367,368,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
+64,50,177,64,367,368,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
+64,50,192,32,367,368,1,pi07 S1 bf16 min_traffic; pi07 S1 int8 min_traffic; pi07_min S1 bf16 min_traffic; pi07_min S1 int8 min_traffic
+64,50,192,144,751,752,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
+64,50,192,192,751,752,1,pi07 S1 bf16 min_traffic; pi07 S1 int8 min_traffic; pi07_min S1 bf16 min_traffic; pi07_min S1 int8 min_traffic
+64,64,192,192,765,766,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic; smolvla S2 bf16 min_traffic; smolvla S2 int8 min_traffic
+64,192,128,149,1341,1342,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic
+64,192,149,128,1341,1342,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic
+64,192,192,192,1917,1918,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic; groot S2 bf16 min_traffic; groot S2 int8 min_traffic
+64,256,64,177,957,958,1,smolvla S2 bf16 min_traffic; smolvla S2 int8 min_traffic
+64,256,177,64,957,958,1,smolvla S2 bf16 min_traffic; smolvla S2 int8 min_traffic
+64,256,192,192,2493,2494,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic; smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic; smolvla S2 bf16 min_traffic; smolvla S2 int8 min_traffic
+64,1024,192,192,9405,9406,1,smolvla S2 bf16 min_traffic; smolvla S2 int8 min_traffic
+128,1,384,32,638,639,1,pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
+128,1,384,132,1022,1023,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic
+128,1,384,256,1022,1023,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
+128,1,384,384,1406,1407,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic; groot S2 bf16 min_traffic; groot S2 int8 min_traffic; pi07_min S1 bf16 min_traffic; pi07_min S1 int8 min_traffic
+128,40,384,132,1061,1062,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
+128,40,384,384,1445,1446,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
+128,41,48,149,550,551,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
+128,41,132,384,1062,1063,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
+128,41,149,48,550,551,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
+128,41,384,384,1446,1447,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
+128,50,32,384,687,688,1,pi07_min S1 bf16 min_traffic; pi07_min S1 int8 min_traffic
+128,50,384,32,687,688,1,pi07_min S1 bf16 min_traffic; pi07_min S1 int8 min_traffic
+128,50,384,384,1455,1456,1,pi07_min S1 bf16 min_traffic; pi07_min S1 int8 min_traffic
+128,64,384,384,1469,1470,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic
+128,256,128,149,893,894,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic
+128,256,149,128,893,894,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic
+128,256,336,384,2685,2686,1,pi07_min S2 bf16 min_traffic
+128,256,384,384,2685,2686,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic; groot S2 bf16 min_traffic; groot S2 int8 min_traffic; pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
+128,512,336,384,4989,4990,1,pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
+128,512,384,332,4989,4990,1,pi07_min S2 bf16 min_traffic
+128,512,384,336,4989,4990,1,pi07_min S2 bf16 min_traffic
+128,512,384,384,4989,4990,1,pi07_min S2 bf16 min_traffic
+128,896,256,321,5757,5758,1,pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
+128,896,321,256,5757,5758,1,pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
+128,896,384,384,8445,8446,1,pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
+128,1024,384,332,9597,9598,1,pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
+128,1024,384,336,9597,9598,1,pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
+128,1024,384,384,9597,9598,1,pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
+256,1,768,32,1278,1279,1,pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
+256,1,768,768,2814,2815,1,pi07 S1 bf16 min_traffic; pi07 S1 int8 min_traffic; pi07_min S1 bf16 min_traffic; pi07_min S1 int8 min_traffic
+256,6,768,32,1283,1284,1,pi07 S2 bf16 min_traffic; pi07 S2 int8 min_traffic
+256,50,32,768,1327,1328,1,pi07 S1 bf16 min_traffic; pi07 S1 int8 min_traffic; pi07_min S1 bf16 min_traffic; pi07_min S1 int8 min_traffic
+256,50,768,32,1327,1328,1,pi07 S1 bf16 min_traffic; pi07 S1 int8 min_traffic; pi07_min S1 bf16 min_traffic; pi07_min S1 int8 min_traffic
+256,50,768,768,2863,2864,1,pi07 S1 bf16 min_traffic; pi07 S1 int8 min_traffic; pi07_min S1 bf16 min_traffic; pi07_min S1 int8 min_traffic
+256,256,582,256,1533,1534,1,pi07 S2 bf16 min_traffic
+256,256,768,640,3069,3070,1,pi07 S2 bf16 min_traffic; pi07 S2 int8 min_traffic; pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
+256,512,720,640,5373,5374,1,pi07 S2 bf16 min_traffic; pi07 S2 int8 min_traffic; pi07_min S2 int8 min_traffic
+256,1024,256,577,3837,3838,1,pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
+256,1024,577,256,3837,3838,1,pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
+256,1024,640,588,9981,9982,1,pi07 S2 bf16 min_traffic; pi07 S2 int8 min_traffic; pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
+256,1024,640,640,9981,9982,1,pi07 S2 bf16 min_traffic; pi07 S2 int8 min_traffic; pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
+256,1024,640,720,9981,9982,1,pi07 S2 bf16 min_traffic; pi07 S2 int8 min_traffic; pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
+256,1024,720,640,9981,9982,1,pi07 S2 bf16 min_traffic; pi07_min S2 bf16 min_traffic
+256,1024,768,768,9981,9982,1,pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
+256,1792,256,582,6141,6142,1,pi07 S2 bf16 min_traffic; pi07 S2 int8 min_traffic
+256,1792,582,256,6141,6142,1,pi07 S2 bf16 min_traffic; pi07 S2 int8 min_traffic
+256,1792,768,768,16893,16894,1,pi07 S2 bf16 min_traffic; pi07 S2 int8 min_traffic

@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""Part-1 views for the three VLAs on the reference edge NPU (cost model), host matplotlib.
+
+Reads results/p2_workloads/{analysis_stages,analysis_classes}.csv and <model>/timeline.csv
+(src/p2_workloads/analyze_models.py) and writes figures/plots/p2/:
+  models_roofline     roofline per stage: compulsory FLOP/B (ideal) vs FLOP/B of the modelled traffic
+  models_classes      where the action chunk goes, per stage and kernel class
+  models_timeline     the kernel sequence of one action chunk, coloured by kernel class
+  models_time         where the time goes: array / vector / exposed DRAM / per-kernel latency, vs roofline ideal
+  models_traffic      where the traffic comes from: compulsory / round trips / tiling re-reads, vs compulsory
+Colours reuse part 1's validated slots (src/p1_profiling/plots/style.py): stage slots, kernel-class slots,
+part-1 attribution colours.
+"""
+import csv
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "p1_profiling" / "plots"))
+import style as S  # noqa: E402
+
+S.OUT = S.REPO / "figures" / "plots" / "p2"
+WORK = S.RESULTS / "p2_workloads"
+MODELS = ["SmolVLA", "GR00T N1.7", "π0.7"]
+ALL = MODELS + ["π0.7 minimal"]                                      # panels of timeline, time, traffic
+KEY = {"SmolVLA": "smolvla", "GR00T N1.7": "groot", "π0.7": "pi07", "π0.7 minimal": "pi07_min"}
+TITLE = {"π0.7": "π0.7 full context", "π0.7 minimal": "π0.7 minimal context"}
+STAGE_COLOR = {**S.STAGE_COLOR, "adapter": S.STAGE_COLOR["connector"]}
+STAGE_NAME = {"vision": "vision", "connector": "connector", "prefix": "VLM prefix", "adapter": "VL adapter",
+              "denoise": "action expert"}
+TIME = [("array_ms", "array busy"), ("vector_ms", "vector unit"), ("exposed_ms", "waiting on DRAM"),
+        ("lat_ms", "kernel start-up")]
+TIME_COLOR = ["#2a78d6", "#e87ba4", "#eda100", S.MUTED]
+TRAFFIC = [("compulsory_mb", "compulsory"), ("roundtrip_mb", "kernel round trips"), ("reread_mb", "tiling re-reads")]
+TRAFFIC_COLOR = ["#2a78d6", "#eb6834", "#eda100"]
+PEAK_TFLOPS, BW = 8.192, 51.2                                         # reference NPU: 64x64 at 1 GHz, LPDDR5 x4
+SUBTITLE = "reference edge NPU: 64×64, 4 MB, 51.2 GB/s, fp32 (cost model)"
+
+
+def rows(name):
+    return [{k: S._num(v) for k, v in r.items()} for r in S.read(f"p2_workloads/{name}")]
+
+
+def label(r):
+    return f"{STAGE_NAME[r['stage']]} ×{int(r['per_chunk'])}"
+
+
+def roofline(stages):
+    fig, axes = plt.subplots(1, 3, figsize=(11, 3.6), sharey=True)
+    x = [1, PEAK_TFLOPS * 1e3 / BW, 3e3]                               # roof with its ridge point (160 FLOP/B)
+    for ax, model in zip(axes, MODELS):
+        ax.plot(x, [min(PEAK_TFLOPS, BW * v / 1e3) for v in x], color=S.INK2, lw=1)
+        for r in (r for r in stages if r["model"] == model):
+            c = STAGE_COLOR[r["stage"]]
+            ideal = r["gflop"] * 1e3 / r["compulsory_roofline_mb"]
+            actual = r["gflop"] * 1e3 / r["bytes_mb"]
+            perf = r["gflop"] / r["ms"]
+            ax.scatter(ideal, min(PEAK_TFLOPS, BW * ideal / 1e3), s=40, facecolor="white", edgecolor=c, lw=1.5,
+                       zorder=3)
+            ax.scatter(actual, perf, s=40, color=c, zorder=4, label=label(r))
+            ax.annotate("", (actual, perf), (ideal, min(PEAK_TFLOPS, BW * ideal / 1e3)),
+                        arrowprops=dict(arrowstyle="-|>", color=c, lw=0.9, shrinkA=4, shrinkB=4))
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        ax.set_xlim(x[0], x[-1])
+        ax.set_ylim(0.05, 20)
+        ax.set_title(model, loc="left")
+        ax.set_xlabel("FLOP per DRAM byte")
+        ax.legend(loc="lower right", fontsize=7)
+    axes[0].set_ylabel("TFLOP/s")
+    fig.suptitle(f"Roofline per stage: hollow = ideal (compulsory traffic only), filled = modelled. {SUBTITLE}",
+                 fontsize=8.5, color=S.INK2, y=1.02)
+    S.save(fig, "models_roofline")
+
+
+def classes(cls_rows):
+    fig, axes = plt.subplots(3, 1, figsize=(12, 5.4), gridspec_kw={"hspace": 0.95, "height_ratios": [4, 4, 3.6]})
+    for ax, model in zip(axes, MODELS):
+        rs = [r for r in cls_rows if r["model"] == model]
+        stages = list(dict.fromkeys(r["stage"] for r in rs))
+        total = sum(r["ms"] * r["per_chunk"] for r in rs)
+        mins = [r for r in cls_rows if r["model"] == model + " minimal"]   # π0.7: minimal context as thin bars
+        min_total = sum(r["ms"] * r["per_chunk"] for r in mins)
+        for i, st in enumerate(stages):
+            left = 0
+            y, h = (i - 0.13, 0.5) if mins else (i, 0.62)
+            for cl in S.CLASSES:
+                v = sum(r["ms"] * r["per_chunk"] for r in rs if r["stage"] == st and r["class"] == cl)
+                ax.barh(y, v, left=left, height=h, color=S.CLASS_COLOR[cl], edgecolor="white", linewidth=1)
+                left += v
+            ax.text(left, y, f"  {left:,.0f} ms ({100 * left / total:.0f}%)", va="center", fontsize=7,
+                    color=S.INK2)
+            if mins:
+                left = 0
+                for cl in S.CLASSES:
+                    v = sum(r["ms"] * r["per_chunk"] for r in mins if r["stage"] == st and r["class"] == cl)
+                    ax.barh(i + 0.27, v, left=left, height=0.2, color=S.CLASS_COLOR[cl], alpha=0.55, linewidth=0)
+                    left += v
+                mult = int(next(r["per_chunk"] for r in mins if r["stage"] == st))
+                ax.text(left, i + 0.27, f"  minimal ×{mult}: {left:,.0f} ms", va="center", fontsize=6.5,
+                        color=S.INK2)
+        ax.set_yticks(range(len(stages)), [f"{STAGE_NAME[s]} ×{int(next(r['per_chunk'] for r in rs if r['stage'] == s))}"
+                                           for s in stages])
+        ax.invert_yaxis()
+        ax.set_xlim(0, 1.3 * max(sum(r["ms"] * r["per_chunk"] for r in rs if r["stage"] == s) for s in stages))
+        ax.grid(axis="y", visible=False)
+        ax.set_title(f"{model}: action chunk {total:,.0f} ms"
+                     + (f" (full context; thin bars: minimal context, {min_total:,.0f} ms)" if mins else ""),
+                     loc="left")
+    axes[-1].set_xlabel("time per action chunk (ms)")
+    handles = [plt.Rectangle((0, 0), 1, 1, color=S.CLASS_COLOR[c]) for c in S.CLASSES]
+    fig.legend(handles, [S.CLASS_LABEL[c].replace(" (vision)", "") for c in S.CLASSES], ncol=5,
+               loc="lower center", bbox_to_anchor=(0.5, -0.04), fontsize=7.5)
+    S.save(fig, "models_classes")
+
+
+def timeline():
+    fig, axes = plt.subplots(len(ALL), 1, figsize=(10, 4.4), gridspec_kw={"hspace": 1.6})
+    for ax, model in zip(axes, ALL):
+        meta = {r["stage"]: r for r in rows("analysis_stages.csv") if r["model"] == model}
+        ks = S.read(f"p2_workloads/{KEY[model]}/timeline.csv")
+        by_stage = defaultdict(list)
+        for k in ks:
+            by_stage[k["stage"]].append(k)
+        groups = []                                                 # (label, [kernel lists]) in execution order
+        if "connector" in by_stage:                                 # SmolVLA: vision + connector per camera
+            groups.append((f"vision + connector ×{int(meta['vision']['per_chunk'])}",
+                           [by_stage["vision"] + by_stage["connector"]] * int(meta["vision"]["per_chunk"])))
+        else:
+            groups.append((f"vision ×{int(meta['vision']['per_chunk'])}",
+                           [by_stage["vision"]] * int(meta["vision"]["per_chunk"])))
+        groups.append(("VLM prefix", [by_stage["prefix"]]))
+        if "adapter" in by_stage:
+            groups.append(("adapter", [by_stage["adapter"]]))
+        groups.append((f"action expert ×{int(meta['denoise']['per_chunk'])}",
+                       [by_stage["denoise"]] * int(meta["denoise"]["per_chunk"])))
+        t, marks = 0.0, []
+        for lab, reps in groups:
+            start = t
+            for kl in reps:
+                for k in kl:
+                    d = int(k["cycles"]) / 1e6
+                    ax.barh(0, d, left=t, height=0.8, color=S.CLASS_COLOR[k["class"]], linewidth=0)
+                    t += d
+            marks.append((start, t, lab))
+        for a, b, lab in marks:
+            ax.axvline(a, color=S.INK, lw=0.8)
+            if lab != "adapter" or (b - a) / t > 0.05:
+                ax.text((a + b) / 2, 0.55, lab, ha="center", va="bottom", fontsize=7, color=S.INK2)
+        ax.set_xlim(0, t)
+        ax.set_ylim(-0.45, 0.45)
+        ax.set_yticks([])
+        ax.grid(False)
+        ax.spines["left"].set_visible(False)
+        ax.set_title(f"{TITLE.get(model, model)}: {t:,.0f} ms", loc="left", pad=14)
+    axes[-1].set_xlabel("time (ms)")
+    handles = [plt.Rectangle((0, 0), 1, 1, color=S.CLASS_COLOR[c]) for c in S.CLASSES]
+    fig.legend(handles, [S.CLASS_LABEL[c].replace(" (vision)", "") for c in S.CLASSES], ncol=5,
+               loc="lower center", bbox_to_anchor=(0.5, -0.12), fontsize=7.5)
+    S.save(fig, "models_timeline")
+
+
+def stacked_panels(stages, parts, colors, ref, xlabel, name, title):
+    fig, axes = plt.subplots(1, len(ALL), figsize=(13, 2.9), gridspec_kw={"wspace": 0.5})
+    for ax, model in zip(axes, ALL):
+        rs = [r for r in stages if r["model"] == model]
+        xmax = 0
+        for i, r in enumerate(rs):
+            left = 0
+            for (col, _), c in zip(parts, colors):
+                v = r[col] / r[ref]
+                ax.barh(i, v, left=left, height=0.62, color=c, edgecolor="white", linewidth=0.8)
+                left += v
+            ax.text(left, i, f" {left:.1f}×", va="center", fontsize=7, color=S.INK2)
+            xmax = max(xmax, left)
+        ax.axvline(1, color=S.INK, lw=0.8, ls=(0, (3, 2)))
+        ax.set_yticks(range(len(rs)), [label(r) for r in rs])
+        ax.invert_yaxis()
+        ax.set_xlim(0, xmax * 1.22)
+        ax.grid(axis="y", visible=False)
+        ax.set_title(TITLE.get(model, model), loc="left")
+        ax.set_xlabel(xlabel)
+    handles = [plt.Rectangle((0, 0), 1, 1, color=c) for c in colors]
+    handles.append(plt.Line2D([], [], color=S.INK, lw=0.8, ls=(0, (3, 2))))
+    fig.legend(handles, [n for _, n in parts] + [title], ncol=len(parts) + 1, loc="lower center",
+               bbox_to_anchor=(0.5, -0.12), fontsize=7.5)
+    S.save(fig, name)
+
+
+def main():
+    stages = rows("analysis_stages.csv")
+    roofline(stages)
+    classes(rows("analysis_classes.csv"))
+    timeline()
+    stacked_panels(stages, TIME, TIME_COLOR, "ideal_ms", "time / roofline ideal", "models_time",
+                   "roofline ideal")
+    stacked_panels(stages, TRAFFIC, TRAFFIC_COLOR, "compulsory_roofline_mb", "DRAM traffic / compulsory",
+                   "models_traffic", "compulsory traffic")
+
+
+if __name__ == "__main__":
+    main()

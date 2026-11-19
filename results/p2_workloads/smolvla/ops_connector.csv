@@ -1,0 +1,3 @@
+idx,op,kind,M,N,K,batch,B,H,L,S,E,numel,ins,outs
+0,clone.default,copy,,,,,,,,,,786432,I0:3145728,B1:3145728
+1,mm.default,gemm,64,960,12288,1,,,,,,61440,B1:3145728;W0:47185920,B2:245760

@@ -1,0 +1,30 @@
+# GR00T (s = 8) one-NPU int8 design, System 1: 64x64, 2 MB, 51.2 GB/s, 1.5 GHz
+# Chosen-design check (src/p2_alignment/spot_layers.py): an int8 design run in fp32 with the same elements per
+# scratchpad (4x the bytes), per cycle of DRAM (4x the bandwidth) and clock; tiles = DSE min_traffic rule (n_extra 0).
+num_cores: 1
+core_freq_mhz: 1500
+core_stats_print_period_cycles: 100000
+num_systolic_array_per_core: 1
+
+vpu_num_lanes: 64
+vpu_spad_size_kb_per_lane: 128
+vpu_vector_length_bits: 256
+
+dram_type: ramulator2
+dram_channels: 16
+dram_stats_print_period_cycles: 100000
+ramulator_config_path: /workspace/PyTorchSim/configs/ramulator2_configs/LPDDR5.yaml
+
+icnt_type: simple
+icnt_latency_cycles: 10
+icnt_freq_mhz: 1000
+icnt_injection_ports_per_core: 16
+
+pytorchsim_functional_mode: 0
+pytorchsim_timing_mode: 1
+
+codegen_mapping_strategy: external-then-heuristic
+codegen_external_mapping_file: '/workspace/3-MDP/configs/pytorchsim/mapping_p2d_groot_s1.json'
+codegen_compiler_optimization: all
+codegen_autotune_max_retry: 10
+codegen_autotune_template_topk: 4

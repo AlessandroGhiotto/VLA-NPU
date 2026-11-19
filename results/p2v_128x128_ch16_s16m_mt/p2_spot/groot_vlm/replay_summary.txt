@@ -1,0 +1,18 @@
+/workspace/PyTorchSim/TOGSim/build/bin/Simulator --config /workspace/3-MDP/configs/pytorchsim/p2v_128x128_ch16_s16m_mt.yml --models_list /tmp/tmpo05ephea.trace --log_level trace
+cycles: replay 2,032,696 vs original 2,032,696 (identical)
+DRAM requests: Ramulator 8,952,529 reads / 1,484,658 writes; DMA instructions 8,952,529 / 1,484,658 (+0.00%); skipped MOVINs 0
+array busy: 888,837 (TOGSim SA active 802,816, summed over arrays)
+vector busy: 148,289 (TOGSim 151,063); DMA busy: 1,989,208 (TOGSim 652,530)
+time: array 43.7%, vector 7.2%, exposed_mem 49.0%, other 0.0% of 2,032,695 cycles
+  rd_compulsory             210.7 MB ( 63.1%)
+  rd_intermediate            46.4 MB ( 13.9%)
+  rd_cross_kernel            10.5 MB (  3.1%)
+  rd_partial_sum              0.3 MB (  0.1%)
+  rd_tiling_external          6.7 MB (  2.0%)
+  rd_tiling_produced          5.3 MB (  1.6%)
+  rd_misaligned               6.6 MB (  2.0%)
+  wr_intermediate            34.3 MB ( 10.3%)
+  wr_output                  12.2 MB (  3.6%)
+  wr_rewrites                 1.0 MB (  0.3%)
+  wr_misaligned               0.1 MB (  0.0%)
+wrote /workspace/3-MDP/results/p2v_128x128_ch16_s16m_mt/p2_spot/groot_vlm/inst_kernels.csv and inst_traffic.csv

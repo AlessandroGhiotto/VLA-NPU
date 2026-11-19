@@ -1,0 +1,121 @@
+diff --git a/scalesim/compute/systolic_compute_ws.py b/scalesim/compute/systolic_compute_ws.py
+index 32a61a1..d4b6cc4 100644
+--- a/scalesim/compute/systolic_compute_ws.py
++++ b/scalesim/compute/systolic_compute_ws.py
+@@ -105,12 +105,47 @@ class systolic_compute_ws:
+ 
+         self.arr_row, self.arr_col = self.config.get_array_dims()
+ 
++        self.weight_double_buffer = getattr(self.config, 'weight_double_buffer', False)
++        if self.weight_double_buffer:
++            assert not self.config.sparsity_support, 'WeightDoubleBuffer is not supported with sparsity'
++
+         self.row_fold = math.ceil(self.Sr / self.arr_row) # to be used for prefetch matrices
+         self.row_fold_demand_matrices = math.ceil(self.filter_op_mat.shape[0] / self.arr_row)
+         self.col_fold = math.ceil(self.Sc / self.arr_col)
+ 
+         self.params_set_flag = True
+ 
++    #
++    def fold_period(self):
++        """
++        Cycles between the starts of two consecutive folds with double-buffered weights: the next
++        fold's weights (arr_row cycles) load while the current fold streams its T rows.
++        """
++        return max(self.T, self.arr_row)
++
++    #
++    def join_folds(self, fold_list):
++        """
++        Join the per-fold demand matrices into one. By default the folds are serialised (each pays
++        its weight load, fill and drain). With weight_double_buffer, fold i+1 starts fold_period()
++        cycles after fold i and the matrices are overlaid: with a period >= T and >= arr_row, the
++        non-null demands of consecutive folds never fall on the same row and column.
++        """
++        if not self.weight_double_buffer:
++            return np.concatenate(fold_list)
++
++        fold_len = fold_list[0].shape[0]
++        period = self.fold_period()
++        total_rows = period * (len(fold_list) - 1) + fold_len
++        joined = np.full((total_rows, fold_list[0].shape[1]), -1, dtype=fold_list[0].dtype)
++        for i, fold in enumerate(fold_list):
++            assert fold.shape[0] == fold_len, 'Folds of different lengths'
++            window = joined[i * period: i * period + fold_len]
++            mask = fold != -1
++            assert np.all(window[mask] == -1), 'Overlapping demands of consecutive folds'
++            window[mask] = fold[mask]
++        return joined
++
+     #
+     def create_prefetch_matrices(self):
+         """
+@@ -326,7 +361,7 @@ class systolic_compute_ws:
+ 
+                 ifmap_demand_matrix_list.append(this_fold_demand)
+ 
+-        self.ifmap_demand_matrix = np.concatenate(ifmap_demand_matrix_list)
++        self.ifmap_demand_matrix = self.join_folds(ifmap_demand_matrix_list)
+ 
+         if False:
+             if self.config.sparsity_support is True:
+@@ -401,6 +436,8 @@ class systolic_compute_ws:
+                     ((self.arr_row * self.arr_col) - sum_sparse) / (self.arr_row * self.arr_col)
+ 
+                 cycles_this_fold = this_fold_demand.shape[0] + this_fold_demand.shape[1] - 1
++                if self.weight_double_buffer and len(filter_demand_matrix_list) > 0:
++                    cycles_this_fold = self.fold_period()
+                 compute_cycles_this_fold = mac_used * self.T
+                 compute_util_this_fold = \
+                     compute_cycles_this_fold / (self.arr_row * self.arr_col * cycles_this_fold)
+@@ -415,7 +452,7 @@ class systolic_compute_ws:
+                 #    self.filter_demand_matrix = \
+                 #       np.concatenate((self.filter_demand_matrix, this_fold_demand), axis=0)
+         
+-        self.filter_demand_matrix = np.concatenate(filter_demand_matrix_list)
++        self.filter_demand_matrix = self.join_folds(filter_demand_matrix_list)
+ 
+         if False:
+             if self.config.sparsity_support is True:
+@@ -478,7 +515,7 @@ class systolic_compute_ws:
+                 #    self.ofmap_demand_matrix = \
+                 #       np.concatenate((self.ofmap_demand_matrix, this_fold_demand), axis=0)
+ 
+-        self.ofmap_demand_matrix = np.concatenate(ofmap_demand_matrix_list)
++        self.ofmap_demand_matrix = self.join_folds(ofmap_demand_matrix_list)
+ 
+         if False:
+             if self.config.sparsity_support is True:
+diff --git a/scalesim/scale_config.py b/scalesim/scale_config.py
+index 109390f..eb1493e 100644
+--- a/scalesim/scale_config.py
++++ b/scalesim/scale_config.py
+@@ -62,6 +62,10 @@ class scale_config:
+         
+         # Time linear model parameter
+         self.time_linear_model = 'None'
++
++        # WS only: load the next fold's weights while the current fold streams (double-buffered
++        # weight registers), so folds overlap instead of paying weight load, fill and drain each
++        self.weight_double_buffer = False
+     #
+     def read_conf_file(self, conf_file_in):
+         """
+@@ -102,6 +106,9 @@ class scale_config:
+             assert self.time_linear_model in ['None', 'TPUv4', 'TPUv5e', 'TPUv6e'], f"ERROR: Invalid time linear model '{self.time_linear_model}'. Must be one of: None, TPUv4, TPUv5e, TPUv6e"
+ 
+ 
++        if config.has_option(section, 'WeightDoubleBuffer'):
++            self.weight_double_buffer = config.getboolean(section, 'WeightDoubleBuffer')
++
+         # TODO Sarbartha: Should be bw
+         div_factor = 1
+         
+@@ -244,6 +251,7 @@ class scale_config:
+         config.set(section, 'InterfaceBandwidth', str(bw_mode))
+         config.set(section, 'UseRamulatorTrace', str(self.use_ramulator_trace))
+         config.set(section, 'TimeLinearModel', str(self.time_linear_model))
++        config.set(section, 'WeightDoubleBuffer', str(self.weight_double_buffer))
+ 
+         with open(conf_file_out, 'w') as configfile:
+             config.write(configfile)

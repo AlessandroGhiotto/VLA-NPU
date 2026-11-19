@@ -1,0 +1,9 @@
+# SmolVLA one-NPU int8 design (fp32 equivalent): stages, then their instruction replays (parallel 1)
+stage vision configs/pytorchsim/p2d_smolvla_s2.yml
+stage connector configs/pytorchsim/p2d_smolvla_s2.yml
+stage prefix configs/pytorchsim/p2d_smolvla_s2.yml
+stage denoise configs/pytorchsim/p2d_smolvla_s1.yml
+replay vision configs/pytorchsim/p2d_smolvla_s2.yml
+replay connector configs/pytorchsim/p2d_smolvla_s2.yml
+replay prefix configs/pytorchsim/p2d_smolvla_s2.yml
+replay denoise configs/pytorchsim/p2d_smolvla_s1.yml

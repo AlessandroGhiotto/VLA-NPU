@@ -1,0 +1,8 @@
+{
+ "layer": "pi07_expert_fold",
+ "config": "/workspace/3-MDP/configs/pytorchsim/edge_64x64_lpddr5.yml",
+ "dtype": "fp32",
+ "outputs": [
+  "B51"
+ ]
+}
