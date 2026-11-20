@@ -16,22 +16,21 @@ Without asynchronous inference (synchronous: the robot stops while the next chun
 stopped for a fraction latency / (s dt + latency) of the time.
 
 System 2 (vision + VLM [+ adapter]) gives the context, System 1 (n denoising steps of the action expert) gives the
-chunk. Every released model runs S2 then S1 at each inference, so the delay is T_S2 + T_S1. Three ways to run them:
-  sequential  one NPU, S2 then S1:                T_S2 + T_S1 <= min(s, H - s, d_max) dt        (`budget`)
-  pipelined   two engines; the S2 engine starts on the next observation while the S1 engine denoises. The delay
-              is still T_S2 + T_S1, but "one inference at a time" now holds per engine:
-              T_S2 <= s dt, T_S1 <= s dt, T_S2 + T_S1 <= min(H - s, d_max) dt                   (`pipeline_ok`)
-  dual-rate   S2 refreshed every P2 > s dt, S1 replans every s dt from the latest S2 output, so only T_S1 counts
-              as delay. No released model works like this: S1 would need its own fresh observation (GR00T's
-              expert gets the robot state directly, SmolVLA and π0.7 get it through the VLM). It is evaluated in
-              dse.py as a what-if for models trained that way (e.g. Figure's Helix).
+chunk. Every released model runs S2 then S1 at each inference (k_trained = 1). The designs studied run S2 once
+every k S1 runs, k in K_SWEEP; S1 keeps its own period P1 = s dt and deadline D1 = min(s, H - s, d_max) dt, and
+reuses the latest S2 output in between. For k >= 2 the reuse is a what-if (`reuse` label) for these models:
+  one NPU, k = 1         T_S2 + T_S1 <= D1                                          (`one_npu_ok`)
+  one NPU, S2 every k    T_S1 <= D1 and T_S2 / (k P1) + T_S1 / P1 <= 1; S1 has priority, S2 uses the idle time
+  two NPUs, S2 every k   T_S1 <= D1 on the S1 NPU, T_S2 <= k P1 on the S2 NPU          (`two_npu_ok`)
+Two NPUs at k = 1 are not offered. The link between the two NPUs carries `interface_elems`
+elements per S2 output, on average interface / (k P1) (`link_mb_s`); it is reported, not a constraint.
 Clock: stage times come from the calibrated cost model (src/p2_dse/cost_model.py) at core clock f; compute cycles
 are fixed, DRAM time is fixed in seconds (bandwidth in GB/s), so memory-bound stages stop scaling with f. Dynamic
 energy per compute cycle is taken proportional to V(f)^2 with an assumed linear DVFS curve (DVFS below).
 
   python3 src/p2_dse/realtime.py
   -> results/p2_realtime/budgets.csv     per model: dt, H, s, steps, latency budgets
-     results/p2_realtime/latency.csv     model x NPU x precision (1 GHz): S2, S1, total latency, feasibility
+     results/p2_realtime/latency.csv     model x NPU x precision (1 GHz): S2, S1, total latency, feasibility per design and k
      results/p2_realtime/clock.csv       model x NPU x precision x clock: S2 and S1 latency
 """
 import csv
@@ -52,16 +51,28 @@ OUT = REPO / "results" / "p2_realtime"
 # Control parameters from the papers and the vendors' documentation. `work`: recorded workload (results/p2_workloads).
 MODELS = {
     "smolvla": {"name": "SmolVLA", "work": "smolvla", "dt": 1 / 30, "H": 50, "s": 15, "steps": 10, "d_max": None,
+                "k_trained": 1, "reuse": "what-if, state fresh",
+                # prefix K/V: 32 buffers x 77120 elements (ops_prefix.csv outputs in stages.json minus the hidden state)
+                "interface_elems": 2467840,
                 "source": "SmolVLA paper: 30 fps, chunk n = 50, async threshold g = 0.7 (new chunk when 35 remain)"},
     "groot": {"name": "GR00T N1.7", "work": "groot", "dt": 1 / 30, "H": 40, "s": 8, "steps": 4, "d_max": None,
-              "target": 0.1,
+              "target": 0.1, "k_trained": 1, "reuse": "what-if, state fresh",
+              # adapter outputs read by denoise (ops_adapter.csv): backbone tokens 305152 + state features 1536
+              "interface_elems": 306688,
               "source": "Isaac-GR00T docs: 30 FPS execution, execution horizon 8 for real-time deployment "
                         "(policy.md, eval_so100.py); recommended inference rate >= 10 Hz (`target`, 100 ms)"},
     "pi05": {"name": "π0.5", "work": "pi05", "dt": 0.02, "H": 50, "s": 25, "steps": 10, "d_max": None,
+             "k_trained": 1, "reuse": "what-if, state stale",
+             "interface_elems": 2 * 18 * 1 * 968 * 256,       # prefix K/V: 2 x 18 layers x 968 tokens x 256
              "source": "openpi pi05_base: H = 50, 10 denoising steps (sample_actions default); RTC paper (papers/6.1, §4.2): π0.5 at 50 Hz (dt = 20 ms), executes s = 25 actions; 76 ms on an RTX 4090 with 5 steps"},
     # π0.7 (pi07_min, pi07) was replaced by π0.5 after the second presentation: see git tag p2a.
 }
 S2_STAGES = ("vision", "connector", "prefix", "adapter")
+for _m in MODELS.values():
+    if "H" in _m:                                  # RTC models: P1 = s dt, D1 = budget
+        _m["P1"] = _m["s"] * _m["dt"]
+        _m["D1"] = min(_m["s"], _m["H"] - _m["s"], _m["d_max"] or _m["H"]) * _m["dt"]
+K_SWEEP = [1, 2, 4, 8, 16, 24, 32]
 
 # Reference NPUs: one N x N WS array with N vector lanes and 64 KB of scratchpad per lane; LPDDR5(X)-class DRAM.
 NPUS = {"edge 64x64, 51 GB/s": (64, 51.2), "mid 128x128, 102 GB/s": (128, 102.4),
@@ -83,10 +94,34 @@ def budget(m, s=None):
     return d * m["dt"]
 
 
-def pipeline_ok(m, t2, t1):
-    """Two engines in a pipeline: each fits the replan period, the total delay fits the chunk and d_max."""
-    replan = m["s"] * m["dt"]
-    return t2 <= replan and t1 <= replan and t2 + t1 <= min(m["H"] - m["s"], m["d_max"] or m["H"]) * m["dt"]
+def s1_period(m):
+    """Period P1 (s) at which S1 must deliver a chunk; recomputed from s for RTC models (dse overrides s)."""
+    return m["s"] * m["dt"] if "H" in m else m["P1"]
+
+
+def s1_deadline(m):
+    """Deadline D1 (s) of S1 after its start; recomputed from s for RTC models."""
+    return budget(m) if "H" in m else m["D1"]
+
+
+def one_npu_ok(m, t2, t1, k):
+    """One NPU: k = 1 runs S2 then S1 in the deadline; k >= 2 gives S1 priority and S2 the idle time."""
+    p1, d1 = s1_period(m), s1_deadline(m)
+    if k == 1:
+        return t2 + t1 <= d1
+    return t1 <= d1 and t2 / (k * p1) + t1 / p1 <= 1
+
+
+def two_npu_ok(m, t2, t1, k):
+    """Two NPUs, S2 every k S1 runs (k >= 2): S1 meets its deadline, S2 meets k periods. Not offered at k = 1."""
+    if k == 1:
+        return False
+    return t1 <= s1_deadline(m) and t2 <= k * s1_period(m)
+
+
+def link_mb_s(m, k, elem_bytes):
+    """Average S2 -> S1 traffic (MB/s): interface_elems per S2 output, one output every k S1 periods."""
+    return m["interface_elems"] * elem_bytes / (k * s1_period(m)) / 1e6
 
 
 def best_budget(m):
@@ -136,7 +171,10 @@ def main():
                            "steps": m["steps"], "d_max": m["d_max"] or "", "budget_ms": round(1e3 * budget(m), 1),
                            "best_budget_ms": round(1e3 * best_budget(m), 1),
                            "replan_hz": round(1 / (m["s"] * m["dt"]), 1),
-                           "target_ms": round(1e3 * m["target"]) if m.get("target") else "", "source": m["source"]}
+                           "target_ms": round(1e3 * m["target"]) if m.get("target") else "",
+                           "P1_ms": round(1e3 * s1_period(m), 1), "D1_ms": round(1e3 * s1_deadline(m), 1),
+                           "k_trained": m["k_trained"], "reuse": m["reuse"],
+                           "interface_mb_bf16": round(2 * m["interface_elems"] / 1e6, 2), "source": m["source"]}
                           for m in MODELS.values()])
     lat, clk = [], []
     for key, m in MODELS.items():
@@ -155,8 +193,11 @@ def main():
                                 "s1_ms": round(1e3 * s1, 1), "latency_ms": round(1e3 * delta, 1),
                                 "budget_ms": round(1e3 * budget(m), 1), "meets_budget": delta <= budget(m),
                                 "speedup_needed": round(delta / budget(m), 2),
-                                "pipelined_ok": pipeline_ok(m, t2, s1), "min_s": s_min or "",
-                                "sync_frozen_pct": round(100 * delta / (m["s"] * m["dt"] + delta), 1)})
+                                "min_s": s_min or "",
+                                "sync_frozen_pct": round(100 * delta / (m["s"] * m["dt"] + delta), 1),
+                                **{f"ok_one_npu_k{k}": one_npu_ok(m, t2, s1, k) for k in K_SWEEP[1:]},
+                                **{f"ok_two_npu_k{k}": two_npu_ok(m, t2, s1, k) for k in K_SWEEP[1:]},
+                                "link_mb_s_k8": round(link_mb_s(m, 8, 2), 2)})
     write("latency.csv", lat)
     write("clock.csv", clk)
 
@@ -165,11 +206,11 @@ def main():
         print(f"  {m['name']:17s} dt {1e3 * m['dt']:5.1f} ms  H {m['H']}  s {m['s']:2d}  steps {m['steps']:2d}  "
               f"budget {1e3 * budget(m):6.1f} ms | {1e3 * best_budget(m):6.1f} ms")
     print(f"\n{'model':17s} {'NPU':24s} {'prec':4s} {'S2 ms':>8s} {'S1 ms':>7s} {'lat ms':>8s} {'budget':>7s} "
-          f"{'x needed':>8s} {'min s':>5s} {'pipelined':>9s} {'sync stopped':>12s}")
+          f"{'x needed':>8s} {'min s':>5s} {'1 NPU k8':>8s} {'2 NPU k8':>8s} {'sync stopped':>12s}")
     for r in lat:
         print(f"{r['model']:17s} {r['npu']:24s} {r['precision']:4s} {r['s2_ms']:8.1f} {r['s1_ms']:7.1f} "
               f"{r['latency_ms']:8.1f} {r['budget_ms']:7.1f} {r['speedup_needed']:8.2f} {str(r['min_s']):>5s} "
-              f"{str(r['pipelined_ok']):>9s} {r['sync_frozen_pct']:11.0f}%")
+              f"{str(r['ok_one_npu_k8']):>8s} {str(r['ok_two_npu_k8']):>8s} {r['sync_frozen_pct']:11.0f}%")
 
 
 if __name__ == "__main__":
