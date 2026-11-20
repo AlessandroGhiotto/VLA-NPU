@@ -9,7 +9,9 @@ import csv
 import sys
 from pathlib import Path
 
+import matplotlib
 import matplotlib.pyplot as plt
+import matplotlib.ticker
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "p1_profiling" / "plots"))
@@ -98,10 +100,12 @@ def designs():
         ax.axvline(0.5, color=S.GRID, lw=1)
         ax.set_xticks(range(len(scen)), labels, fontsize=7)
         ax.set_yscale("log")
-        ax.set_ylim(1, 400)
         ax.grid(axis="x", visible=False)
         budget = next(d["budget_ms"] for d in ds if d["model"] == model and d["point"] == point)
         ax.set_title(f"{model}\n{point}, budget {budget:.0f} ms", loc="left", pad=6, fontsize=8.5)
+    areas = [d["area_mm2"] for d in ds if d["feasible"] in (True, "True") and d["area_mm2"] not in ("", None)]
+    if areas:                                               # limits from the data; room above for the power labels
+        axes[0].set_ylim(min(areas) / 2, max(areas) * 4)
     axes[0].set_ylabel("least area meeting the deadlines (mm²)")
     handles = [plt.Rectangle((0, 0), 1, 1, color=c) for c in ("#2a78d6", "#1baf7a")]
     fig.legend(handles, ["int8 allowed", "bf16 or wider"], ncol=2, loc="lower center", bbox_to_anchor=(0.5, -0.1),
@@ -141,8 +145,11 @@ def plot_k(rows=None):
         ax.set_xlabel("k")
         ax.set_title(f"{m['name']} ({m['reuse']})", loc="left", fontsize=8.5)
     axes[0].set_ylabel("least area (mm²)")
-    axes[0].set_yticks([1, 2, 5, 10, 20, 50], ["1", "2", "5", "10", "20", "50"])
-    axes[0].set_ylim(0.8, 60)
+    areas = [d["area_mm2"] for d in ds if d["feasible"] in (True, "True") and d["area_mm2"] not in ("", None)]
+    if areas:                                               # limits from the plotted data, padded
+        axes[0].set_ylim(min(areas) / 1.3, max(areas) * 1.3)
+    axes[0].yaxis.set_major_locator(matplotlib.ticker.LogLocator(subs=(1, 2, 5)))
+    axes[0].yaxis.set_major_formatter(matplotlib.ticker.ScalarFormatter())
     handles = [plt.Line2D([], [], color=c, lw=1.6, marker="o", ms=4) for c in colors.values()]
     handles.append(plt.Line2D([], [], color=S.INK, lw=1, ls=(0, (3, 2))))
     fig.legend(handles, list(colors) + ["one NPU, k = 1"], ncol=3, loc="lower center",
