@@ -33,7 +33,7 @@ OUT = REPO / "results" / "p2_alignment" / "scalesim_designs"
 CFG = REPO / "configs" / "scalesim" / "ws64_check_dbws.cfg"
 PREC = {"fp32": 4, "bf16": 2, "int8": 1}
 ENGINE = re.compile(r"(\d+)x\d+ (\w+) (\d+(?:\.\d+)?) MB [\d.]+ GB/s (\w+)")
-KEYS = {"SmolVLA": "smolvla", "GR00T N1.7": "groot", "π0.5": "pi05"}
+KEYS = {"SmolVLA": "smolvla", "GR00T N1.7": "groot", "π0.5": "pi05", "RoboDual": "robodual", "TIC-VLA": "ticvla"}
 
 
 def reduce(x, r):
@@ -65,7 +65,7 @@ def shapes():
         spl = int(mb * (1 << 20)) // n
         pick = mapping.min_traffic_tile if pol == "min_traffic" else mapping.heuristic_tile
         for st, (ks, _) in RT.stage_kernels(key).items():
-            if (st in RT.S2_STAGES) != (system == "S2"):
+            if RT.stage_systems(key)[st] != system:
                 continue
             for k in ks:
                 if k.kind not in ("gemm", "bmm"):

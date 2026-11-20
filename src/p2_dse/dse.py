@@ -99,10 +99,9 @@ def kernel_arrays(key, system, N, spad_kb, prec, policy):
     comp, byts, eta, w, lat = [], [], [], [], []
     ev = {"macs": 0.0, "lane_ops": 0.0, "sram": 0.0, "dram": 0.0, "kernels": 0}
     for st, (ks, mult) in RT.stage_kernels(key).items():
-        in_s2 = st in RT.S2_STAGES
-        if in_s2 != (system == "S2"):
+        if RT.stage_systems(key)[st] != system:
             continue
-        reps = mult if in_s2 else m["steps"]
+        reps = mult
         for k in ks:
             c = CM.kernel_cost(k, hw, prm)
             comp.append(c["compute"])
@@ -182,6 +181,8 @@ def best_designs(space):
 
 def operating_points(m):
     """The nominal execution horizon and, if the vendor states a latency target, the horizon that meets it."""
+    if "H" not in m:                                # no RTC chunk: the S1 period is the operating point
+        return [(f"P1 = {1e3 * m['P1']:g} ms", m)]
     pts = [(f"s = {m['s']}", m)]
     if m.get("target"):
         s = round(m["target"] / m["dt"])

@@ -49,6 +49,32 @@ class RealtimeTest(unittest.TestCase):
     def test_no_pipeline(self):
         self.assertFalse(hasattr(RT, "pipeline_ok"))
 
+    def test_robodual_ticvla_points(self):
+        r, t = RT.MODELS["robodual"], RT.MODELS["ticvla"]
+        self.assertEqual((r["P1"], r["D1"], r["k_trained"], r["reuse"]), (0.05, 0.05, 8, "trained"))
+        self.assertEqual((t["P1"], t["D1"], t["k_trained"], t["reuse"]), (0.1, 0.1, 20, "trained"))
+        self.assertEqual(RT.s1_period(r), 0.05)
+        self.assertEqual(RT.s1_deadline(t), 0.1)
+        self.assertEqual(RT.budget(t), 0.1)
+
+    def test_system_split_robodual(self):
+        s = RT.stage_systems("robodual")
+        self.assertEqual({k for k, v in s.items() if v == "S2"}, {"gen_vision", "gen_prefix", "gen_decode"})
+        self.assertEqual({k for k, v in s.items() if v == "S1"}, {"spec_encode", "spec_denoise"})
+        self.assertEqual(set(RT.stage_kernels("robodual")), set(s))
+
+    def test_system_split_smolvla_fallback(self):
+        self.assertEqual(RT.stage_systems("smolvla")["denoise"], "S1")
+        self.assertEqual(RT.stage_systems("smolvla")["connector"], "S2")
+
+    def test_steps_match_multiplier(self):
+        for key in ("smolvla", "groot", "pi05"):
+            self.assertEqual(RT.stage_kernels(key)["denoise"][1], RT.MODELS[key]["steps"])
+
+    def test_interface_elems_from_workloads(self):
+        self.assertEqual(RT.MODELS["robodual"]["interface_elems"], 360448)
+        self.assertEqual(RT.MODELS["ticvla"]["interface_elems"], 207488)
+
 
 if __name__ == "__main__":
     unittest.main()

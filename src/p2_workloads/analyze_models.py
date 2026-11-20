@@ -25,7 +25,7 @@ import cost_model as CM  # noqa: E402
 import kernels as KM  # noqa: E402
 
 WORK = REPO / "results" / "p2_workloads"
-MODELS = {"smolvla": "SmolVLA", "groot": "GR00T N1.7", "pi05": "π0.5"}   # π0.7 (pi07, pi07_min): tag p2a
+MODELS = {"smolvla": "SmolVLA", "groot": "GR00T N1.7", "pi05": "π0.5", "robodual": "RoboDual", "ticvla": "TIC-VLA"}   # π0.7 (pi07, pi07_min): tag p2a
 SYSTEM = {"vision": "S2", "connector": "S2", "prefix": "S2", "adapter": "S2", "denoise": "S1"}
 HW = CM.Hardware(lanes=64, spad_per_lane=64 << 10, bw_gbs=51.2, freq_ghz=1.0, elem_bytes=4, policy="heuristic",
                  preload_free=False)
@@ -66,7 +66,7 @@ def main():
             gflop, comp_mb = float(w["gflop"]), float(w["compulsory_mb"])
             ideal_compute = gflop * 1e9 / PEAK_FLOPS * 1e3
             ideal_mem = comp_mb * 1e6 / (HW.bw_gbs * 1e9) * 1e3
-            stage_rows.append({"model": name, "stage": stage, "system": m.get("system", SYSTEM[stage]),
+            stage_rows.append({"model": name, "stage": stage, "system": m.get("system") or SYSTEM[stage],
                                "per_chunk": m["multiplier"], "kernels": len(ks), "gflop": gflop,
                                "ms": round(tot["cycles"] / (HW.freq_ghz * 1e6), 3),
                                **{f"{f}_ms": round(tot[f] / (HW.freq_ghz * 1e6), 3)

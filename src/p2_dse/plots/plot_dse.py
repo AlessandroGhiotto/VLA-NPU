@@ -43,7 +43,7 @@ def pareto():
     fmax = max(r["clock_ghz"] for r in space)
     designs = [d for d in read("designs.csv") if d["precisions"] == "int8 allowed" and d["design"] == "one NPU, k = 1"
                and d["feasible"] in (True, "True")]
-    fig, axes = plt.subplots(1, len(RT.MODELS), figsize=(12.5, 3.3), gridspec_kw={"wspace": 0.3})
+    fig, axes = plt.subplots(1, len(RT.MODELS), figsize=(16, 3.3), gridspec_kw={"wspace": 0.3})
     hw = ("N", "spad_kb", "precision", "tiling", "bw_gbs")
     for ax, (key, m) in zip(axes, RT.MODELS.items()):
         tot = {}
@@ -52,9 +52,11 @@ def pareto():
                 k = tuple(r[c] for c in hw)
                 t = tot.setdefault(k, [0.0, r["area_mm2"]])
                 t[0] += r["time_ms"]
+        fronts = []
         for prec, c in PREC_COLOR.items():
             f = front([tuple(v) for k, v in tot.items() if k[2] == prec])
-            ax.plot(*zip(*(f + [(1e5, f[-1][1])])), color=c, lw=1.6, drawstyle="steps-post", label=prec)
+            fronts.append(f)
+            ax.plot(*zip(*(f + [(1e7, f[-1][1])])), color=c, lw=1.6, drawstyle="steps-post", label=prec)
         ax.axvline(1e3 * RT.budget(m), color=S.INK, lw=1, ls=(0, (3, 2)))
         if m.get("target"):
             ax.axvline(1e3 * m["target"], color=S.INK2, lw=1, ls=(0, (1, 2)))
@@ -63,8 +65,10 @@ def pareto():
                 ax.scatter(d["s2_ms"] + d["s1_ms"], d["area_mm2"], marker="*", s=110, color=S.INK, zorder=5)
         ax.set_xscale("log")
         ax.set_yscale("log")
-        ax.set_xlim(20, 3000)
-        ax.set_ylim(1, 150)
+        xs = [x for f_ in fronts for x in (f_[0][0], f_[-1][0])] + [1e3 * RT.budget(m)]
+        ys = [a for f_ in fronts for _, a in f_]
+        ax.set_xlim(min(xs) / 1.5, max(max(xs) * 1.5, 1e3 * RT.budget(m) * 3))
+        ax.set_ylim(min(ys) / 1.5, max(ys) * 1.5)
         ax.set_title(m["name"], loc="left")
         ax.set_xlabel("latency, S2 + S1 (ms)")
     axes[0].set_ylabel("least area of one NPU (mm²)")
@@ -72,7 +76,7 @@ def pareto():
     handles += [plt.Line2D([], [], color=S.INK, lw=1, ls=(0, (3, 2))),
                 plt.Line2D([], [], color=S.INK2, lw=1, ls=(0, (1, 2))),
                 plt.Line2D([], [], marker="*", color=S.INK, ls="", ms=10)]
-    fig.legend(handles, list(PREC_COLOR) + ["RTC budget at the nominal s", "GR00T: 10 Hz inference target",
+    fig.legend(handles, list(PREC_COLOR) + ["S1 deadline (RTC budget at the nominal s)", "GR00T: 10 Hz inference target",
                                             "design picked (int8)"],
                ncol=6, loc="lower center", bbox_to_anchor=(0.5, -0.13), fontsize=7.5)
     S.save(fig, "dse_pareto")
@@ -83,7 +87,7 @@ def designs():
     scen = [("one NPU, k = 1", 1), ("one NPU, S2 every k", 8), ("two NPUs, S2 every k", 8)]
     labels = ["one NPU\nk = 1", "one NPU\nk = 8", "two NPUs\nk = 8"]
     panels = list(dict.fromkeys((d["model"], d["point"]) for d in ds))
-    fig, axes = plt.subplots(1, len(panels), figsize=(13, 3.4), gridspec_kw={"wspace": 0.3}, sharey=True)
+    fig, axes = plt.subplots(1, len(panels), figsize=(17, 3.4), gridspec_kw={"wspace": 0.4}, sharey=True)
     for ax, (model, point) in zip(axes, panels):
         for k, (pset, color) in enumerate((("int8 allowed", "#2a78d6"), ("bf16 at least", "#1baf7a"))):
             for i, (design, kk) in enumerate(scen):
@@ -98,7 +102,7 @@ def designs():
                 ax.text(x, d["area_mm2"] * 1.06, f"{d['power_w']:.1f} W", ha="center", va="bottom", fontsize=6,
                         color=S.INK2, rotation=90)
         ax.axvline(0.5, color=S.GRID, lw=1)
-        ax.set_xticks(range(len(scen)), labels, fontsize=7)
+        ax.set_xticks(range(len(scen)), labels, fontsize=6.5)
         ax.set_yscale("log")
         ax.grid(axis="x", visible=False)
         budget = next(d["budget_ms"] for d in ds if d["model"] == model and d["point"] == point)

@@ -37,9 +37,9 @@ def split(key, system, hw, prm):
     free = CM.Hardware(**{**hw.__dict__, "preload_free": True})
     out = dict.fromkeys(("array", "weight_wait", "vector", "dram", "fixed"), 0.0)
     for st, (ks, mult) in RT.stage_kernels(key).items():
-        if (st in RT.S2_STAGES) != (system == "S2"):
+        if RT.stage_systems(key)[st] != system:
             continue
-        reps = mult if system == "S2" else RT.MODELS[key]["steps"]
+        reps = mult
         for k in ks:
             c = CM.kernel_breakdown(k, hw, prm)
             wait = c["array"] - CM.kernel_cost(k, free, prm)["compute"] if k.kind in ("gemm", "bmm") else 0.0

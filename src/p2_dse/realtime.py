@@ -17,8 +17,8 @@ stopped for a fraction latency / (s dt + latency) of the time.
 
 System 2 (vision + VLM [+ adapter]) gives the context, System 1 (n denoising steps of the action expert) gives the
 chunk. Every released model runs S2 then S1 at each inference (k_trained = 1). The designs studied run S2 once
-every k S1 runs, k in K_SWEEP; S1 keeps its own period P1 = s dt and deadline D1 = min(s, H - s, d_max) dt, and
-reuses the latest S2 output in between. For k >= 2 the reuse is a what-if (`reuse` label) for these models:
+every k S1 runs, k in K_SWEEP; S1 keeps its own period P1 = s dt and deadline D1 = min(s, H - s, d_max) dt (RoboDual and TIC-VLA have no chunk:
+P1 and D1 are given directly), and reuses the latest S2 output in between. For k >= 2 the reuse is a what-if (`reuse` label) for these models:
   one NPU, k = 1         T_S2 + T_S1 <= D1                                          (`one_npu_ok`)
   one NPU, S2 every k    T_S1 <= D1 and T_S2 / (k P1) + T_S1 / P1 <= 1; S1 has priority, S2 uses the idle time
   two NPUs, S2 every k   T_S1 <= D1 on the S1 NPU, T_S2 <= k P1 on the S2 NPU          (`two_npu_ok`)
@@ -65,6 +65,19 @@ MODELS = {
              "k_trained": 1, "reuse": "what-if, state stale",
              "interface_elems": 2 * 18 * 1 * 968 * 256,       # prefix K/V: 2 x 18 layers x 968 tokens x 256
              "source": "openpi pi05_base: H = 50, 10 denoising steps (sample_actions default); RTC paper (papers/6.1, §4.2): π0.5 at 50 Hz (dt = 20 ms), executes s = 25 actions; 76 ms on an RTX 4090 with 5 steps"},
+    # No RTC chunk: S1 is a policy that runs at a fixed rate (P1, D1) and reads the latest S2 output; there is no
+    # H, s, steps or d_max. The k trained for is the S2 reuse the authors use.
+    "robodual": {"name": "RoboDual", "work": "robodual", "dt": 0.05, "P1": 0.05, "D1": 0.05, "k_trained": 8,
+                 "reuse": "trained",
+                 # generalist hidden states of the prompt and the generated tokens (stages.json _model.interface_elems)
+                 "interface_elems": 360448,
+                 "source": "RoboDual §4.4 and Fig. 1 (20 Hz specialist), evaluate_calvin.py (generalist every 8 steps, "
+                           "10 DDIM steps, CFG)"},
+    "ticvla": {"name": "TIC-VLA", "work": "ticvla", "dt": 0.1, "P1": 0.1, "D1": 0.1, "k_trained": 20,
+               "reuse": "trained",
+               # values of the last VLM layer's cache over image, text and generated tokens (stages.json _model.interface_elems)
+               "interface_elems": 207488,
+               "source": "TIC-VLA eval section: policy 10 Hz, VLM 0.5 Hz"},
     # π0.7 (pi07_min, pi07) was replaced by π0.5 after the second presentation: see git tag p2a.
 }
 S2_STAGES = ("vision", "connector", "prefix", "adapter")
@@ -88,7 +101,9 @@ def volt(f):
 
 
 def budget(m, s=None):
-    """Latency budget (s) at execution horizon s: min(s, H - s, d_max) controller steps."""
+    """Latency budget (s) at execution horizon s: min(s, H - s, d_max) controller steps; D1 if there is no chunk."""
+    if "H" not in m:
+        return m["D1"]
     s = m["s"] if s is None else s
     d = min(s, m["H"] - s, m["d_max"] or m["H"])
     return d * m["dt"]
@@ -125,11 +140,15 @@ def link_mb_s(m, k, elem_bytes):
 
 
 def best_budget(m):
+    if "H" not in m:
+        return m["D1"]
     return max(budget(m, s) for s in range(1, m["H"]))
 
 
 def min_horizon(m, latency):
-    """Smallest execution horizon s (most reactive) that tolerates `latency`, or None."""
+    """Smallest execution horizon s (most reactive) that tolerates `latency`, or None (also without an RTC chunk)."""
+    if "H" not in m:
+        return None
     d = math.ceil(latency / m["dt"] - 1e-9)
     if m["d_max"] and d > m["d_max"]:
         return None
@@ -144,17 +163,24 @@ def stage_kernels(key):
             for s, v in meta.items()}
 
 
+@lru_cache(maxsize=None)
+def stage_systems(key):
+    """{stage: "S2" or "S1"}: the `system` field of stages.json; SmolVLA's file has none, so S2_STAGES decides."""
+    meta = json.load(open(WORK / MODELS[key]["work"] / "stages.json"))
+    return {s: v.get("system") or ("S2" if s in S2_STAGES else "S1") for s, v in meta.items() if not s.startswith("_")}
+
+
 def system_times(key, lanes, bw, eb, f, prm):
-    """(T_S2, T_step) in seconds: one System-2 pass (all its stage instances) and one denoising step."""
+    """(T_S2, T_S1) in seconds: every stage instance of System 2 (one S2 pass), and of System 1 (all denoising
+    steps for the RTC models, the whole policy call for RoboDual and TIC-VLA). Each stage is multiplied by its
+    recorded multiplier; for the RTC models the denoising multiplier is `steps`."""
     hw = CM.Hardware(lanes, 64 << 10, bw, f, eb, preload_free=False)
-    t2, step = 0.0, 0.0
+    syst = stage_systems(key)
+    t = {"S2": 0.0, "S1": 0.0}
     for st, (ks, mult) in stage_kernels(key).items():
-        t = CM.stage_cost(ks, hw, prm)["cycles"] / (f * 1e9)
-        if st in S2_STAGES:
-            t2 += mult * t
-        else:
-            step = t
-    return t2, step
+        assert st != "denoise" or mult == MODELS[key]["steps"], "denoise multiplier must equal steps"
+        t[syst[st]] += mult * CM.stage_cost(ks, hw, prm)["cycles"] / (f * 1e9)
+    return t["S2"], t["S1"]
 
 
 def write(name, rows):
@@ -167,10 +193,11 @@ def write(name, rows):
 
 def main():
     prm = CM.load_params()
-    write("budgets.csv", [{"model": m["name"], "dt_ms": round(1e3 * m["dt"], 2), "H": m["H"], "s": m["s"],
-                           "steps": m["steps"], "d_max": m["d_max"] or "", "budget_ms": round(1e3 * budget(m), 1),
+    write("budgets.csv", [{"model": m["name"], "dt_ms": round(1e3 * m["dt"], 2), "H": m.get("H", ""),
+                           "s": m.get("s", ""), "steps": m.get("steps", ""), "d_max": m.get("d_max") or "",
+                           "budget_ms": round(1e3 * budget(m), 1),
                            "best_budget_ms": round(1e3 * best_budget(m), 1),
-                           "replan_hz": round(1 / (m["s"] * m["dt"]), 1),
+                           "replan_hz": round(1 / s1_period(m), 1),
                            "target_ms": round(1e3 * m["target"]) if m.get("target") else "",
                            "P1_ms": round(1e3 * s1_period(m), 1), "D1_ms": round(1e3 * s1_deadline(m), 1),
                            "k_trained": m["k_trained"], "reuse": m["reuse"],
@@ -181,20 +208,19 @@ def main():
         for npu, (lanes, bw) in NPUS.items():
             for prec, eb in PRECISION.items():
                 for f in CLOCKS:
-                    t2, step = system_times(key, lanes, bw, eb, f, prm)
+                    t2, s1 = system_times(key, lanes, bw, eb, f, prm)
                     clk.append({"model": m["name"], "npu": npu, "precision": prec, "clock_ghz": f,
-                                "s2_ms": round(1e3 * t2, 2), "s1_ms": round(1e3 * m["steps"] * step, 2)})
+                                "s2_ms": round(1e3 * t2, 2), "s1_ms": round(1e3 * s1, 2)})
                     if f != 1.0:
                         continue
-                    delta = t2 + m["steps"] * step
+                    delta = t2 + s1
                     s_min = min_horizon(m, delta)
-                    s1 = m["steps"] * step
                     lat.append({"model": m["name"], "npu": npu, "precision": prec, "s2_ms": round(1e3 * t2, 1),
                                 "s1_ms": round(1e3 * s1, 1), "latency_ms": round(1e3 * delta, 1),
                                 "budget_ms": round(1e3 * budget(m), 1), "meets_budget": delta <= budget(m),
                                 "speedup_needed": round(delta / budget(m), 2),
                                 "min_s": s_min or "",
-                                "sync_frozen_pct": round(100 * delta / (m["s"] * m["dt"] + delta), 1),
+                                "sync_frozen_pct": round(100 * delta / (s1_period(m) + delta), 1),
                                 **{f"ok_one_npu_k{k}": one_npu_ok(m, t2, s1, k) for k in K_SWEEP[1:]},
                                 **{f"ok_two_npu_k{k}": two_npu_ok(m, t2, s1, k) for k in K_SWEEP[1:]},
                                 "link_mb_s_k8": round(link_mb_s(m, 8, 2), 2)})
@@ -203,7 +229,9 @@ def main():
 
     print("budgets (nominal s | best s = H/2):")
     for m in MODELS.values():
-        print(f"  {m['name']:17s} dt {1e3 * m['dt']:5.1f} ms  H {m['H']}  s {m['s']:2d}  steps {m['steps']:2d}  "
+        shape = (f"H {m['H']}  s {m['s']:2d}  steps {m['steps']:2d}" if "H" in m
+                 else f"P1 {1e3 * m['P1']:g} ms, no chunk")
+        print(f"  {m['name']:17s} dt {1e3 * m['dt']:5.1f} ms  {shape}  "
               f"budget {1e3 * budget(m):6.1f} ms | {1e3 * best_budget(m):6.1f} ms")
     print(f"\n{'model':17s} {'NPU':24s} {'prec':4s} {'S2 ms':>8s} {'S1 ms':>7s} {'lat ms':>8s} {'budget':>7s} "
           f"{'x needed':>8s} {'min s':>5s} {'1 NPU k8':>8s} {'2 NPU k8':>8s} {'sync stopped':>12s}")
