@@ -18,7 +18,7 @@ SRAM traffic is approximated as 2 x the DRAM bytes (fill and drain) + 2 x MACs x
 
 Systems: S2 = all System-2 stage instances of one inference (vision x cameras/frames, connector/adapter, prefix);
 S1 = all denoising steps of one inference. S1 runs every P1 and must finish within D1 (realtime.s1_period,
-s1_deadline); S2 runs once every k S1 runs, k in realtime.K_SWEEP (k = 1: S2 then S1 at every replan). Designs
+s1_deadline); S2 runs once every k S1 runs, k in realtime.k_values (K_SWEEP and the trained k) (k = 1: S2 then S1 at every replan). Designs
 (constraints from src/p2_dse/realtime.py):
   one NPU, k = 1            S2 then S1 at every replan: T_S2 + T_S1 <= D1
                             (same hardware for both; the clock may differ per system, as with DVFS)
@@ -241,7 +241,7 @@ def _best(space):
                         "s2_engine": label(r2s[i], clock=False), "s1_engine": label(r1s[j], clock=False),
                         "power_one_clock_w": ""}
 
-            for k in RT.K_SWEEP:
+            for k in RT.k_values(m):
                 designs = {}
                 if k == 1:
                     designs["one NPU, k = 1"] = one_npu(lambda t2, t1: RT.one_npu_ok(m, t2, t1, 1), P1)

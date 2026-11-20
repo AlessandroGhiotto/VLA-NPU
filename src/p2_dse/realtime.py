@@ -100,6 +100,11 @@ def volt(f):
     return v0 + (v1 - v0) * (min(max(f, f0), f1) - f0) / (f1 - f0)
 
 
+def k_values(m):
+    """k values evaluated for a model: K_SWEEP plus the k it was trained with."""
+    return sorted(set(K_SWEEP) | {m["k_trained"]})
+
+
 def budget(m, s=None):
     """Latency budget (s) at execution horizon s: min(s, H - s, d_max) controller steps; D1 if there is no chunk."""
     if "H" not in m:

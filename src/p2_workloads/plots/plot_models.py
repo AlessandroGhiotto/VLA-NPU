@@ -125,7 +125,7 @@ def classes(cls_rows):
 
 
 def timeline():
-    fig, axes = plt.subplots(len(ALL), 1, figsize=(10, 7.2), gridspec_kw={"hspace": 1.6})
+    fig, axes = plt.subplots(len(ALL), 1, figsize=(10, 8.4), gridspec_kw={"hspace": 2.1})
     for ax, model in zip(axes, ALL):
         meta = {r["stage"]: r for r in rows("analysis_stages.csv") if r["model"] == model}
         ks = S.read(f"p2_workloads/{KEY[model]}/timeline.csv")
@@ -161,7 +161,7 @@ def timeline():
                 ax.text((a + b) / 2, 0.55, lab, ha="center", va="bottom", fontsize=7, color=S.INK2)
             else:                                                   # narrow stage: staggered label above the bar
                 right = a / t > 0.85
-                ax.annotate(lab, (a, 0.45), xytext=(-2 if right else 2, 6 + 11 * (level % 3)),
+                ax.annotate(lab, (a, 0.45), xytext=(-2 if right else 2, 18 + 11 * (level % 3)),
                             textcoords="offset points", ha="right" if right else "left", va="bottom", fontsize=6,
                             color=S.INK2, arrowprops=dict(arrowstyle="-", color=S.MUTED, lw=0.5))
                 level += 1
@@ -170,7 +170,7 @@ def timeline():
         ax.set_yticks([])
         ax.grid(False)
         ax.spines["left"].set_visible(False)
-        ax.set_title(f"{TITLE.get(model, model)}: {t:,.0f} ms", loc="left", pad=14)
+        ax.set_title(f"{TITLE.get(model, model)}: {t:,.0f} ms", loc="left", pad=44)
     axes[-1].set_xlabel("time (ms)")
     handles = [plt.Rectangle((0, 0), 1, 1, color=S.CLASS_COLOR[c]) for c in S.CLASSES]
     fig.legend(handles, [S.CLASS_LABEL[c].replace(" (vision)", "") for c in S.CLASSES], ncol=5,

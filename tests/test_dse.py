@@ -34,7 +34,8 @@ class DseTest(unittest.TestCase):
         for model in {r["model"] for r in self.rows}:
             for point in {r["point"] for r in self.sel(model=model)}:
                 ks = {int(r["k"]) for r in self.sel(model=model, point=point, design="two NPUs, S2 every k")}
-                self.assertEqual(ks, {2, 4, 8, 16, 24, 32})
+                m = next(v for v in dse.RT.MODELS.values() if v["name"] == model)
+                self.assertEqual(ks, set(dse.RT.k_values(m)) - {1})
 
     def test_groot_target_point(self):
         points = {r["point"] for r in self.sel(model="GR00T N1.7")}
@@ -60,6 +61,14 @@ class DseTest(unittest.TestCase):
         k8 = self.sel(design="one NPU, S2 every k", k="8", **base)
         self.assertTrue(k1 and k8)
         self.assertLessEqual(float(k8[0]["area_mm2"]), float(k1[0]["area_mm2"]))
+
+
+class KTrainedRows(unittest.TestCase):
+    def test_ticvla_k20_rows(self):
+        import csv
+        rows = [r for r in csv.DictReader(open(Path(__file__).resolve().parents[1] / "results/p2_dse/designs.csv"))
+                if r["model"] == "TIC-VLA" and r["k"] == "20"]
+        self.assertEqual({r["design"] for r in rows}, {"one NPU, S2 every k", "two NPUs, S2 every k"})
 
 
 if __name__ == "__main__":

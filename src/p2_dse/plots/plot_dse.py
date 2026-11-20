@@ -144,7 +144,9 @@ def plot_k(rows=None):
             ax.axvline(m["k_trained"], color=S.INK2, lw=1, ls=(0, (1, 2)))
         ax.set_xscale("log", base=2)
         ax.set_yscale("log")
-        ax.set_xticks(RT.K_SWEEP, [str(k) for k in RT.K_SWEEP], fontsize=7)
+        ks = RT.k_values(m)
+        crowded = {16, 24} if m["k_trained"] not in RT.K_SWEEP else set()   # neighbours of an extra tick
+        ax.set_xticks(ks, [("" if k in crowded else str(k)) for k in ks], fontsize=6.5)
         ax.minorticks_off()
         ax.set_xlabel("k")
         ax.set_title(f"{m['name']} ({m['reuse']})", loc="left", fontsize=8.5)

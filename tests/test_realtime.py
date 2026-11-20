@@ -67,6 +67,11 @@ class RealtimeTest(unittest.TestCase):
         self.assertEqual(RT.stage_systems("smolvla")["denoise"], "S1")
         self.assertEqual(RT.stage_systems("smolvla")["connector"], "S2")
 
+    def test_k_values_include_trained(self):
+        self.assertIn(20, RT.k_values(RT.MODELS["ticvla"]))
+        self.assertEqual(RT.k_values(RT.MODELS["smolvla"]), RT.K_SWEEP)
+        self.assertEqual(RT.k_values(RT.MODELS["robodual"]), RT.K_SWEEP)
+
     def test_steps_match_multiplier(self):
         for key in ("smolvla", "groot", "pi05"):
             self.assertEqual(RT.stage_kernels(key)["denoise"][1], RT.MODELS[key]["steps"])
