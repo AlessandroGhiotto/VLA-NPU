@@ -1,0 +1,42 @@
+{
+ "_doc": "TIC-VLA (UCLA Mobility Lab, arXiv 2602.02459) as released. Code: external/TIC-VLA (the files ticvla/, configs/, DynaNav/ticvla.py fetched from github.com/ucla-mobility/TIC-VLA, main branch; not a full clone, the repository is 1.1 GB with assets). InternVL3-1B config and code: external/internvl3-1b (Hugging Face OpenGVLab/InternVL3-1B: config.json, configuration_*.py, modeling_*.py, tokenizer.json; no weights). Paths below are relative to those directories.",
+ "vlm": {
+  "_source": "internvl3-1b/config.json: vision_config :120-209, llm_config :17-104, downsample_ratio :12, force_image_size :14, ps_version :110, select_layer :111",
+  "image_size": 448,
+  "_image_source": "ticvla/models/ticvla.py:540-543 (load_images with input_size 448, max_num 1: one 448x448 tile per frame, no thumbnail), ticvla/data/policy_data.py:432-433 (image_size 448, max_tiles_per_image 1)",
+  "vit": {"_source": "internvl3-1b/config.json:151-209; modeling_intern_vit.py:133-175 (embeddings), :177-227 (attention, naive path: explicit matmul + softmax, use_flash_attn False in ticvla/models/vlm.py:38), :251-262 (MLP), :266-293 (layer with layer scale ls1, ls2)",
+          "hidden_size": 1024, "num_hidden_layers": 24, "num_attention_heads": 16, "intermediate_size": 4096, "patch_size": 14, "qkv_bias": true, "qk_normalization": false, "hidden_act": "gelu", "norm_type": "layer_norm", "layer_norm_eps": 1e-6},
+  "projector": {"_source": "internvl3-1b/modeling_internvl_chat.py:168-182 (pixel shuffle, scale 0.5), :184-202 (extract_feature: last block, drop class token, shuffle, mlp1), :78-83 (mlp1: LayerNorm, Linear 4096 -> 896, GELU, Linear 896 -> 896)",
+                "tokens_per_frame": 256, "input_width": 4096},
+  "llm": {"_source": "internvl3-1b/config.json:17-104 (Qwen2ForCausalLM); eager attention with a causal mask because ticvla/models/vlm.py:38 passes use_flash_attn=False (modeling_internvl_chat.py:57)",
+          "width": 896, "depth": 24, "num_heads": 14, "num_kv_heads": 2, "head_dim": 64, "mlp_dim": 4864, "rms_norm_eps": 1e-6, "rope_theta": 1000000.0, "vocab_size": 151674, "tie_word_embeddings": false},
+  "frames": 4,
+  "_frames_source": "ticvla/data/policy_data.py:337-347 (from the delayed frame's history, the last max_sequence_length = 90 entries (configs/train_action.yaml:13), every 30th one: entries 0, 30, 60 = 3 frames, plus the delayed frame's own image = 4 frames; history entries are 0.1 s apart, policy_data.py:216); ticvla/models/ticvla.py:575 ('Frame i: <image>' per frame)",
+  "tokens_per_frame": 256,
+  "_tokens_per_frame_source": "ticvla/models/ticvla.py:609 (num_image_token = 256), plus <img> and </img> markers (counted in the text tokens)",
+  "text_tokens": 397,
+  "_text_source": "count with the InternVL3-1B tokenizer (internvl3-1b/tokenizer.json) of the internvl2_5 chat template (internvl3-1b/conversation.py:384-390): system text (ticvla/models/ticvla.py:548-549), 4 x 'Frame i: <img></img>' (8 marker tokens), the instruction line (assumed 14 words: 'Go to the end of the hallway and turn left at the door.'), the previous-waypoints text with 9 waypoints (ticvla/data/vlm_data.py:220-235; assumed 9 = 90 history entries at 1 Hz), and the reasoning request (ticvla/models/ticvla.py:551-573). The instruction and the number of waypoints are assumptions; the counted prompt without the 1024 image context tokens is 397.",
+  "generated_tokens": 200,
+  "_generated_source": "ticvla/models/ticvla.py:579 and DynaNav/ticvla.py:584 (max_new_tokens = 200). The CoT annotation is under 60 words (data/s03_batch_annotate.py:124, :160) plus the 9-number answer, about 130 tokens, so 200 is the generation cap and an upper bound. The first generated token comes from the prefill pass, so the decode stage runs 199 times; its context is 1421 + j for j = 1..199, mean 1421 + 100 = 1521.",
+  "decode_mean_extra_context": 100,
+  "_second_pass": "ticvla/models/ticvla.py:636-644 and DynaNav/ticvla.py (generate_and_extract_kv_cache): after chat() has generated the response, the code runs a second full VLM forward (vision + LLM) over the prompt and the response to get the K/V cache. The recorder does not count this second pass: the same K/V values of the last layer are available from the generation itself (prefill and decode steps). The released code therefore does about twice the prefill work that is recorded."
+ },
+ "interface": {
+  "_source": "ticvla/models/ticvla.py:107-108 (only the VALUES of the last layer's cache are used, not the keys), :116-120 (shape (B, 2, seq_len, 64) -> (B, seq_len, 128)), :250-252 (kv_num_heads 2, kv_head_dim 64)",
+  "kv_width": 128,
+  "positions": 1621,
+  "_positions": "1024 image tokens + 397 text tokens + 200 generated tokens (second pass over prompt and response, ticvla/models/ticvla.py:608-644)"
+ },
+ "policy": {
+  "_source": "ticvla/models/ticvla.py:25-88 (ActionExpert), :149-209 (forward), :255-262 (hidden 512, action_dim 2, num_layers and num_chunks from the training config); ticvla/utils/vision.py:80-105 (CrossAttentionTransformer: nn.MultiheadAttention 8 heads, GELU FFN, post-norm); configs/train_action.yaml:14-15 (action_horizon_steps 30, action_num_layers 3)",
+  "hidden_size": 512, "num_layers": 3, "num_heads": 8, "ffn_dim": 2048, "queries": 30, "action_dim": 2,
+  "state_tokens": 6,
+  "_state_source": "ticvla/models/ticvla.py:672-675 (robot_state 5 values vx, vy, yaw_speed, dx, dy plus time_delay, as 6 scalar tokens (1, 6, 1))",
+  "image_tokens": 256, "image_width": 896,
+  "_image_source": "ticvla/models/ticvla.py:659-662 (the CURRENT image goes through the VLM's own vision model and projector, self.vlm.extract_feature, on one 448 tile: the same InternViT-300M as the S2 vision stage, run again at every policy step, 256 tokens x 896); ticvla/models/ticvla.py:175 (down_proj Linear 896 -> 512)",
+  "kv_proj": "ticvla/models/ticvla.py:51, :136 (Linear 128 -> 512 on all K/V positions, recomputed in every policy call)",
+  "attention": "nn.MultiheadAttention called with need_weights = True (ticvla/utils/vision.py:102), so recorded as matmul + softmax",
+  "k_trained": 20,
+  "_k_source": "paper (arXiv 2602.02459): action policy 10 Hz, asynchronous VLM 0.5 Hz, so one S2 result covers 20 policy steps; the code runs the VLM in a background thread (DynaNav/ticvla.py:239-250, :574-610) without a fixed period"
+ }
+}
