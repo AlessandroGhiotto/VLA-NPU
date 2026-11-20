@@ -57,8 +57,8 @@ MODELS = {
                 "source": "SmolVLA paper: 30 fps, chunk n = 50, async threshold g = 0.7 (new chunk when 35 remain)"},
     "groot": {"name": "GR00T N1.7", "work": "groot", "dt": 1 / 30, "H": 40, "s": 8, "steps": 4, "d_max": None,
               "target": 0.1, "k_trained": 1, "reuse": "what-if, state fresh",
-              # adapter outputs read by denoise (ops_adapter.csv): backbone tokens 305152 + state features 1536
-              "interface_elems": 306688,
+              # adapter backbone tokens read by denoise (ops_adapter.csv B75, 1220608 B / 4); the state features are a fresh S1 input
+              "interface_elems": 305152,
               "source": "Isaac-GR00T docs: 30 FPS execution, execution horizon 8 for real-time deployment "
                         "(policy.md, eval_so100.py); recommended inference rate >= 10 Hz (`target`, 100 ms)"},
     "pi05": {"name": "π0.5", "work": "pi05", "dt": 0.02, "H": 50, "s": 25, "steps": 10, "d_max": None,
