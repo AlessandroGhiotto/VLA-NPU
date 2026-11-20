@@ -18,7 +18,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 WORK = REPO / "results" / "p2_workloads"
-MODELS = {"smolvla": "SmolVLA", "groot": "GR00T N1.7", "pi07": "π0.7", "pi07_min": "π0.7 minimal"}
+MODELS = {"smolvla": "SmolVLA", "groot": "GR00T N1.7", "pi05": "π0.5"}   # π0.7 (pi07, pi07_min): tag p2a
 SYSTEM = {"vision": "S2", "connector": "S2", "prefix": "S2", "adapter": "S2", "denoise": "S1"}
 
 

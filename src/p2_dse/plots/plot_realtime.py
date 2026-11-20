@@ -36,7 +36,7 @@ def latency():
         ax.axvline(b, color=S.INK, lw=1, ls=(0, (3, 2)))
         ax.text(b, len(rs) - 0.45, f" budget {b:.0f} ms", fontsize=7, color=S.INK, va="bottom")
         ax.set_xscale("log")
-        ax.set_xlim(20, 60000 if key.startswith("pi07") else 3000)
+        ax.set_xlim(20, 60000 if key.startswith("pi0") else 3000)
         ax.set_yticks(range(len(rs)), [f"{r['npu'].split(',')[0]}, {r['precision']}" for r in rs])
         ax.set_ylim(len(rs) - 0.1, -0.6)
         ax.grid(axis="y", visible=False)

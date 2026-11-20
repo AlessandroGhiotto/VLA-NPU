@@ -273,8 +273,6 @@ def knob_table():
     rows = []
     for key in RT.MODELS:
         for st, (ks, _) in RT.stage_kernels(key).items():
-            if key == "pi07_min" and st != "prefix":                # same vision encoder and expert as π0.7 full
-                continue
 
             def run(cfg):
                 hw = CM.Hardware(cfg["N"], cfg["spad_kb"] << 10, 1.0, 1.0, PRECISION[cfg["precision"]],

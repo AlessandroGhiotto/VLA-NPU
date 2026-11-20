@@ -9,7 +9,7 @@ paper floors δ/Δt, ignoring sub-step timing; we round up to be safe). RTC free
 chunk (they are executed before it arrives) and requires
     d <= H - s        the new chunk arrives before the current one runs out
     d <= s            the previous inference has ended when the next one starts (one inference at a time)
-    d <= d_max        π0.7 was trained with simulated delays up to 12 steps (240 ms)
+    d <= d_max        a trained limit on the delay, if the model has one (π0.7: 12 steps, 240 ms)
 so the latency budget at execution horizon s is min(s, H - s, d_max) * dt, at most floor(H/2) * dt. If the latency
 is longer than s dt, RTC's loop simply replans less often (s grows to d): the robot keeps moving but reacts later.
 Without asynchronous inference (synchronous: the robot stops while the next chunk is computed) the robot is
@@ -57,11 +57,9 @@ MODELS = {
               "target": 0.1,
               "source": "Isaac-GR00T docs: 30 FPS execution, execution horizon 8 for real-time deployment "
                         "(policy.md, eval_so100.py); recommended inference rate >= 10 Hz (`target`, 100 ms)"},
-    "pi07_min": {"name": "π0.7 minimal", "work": "pi07_min", "dt": 0.02, "H": 50, "s": 15, "steps": 5, "d_max": 12,
-                 "source": "π0.7 paper: 50 Hz, executes 15-25 of 50 actions, RTC trained with delays up to 12 "
-                           "steps; 3 cameras, no history, no subgoal images (38 ms on an H100)"},
-    "pi07": {"name": "π0.7 full context", "work": "pi07", "dt": 0.02, "H": 50, "s": 15, "steps": 5, "d_max": 12,
-             "source": "as above with 6 frames per camera and 3 subgoal images (127 ms worst case on an H100)"},
+    "pi05": {"name": "π0.5", "work": "pi05", "dt": 0.02, "H": 50, "s": 25, "steps": 10, "d_max": None,
+             "source": "openpi pi05_base: H = 50, 10 denoising steps (sample_actions default); RTC paper (papers/6.1, §4.2): π0.5 at 50 Hz (dt = 20 ms), executes s = 25 actions; 76 ms on an RTX 4090 with 5 steps"},
+    # π0.7 (pi07_min, pi07) was replaced by π0.5 after the second presentation: see git tag p2a.
 }
 S2_STAGES = ("vision", "connector", "prefix", "adapter")
 

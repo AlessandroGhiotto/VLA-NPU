@@ -33,7 +33,7 @@ OUT = REPO / "results" / "p2_alignment" / "scalesim_designs"
 CFG = REPO / "configs" / "scalesim" / "ws64_check_dbws.cfg"
 PREC = {"fp32": 4, "bf16": 2, "int8": 1}
 ENGINE = re.compile(r"(\d+)x\d+ (\w+) (\d+(?:\.\d+)?) MB [\d.]+ GB/s (\w+)")
-KEYS = {"SmolVLA": "smolvla", "GR00T N1.7": "groot", "π0.7 minimal": "pi07_min", "π0.7 full context": "pi07"}
+KEYS = {"SmolVLA": "smolvla", "GR00T N1.7": "groot", "π0.5": "pi05"}
 
 
 def reduce(x, r):

@@ -1,0 +1,79 @@
+{
+ "_model": {
+  "name": "\u03c00.5 (~3.3B)",
+  "action_horizon": 50,
+  "steps": 10,
+  "cameras": 3,
+  "image": 224,
+  "prefix_tokens": 968,
+  "text_tokens": 200,
+  "state_in": "prefix (discretised text tokens)",
+  "kv_cache_bytes_bf16": 17842176,
+  "expert": {
+   "width": 1024,
+   "mlp": 4096,
+   "depth": 18
+  },
+  "source": "openpi (external/openpi), configs/p2/models/pi05.json"
+ },
+ "vision": {
+  "multiplier": 3,
+  "system": "S2",
+  "outputs": [
+   "B466"
+  ],
+  "params": 414803696
+ },
+ "prefix": {
+  "multiplier": 1,
+  "system": "S2",
+  "outputs": [
+   "B799",
+   "B20",
+   "B10",
+   "B64",
+   "B54",
+   "B108",
+   "B98",
+   "B152",
+   "B142",
+   "B196",
+   "B186",
+   "B240",
+   "B230",
+   "B284",
+   "B274",
+   "B328",
+   "B318",
+   "B372",
+   "B362",
+   "B416",
+   "B406",
+   "B460",
+   "B450",
+   "B504",
+   "B494",
+   "B548",
+   "B538",
+   "B592",
+   "B582",
+   "B636",
+   "B626",
+   "B680",
+   "B670",
+   "B724",
+   "B714",
+   "B768",
+   "B758"
+  ],
+  "params": 1981884416
+ },
+ "denoise": {
+  "multiplier": 10,
+  "system": "S1",
+  "outputs": [
+   "B963"
+  ],
+  "params": 430098464
+ }
+}

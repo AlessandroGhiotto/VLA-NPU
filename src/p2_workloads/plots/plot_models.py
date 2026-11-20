@@ -23,10 +23,10 @@ import style as S  # noqa: E402
 
 S.OUT = S.REPO / "figures" / "plots" / "p2"
 WORK = S.RESULTS / "p2_workloads"
-MODELS = ["SmolVLA", "GR00T N1.7", "π0.7"]
-ALL = MODELS + ["π0.7 minimal"]                                      # panels of timeline, time, traffic
-KEY = {"SmolVLA": "smolvla", "GR00T N1.7": "groot", "π0.7": "pi07", "π0.7 minimal": "pi07_min"}
-TITLE = {"π0.7": "π0.7 full context", "π0.7 minimal": "π0.7 minimal context"}
+MODELS = ["SmolVLA", "GR00T N1.7", "π0.5"]
+ALL = MODELS                                                         # panels of timeline, time, traffic
+KEY = {"SmolVLA": "smolvla", "GR00T N1.7": "groot", "π0.5": "pi05"}
+TITLE = {}
 STAGE_COLOR = {**S.STAGE_COLOR, "adapter": S.STAGE_COLOR["connector"]}
 STAGE_NAME = {"vision": "vision", "connector": "connector", "prefix": "VLM prefix", "adapter": "VL adapter",
               "denoise": "action expert"}

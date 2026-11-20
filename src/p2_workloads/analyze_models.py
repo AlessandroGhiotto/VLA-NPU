@@ -25,7 +25,7 @@ import cost_model as CM  # noqa: E402
 import kernels as KM  # noqa: E402
 
 WORK = REPO / "results" / "p2_workloads"
-MODELS = {"smolvla": "SmolVLA", "groot": "GR00T N1.7", "pi07": "π0.7", "pi07_min": "π0.7 minimal"}
+MODELS = {"smolvla": "SmolVLA", "groot": "GR00T N1.7", "pi05": "π0.5"}   # π0.7 (pi07, pi07_min): tag p2a
 SYSTEM = {"vision": "S2", "connector": "S2", "prefix": "S2", "adapter": "S2", "denoise": "S1"}
 HW = CM.Hardware(lanes=64, spad_per_lane=64 << 10, bw_gbs=51.2, freq_ghz=1.0, elem_bytes=4, policy="heuristic",
                  preload_free=False)
