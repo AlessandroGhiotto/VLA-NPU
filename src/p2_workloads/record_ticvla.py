@@ -3,8 +3,10 @@
 released: the shapes come from its code (external/TIC-VLA) and from the InternVL3-1B config and code
 (external/internvl3-1b), listed with file and line in configs/p2/models/ticvla.json.
 
-  external/venv-p2/bin/python src/p2_workloads/record_ticvla.py
-  -> results/p2_workloads/ticvla/ops_<stage>.csv, stages.json
+  external/venv-p2/bin/python src/p2_workloads/record_ticvla.py [--cot-tokens N] [--no-kv-forward] [--out NAME]
+  -> results/p2_workloads/<NAME>/ops_<stage>.csv, stages.json   (default NAME = ticvla)
+Sensitivity variant (annotation length instead of the 200-token cap, K/V taken from the generation pass):
+  external/venv-p2/bin/python src/p2_workloads/record_ticvla.py --cot-tokens 130 --no-kv-forward --out ticvla_lean
 
 System S2 = InternVL3-1B (InternViT-300M + Qwen2.5-0.5B), run asynchronously once per k_trained = 20 policy steps
 (10 Hz policy, 0.5 Hz VLM):
@@ -35,6 +37,7 @@ Not modelled: embedding lookups (token, state position, chunk), rotary tables, i
 resize of the position embedding (same size as the stored one at 448), the averaging of attention weights over
 heads that nn.MultiheadAttention returns with need_weights = True.
 """
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -52,16 +55,22 @@ import record_common as RC  # noqa: E402
 import record_ops  # noqa: E402
 
 CFG = json.loads((REPO / "configs" / "p2" / "models" / "ticvla.json").read_text())
-OUT = REPO / "results" / "p2_workloads" / "ticvla"
+_ap = argparse.ArgumentParser()
+_ap.add_argument("--cot-tokens", type=int, default=CFG["vlm"]["generated_tokens"])
+_ap.add_argument("--no-kv-forward", action="store_true", help="take the K/V from the generation pass: no kv_forward stage")
+_ap.add_argument("--out", default="ticvla")
+ARGS = _ap.parse_args()
+OUT = REPO / "results" / "p2_workloads" / ARGS.out
 V, PJ, LM, POL, IF = CFG["vlm"]["vit"], CFG["vlm"]["projector"], CFG["vlm"]["llm"], CFG["policy"], CFG["interface"]
 IMG = CFG["vlm"]["image_size"]
 FRAMES, TOK, TEXT = CFG["vlm"]["frames"], CFG["vlm"]["tokens_per_frame"], CFG["vlm"]["text_tokens"]
 PREFIX = FRAMES * TOK + TEXT                                       # 1421
-NGEN = CFG["vlm"]["generated_tokens"]                              # 200
+NGEN = ARGS.cot_tokens                                             # 200 (the cap) unless --cot-tokens
 NDEC = NGEN - 1                                                    # 199 (token 1 comes from the prefill)
-CTX = PREFIX + CFG["vlm"]["decode_mean_extra_context"]             # 1521
-KV = PREFIX + NGEN                                                 # 1621 positions in the passed cache
-assert KV == IF["positions"]
+# mean number of generated tokens in the context during decode: 100 for 200 tokens (config), NGEN // 2 otherwise
+CTX = PREFIX + (CFG["vlm"]["decode_mean_extra_context"] if NGEN == CFG["vlm"]["generated_tokens"] else NGEN // 2)
+KV = PREFIX + NGEN                                                 # 1621 positions in the passed cache (default)
+assert NGEN != CFG["vlm"]["generated_tokens"] or KV == IF["positions"]
 GRID = IMG // V["patch_size"]                                      # 32
 
 
@@ -221,6 +230,8 @@ def main():
         "policy": (policy, (m(1, POL["image_tokens"], POL["image_width"]), m(1, POL["state_tokens"], 1),
                             m(1, LM["num_kv_heads"], KV, hd)), 1, "S1"),
     }
+    if ARGS.no_kv_forward:
+        del stages["kv_forward"]
     meta = {"_model": {"name": "TIC-VLA", "k_trained": POL["k_trained"], "generated_tokens": NGEN,
                        "interface_elems": KV * IF["kv_width"],
                        "interface_note": "values of the last Qwen2 layer's cache (2 KV heads x 64) over the 1024 image tokens, the 397 text tokens and the 200 generated tokens; the keys are not used (ticvla/models/ticvla.py:107-120); per VLM call",

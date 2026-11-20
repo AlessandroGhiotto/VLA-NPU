@@ -16,8 +16,9 @@ Energy and area (configs/p2/energy.json, stated assumptions): MACs, vector lane-
 V(f)^2 / V(1 GHz)^2, DRAM bytes at a fixed pJ/B, leakage per mm^2; area = PEs + lanes + SRAM + DRAM PHY.
 SRAM traffic is approximated as 2 x the DRAM bytes (fill and drain) + 2 x MACs x element / N (operand feeds).
 
-Systems: S2 = all System-2 stage instances of one inference (vision x cameras/frames, connector/adapter, prefix);
-S1 = all denoising steps of one inference. S1 runs every P1 and must finish within D1 (realtime.s1_period,
+Systems: S2 = all System-2 stage instances of one S2 run (vision x cameras/frames, connector/adapter, prefix, and for
+RoboDual and TIC-VLA the autoregressive decode and, for TIC-VLA, the kv_forward pass);
+S1 = all System-1 stages of one S1 run (all denoising steps; for RoboDual and TIC-VLA also the encoders and the policy). S1 runs every P1 and must finish within D1 (realtime.s1_period,
 s1_deadline); S2 runs once every k S1 runs, k in realtime.k_values (K_SWEEP and the trained k) (k = 1: S2 then S1 at every replan). Designs
 (constraints from src/p2_dse/realtime.py):
   one NPU, k = 1            S2 then S1 at every replan: T_S2 + T_S1 <= D1

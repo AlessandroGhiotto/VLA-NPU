@@ -52,32 +52,41 @@ OUT = REPO / "results" / "p2_realtime"
 MODELS = {
     "smolvla": {"name": "SmolVLA", "work": "smolvla", "dt": 1 / 30, "H": 50, "s": 15, "steps": 10, "d_max": None,
                 "k_trained": 1, "reuse": "what-if, state fresh",
+                "reuse_note": "state token refresh not costed: one-token pass through the 16 prefix layers, about 5% of S1",
                 # prefix K/V: 32 buffers x 77120 elements (ops_prefix.csv outputs in stages.json minus the hidden state)
                 "interface_elems": 2467840,
                 "source": "SmolVLA paper: 30 fps, chunk n = 50, async threshold g = 0.7 (new chunk when 35 remain)"},
     "groot": {"name": "GR00T N1.7", "work": "groot", "dt": 1 / 30, "H": 40, "s": 8, "steps": 4, "d_max": None,
               "target": 0.1, "k_trained": 1, "reuse": "what-if, state fresh",
+              "reuse_note": "state encoder runs in the S2 adapter stage; moving it to S1 is not costed (small)",
               # adapter backbone tokens read by denoise (ops_adapter.csv B75, 1220608 B / 4); the state features are a fresh S1 input
               "interface_elems": 305152,
               "source": "Isaac-GR00T docs: 30 FPS execution, execution horizon 8 for real-time deployment "
                         "(policy.md, eval_so100.py); recommended inference rate >= 10 Hz (`target`, 100 ms)"},
     "pi05": {"name": "π0.5", "work": "pi05", "dt": 0.02, "H": 50, "s": 25, "steps": 10, "d_max": None,
-             "k_trained": 1, "reuse": "what-if, state stale",
+             "k_trained": 1, "reuse": "what-if, state stale", "reuse_note": "",
              "interface_elems": 2 * 18 * 1 * 968 * 256,       # prefix K/V: 2 x 18 layers x 968 tokens x 256
              "source": "openpi pi05_base: H = 50, 10 denoising steps (sample_actions default); RTC paper (papers/6.1, §4.2): π0.5 at 50 Hz (dt = 20 ms), executes s = 25 actions; 76 ms on an RTX 4090 with 5 steps"},
     # No RTC chunk: S1 is a policy that runs at a fixed rate (P1, D1) and reads the latest S2 output; there is no
     # H, s, steps or d_max. The k trained for is the S2 reuse the authors use.
     "robodual": {"name": "RoboDual", "work": "robodual", "dt": 0.05, "P1": 0.05, "D1": 0.05, "k_trained": 8,
-                 "reuse": "trained",
+                 "reuse": "trained", "reuse_note": "",
                  # generalist hidden states of the prompt and the generated tokens (stages.json _model.interface_elems)
                  "interface_elems": 360448,
                  "source": "RoboDual §4.4 and Fig. 1 (20 Hz specialist), evaluate_calvin.py (generalist every 8 steps, "
                            "10 DDIM steps, CFG)"},
     "ticvla": {"name": "TIC-VLA", "work": "ticvla", "dt": 0.1, "P1": 0.1, "D1": 0.1, "k_trained": 20,
-               "reuse": "trained",
+               "reuse": "trained", "reuse_note": "",
                # values of the last VLM layer's cache over image, text and generated tokens (stages.json _model.interface_elems)
                "interface_elems": 207488,
                "source": "TIC-VLA eval section: policy 10 Hz, VLM 0.5 Hz"},
+    # Sensitivity variant of TIC-VLA: the CoT annotation length (130 tokens, configs/p2/models/ticvla.json
+    # _generated_source) instead of the 200-token cap, and the K/V taken from the generation pass (no kv_forward stage).
+    "ticvla_lean": {"name": "TIC-VLA (130 CoT tokens, no K/V pass)", "work": "ticvla_lean", "dt": 0.1, "P1": 0.1,
+                    "D1": 0.1, "k_trained": 20, "reuse": "trained", "reuse_note": "",
+                    # stages.json _model.interface_elems: (1421 + 130) positions x 128
+                    "interface_elems": 198528,
+                    "source": "as TIC-VLA; recorded with --cot-tokens 130 --no-kv-forward"},
     # π0.7 (pi07_min, pi07) was replaced by π0.5 after the second presentation: see git tag p2a.
 }
 S2_STAGES = ("vision", "connector", "prefix", "adapter")
@@ -176,8 +185,9 @@ def stage_systems(key):
 
 
 def system_times(key, lanes, bw, eb, f, prm):
-    """(T_S2, T_S1) in seconds: every stage instance of System 2 (one S2 pass), and of System 1 (all denoising
-    steps for the RTC models, the whole policy call for RoboDual and TIC-VLA). Each stage is multiplied by its
+    """(T_S2, T_S1) in seconds: every stage instance of System 2 (one S2 pass, including decode and kv_forward where
+    a model has them), and of System 1 (one S1 run: all denoising steps for the RTC models, the encoder and policy
+    stages for RoboDual and TIC-VLA). Each stage is multiplied by its
     recorded multiplier; for the RTC models the denoising multiplier is `steps`."""
     hw = CM.Hardware(lanes, 64 << 10, bw, f, eb, preload_free=False)
     syst = stage_systems(key)
@@ -206,6 +216,7 @@ def main():
                            "target_ms": round(1e3 * m["target"]) if m.get("target") else "",
                            "P1_ms": round(1e3 * s1_period(m), 1), "D1_ms": round(1e3 * s1_deadline(m), 1),
                            "k_trained": m["k_trained"], "reuse": m["reuse"],
+                           "reuse_note": m["reuse_note"],
                            "interface_mb_bf16": round(2 * m["interface_elems"] / 1e6, 2), "source": m["source"]}
                           for m in MODELS.values()])
     lat, clk = [], []

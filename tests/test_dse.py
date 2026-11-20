@@ -1,4 +1,5 @@
 import csv
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -7,15 +8,35 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src" / "p2_dse"))
 import dse  # noqa: E402
 
+_CACHE = []
+
+
+def ROWS():
+    """Designs of the sweep, computed once per test run without writing any file (DSE_TIME_MARGIN unset)."""
+    if not _CACHE:
+        margin = os.environ.pop("DSE_TIME_MARGIN", None)
+        try:
+            _CACHE.extend(dse.best_designs(dse.sweep()))
+        finally:
+            if margin is not None:
+                os.environ["DSE_TIME_MARGIN"] = margin
+    return _CACHE
+
+
 NAMES = {"one NPU, k = 1", "one NPU, S2 every k", "two NPUs, S2 every k"}
 
 
 class DseTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        dse.main()
-        with (REPO / "results" / "p2_dse" / "designs.csv").open() as f:
-            cls.rows = list(csv.DictReader(f))
+        # in memory only: the test run must not rewrite the committed results
+        cls._margin = os.environ.pop("DSE_TIME_MARGIN", None)
+        cls.rows = [{k: str(v) for k, v in r.items()} for r in ROWS()]
+
+    @classmethod
+    def tearDownClass(cls):
+        if cls._margin is not None:
+            os.environ["DSE_TIME_MARGIN"] = cls._margin
 
     def sel(self, **kw):
         return [r for r in self.rows if all(r[k] == v for k, v in kw.items())]
@@ -63,11 +84,29 @@ class DseTest(unittest.TestCase):
         self.assertLessEqual(float(k8[0]["area_mm2"]), float(k1[0]["area_mm2"]))
 
 
+    def test_feasible_rows_satisfy_constraints(self):
+        by_name = {m["name"]: m for m in dse.RT.MODELS.values()}
+        n = 0
+        for r in self.rows:
+            if r["feasible"] != "True":
+                continue
+            m = by_name[r["model"]]
+            for point, mp in dse.operating_points(m):
+                if point == r["point"]:
+                    m = mp
+                    break
+            else:
+                self.fail(f"unknown point {r['point']}")
+            t2, t1, k = float(r["s2_ms"]) / 1e3, float(r["s1_ms"]) / 1e3, int(r["k"])
+            ok = dse.RT.two_npu_ok if r["design"] == "two NPUs, S2 every k" else dse.RT.one_npu_ok
+            self.assertTrue(ok(m, t2, t1, k), (r["model"], r["point"], r["design"], k))
+            n += 1
+        self.assertGreater(n, 0)
+
+
 class KTrainedRows(unittest.TestCase):
     def test_ticvla_k20_rows(self):
-        import csv
-        rows = [r for r in csv.DictReader(open(Path(__file__).resolve().parents[1] / "results/p2_dse/designs.csv"))
-                if r["model"] == "TIC-VLA" and r["k"] == "20"]
+        rows = [r for r in map(lambda d: {k: str(v) for k, v in d.items()}, ROWS()) if r["model"] == "TIC-VLA" and r["k"] == "20"]
         self.assertEqual({r["design"] for r in rows}, {"one NPU, S2 every k", "two NPUs, S2 every k"})
 
 

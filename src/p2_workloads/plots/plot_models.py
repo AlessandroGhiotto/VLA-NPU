@@ -23,9 +23,10 @@ import style as S  # noqa: E402
 
 S.OUT = S.REPO / "figures" / "plots" / "p2"
 WORK = S.RESULTS / "p2_workloads"
-MODELS = ["SmolVLA", "GR00T N1.7", "π0.5", "RoboDual", "TIC-VLA"]
+MODELS = ["SmolVLA", "GR00T N1.7", "π0.5", "RoboDual", "TIC-VLA", "TIC-VLA (130 CoT tokens, no K/V pass)"]
 ALL = MODELS                                                         # panels of timeline, time, traffic
-KEY = {"SmolVLA": "smolvla", "GR00T N1.7": "groot", "π0.5": "pi05", "RoboDual": "robodual", "TIC-VLA": "ticvla"}
+KEY = {"SmolVLA": "smolvla", "GR00T N1.7": "groot", "π0.5": "pi05", "RoboDual": "robodual", "TIC-VLA": "ticvla",
+       "TIC-VLA (130 CoT tokens, no K/V pass)": "ticvla_lean"}
 TITLE = {}
 STAGE_COLOR = {**S.STAGE_COLOR, "adapter": S.STAGE_COLOR["connector"],
                "gen_vision": S.STAGE_COLOR["vision"], "gen_prefix": S.STAGE_COLOR["prefix"],
@@ -55,7 +56,7 @@ def label(r):
 
 
 def roofline(stages):
-    fig, axes = plt.subplots(1, len(MODELS), figsize=(17, 3.6), sharey=True)
+    fig, axes = plt.subplots(1, len(MODELS), figsize=(20, 3.6), sharey=True)
     x = [1, PEAK_TFLOPS * 1e3 / BW, 3e3]                               # roof with its ridge point (160 FLOP/B)
     for ax, model in zip(axes, MODELS):
         ax.plot(x, [min(PEAK_TFLOPS, BW * v / 1e3) for v in x], color=S.INK2, lw=1)
@@ -83,8 +84,8 @@ def roofline(stages):
 
 
 def classes(cls_rows):
-    fig, axes = plt.subplots(len(MODELS), 1, figsize=(12, 9),
-                             gridspec_kw={"hspace": 0.95, "height_ratios": [4, 4, 3.6, 5, 6]})
+    fig, axes = plt.subplots(len(MODELS), 1, figsize=(12, 11),
+                             gridspec_kw={"hspace": 0.95, "height_ratios": [4, 4, 3.6, 5, 6, 5]})
     for ax, model in zip(axes, MODELS):
         rs = [r for r in cls_rows if r["model"] == model]
         stages = list(dict.fromkeys(r["stage"] for r in rs))
@@ -125,7 +126,7 @@ def classes(cls_rows):
 
 
 def timeline():
-    fig, axes = plt.subplots(len(ALL), 1, figsize=(10, 8.4), gridspec_kw={"hspace": 2.1})
+    fig, axes = plt.subplots(len(ALL), 1, figsize=(10, 10), gridspec_kw={"hspace": 2.1})
     for ax, model in zip(axes, ALL):
         meta = {r["stage"]: r for r in rows("analysis_stages.csv") if r["model"] == model}
         ks = S.read(f"p2_workloads/{KEY[model]}/timeline.csv")
@@ -179,7 +180,7 @@ def timeline():
 
 
 def stacked_panels(stages, parts, colors, ref, xlabel, name, title):
-    fig, axes = plt.subplots(1, len(ALL), figsize=(18, 2.9), gridspec_kw={"wspace": 0.6})
+    fig, axes = plt.subplots(1, len(ALL), figsize=(21, 2.9), gridspec_kw={"wspace": 0.6})
     for ax, model in zip(axes, ALL):
         rs = [r for r in stages if r["model"] == model]
         xmax = 0

@@ -29,3 +29,9 @@ TIC-VLA,"mid 128x128, 102 GB/s",fp32,8617.8,234.0,8851.8,100.0,False,88.52,,98.9
 TIC-VLA,"mid 128x128, 102 GB/s",bf16,4430.8,124.0,4554.8,100.0,False,45.55,,97.9,False,False,False,False,False,False,False,False,False,False,False,False,0.52
 TIC-VLA,"large 256x256, 205 GB/s",fp32,4397.3,109.4,4506.7,100.0,False,45.07,,97.8,False,False,False,False,False,False,False,False,False,False,False,False,0.52
 TIC-VLA,"large 256x256, 205 GB/s",bf16,2331.7,55.1,2386.8,100.0,False,23.87,,96.0,False,False,False,False,False,False,False,False,False,False,True,True,0.52
+"TIC-VLA (130 CoT tokens, no K/V pass)","edge 64x64, 51 GB/s",fp32,10257.1,552.4,10809.4,100.0,False,108.09,,99.1,False,False,False,False,False,False,False,False,False,False,False,False,0.5
+"TIC-VLA (130 CoT tokens, no K/V pass)","edge 64x64, 51 GB/s",bf16,5660.8,324.9,5985.7,100.0,False,59.86,,98.4,False,False,False,False,False,False,False,False,False,False,False,False,0.5
+"TIC-VLA (130 CoT tokens, no K/V pass)","mid 128x128, 102 GB/s",fp32,4976.7,234.0,5210.7,100.0,False,52.11,,98.1,False,False,False,False,False,False,False,False,False,False,False,False,0.5
+"TIC-VLA (130 CoT tokens, no K/V pass)","mid 128x128, 102 GB/s",bf16,2588.9,124.0,2712.9,100.0,False,27.13,,96.4,False,False,False,False,False,False,False,False,False,False,False,False,0.5
+"TIC-VLA (130 CoT tokens, no K/V pass)","large 256x256, 205 GB/s",fp32,2524.8,109.4,2634.2,100.0,False,26.34,,96.3,False,False,False,False,False,False,False,False,False,False,False,False,0.5
+"TIC-VLA (130 CoT tokens, no K/V pass)","large 256x256, 205 GB/s",bf16,1374.2,55.1,1429.3,100.0,False,14.29,,93.5,False,False,False,False,False,True,False,False,False,True,True,True,0.5

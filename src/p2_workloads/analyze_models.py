@@ -25,7 +25,8 @@ import cost_model as CM  # noqa: E402
 import kernels as KM  # noqa: E402
 
 WORK = REPO / "results" / "p2_workloads"
-MODELS = {"smolvla": "SmolVLA", "groot": "GR00T N1.7", "pi05": "π0.5", "robodual": "RoboDual", "ticvla": "TIC-VLA"}   # π0.7 (pi07, pi07_min): tag p2a
+MODELS = {"smolvla": "SmolVLA", "groot": "GR00T N1.7", "pi05": "π0.5", "robodual": "RoboDual", "ticvla": "TIC-VLA",
+          "ticvla_lean": "TIC-VLA (130 CoT tokens, no K/V pass)"}   # π0.7 (pi07, pi07_min): tag p2a
 SYSTEM = {"vision": "S2", "connector": "S2", "prefix": "S2", "adapter": "S2", "denoise": "S1"}
 HW = CM.Hardware(lanes=64, spad_per_lane=64 << 10, bw_gbs=51.2, freq_ghz=1.0, elem_bytes=4, policy="heuristic",
                  preload_free=False)

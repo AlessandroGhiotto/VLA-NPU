@@ -25,7 +25,7 @@ def read(name):
 
 def latency():
     rows = read("latency.csv")
-    fig, axes = plt.subplots(1, len(RT.MODELS), figsize=(16, 3.3), gridspec_kw={"wspace": 0.85})
+    fig, axes = plt.subplots(1, len(RT.MODELS), figsize=(19, 3.3), gridspec_kw={"wspace": 0.85})
     for ax, (key, m) in zip(axes, RT.MODELS.items()):
         rs = [r for r in rows if r["model"] == m["name"]]
         for i, r in enumerate(rs):
@@ -46,7 +46,7 @@ def latency():
         ax.set_xlabel("latency of one inference (ms, log)")
     handles = [plt.Rectangle((0, 0), 1, 1, color=c) for c in (S2C, S1C)]
     handles.append(plt.Line2D([], [], color=S.INK, lw=1, ls=(0, (3, 2))))
-    fig.legend(handles, ["System 2 (vision + VLM)", "System 1 (all denoising steps)",
+    fig.legend(handles, ["System 2 (vision + VLM)", "System 1 (one run)",
                          "S1 deadline (RTC models: min(s, H−s, d_max)·Δt)"], ncol=3, loc="lower center",
                bbox_to_anchor=(0.5, -0.12), fontsize=7.5)
     S.save(fig, "realtime_latency")
@@ -54,7 +54,7 @@ def latency():
 
 def clock():
     rows = read("clock.csv")
-    fig, axes = plt.subplots(1, len(RT.MODELS), figsize=(16, 3.2), gridspec_kw={"wspace": 0.3})
+    fig, axes = plt.subplots(1, len(RT.MODELS), figsize=(19, 3.2), gridspec_kw={"wspace": 0.3})
     for ax, (key, m) in zip(axes, RT.MODELS.items()):
         for npu, ls in (("mid 128x128, 102 GB/s", (0, (4, 2))), ("large 256x256, 205 GB/s", "-")):
             rs = [r for r in rows if r["model"] == m["name"] and r["npu"] == npu and r["precision"] == "bf16"]

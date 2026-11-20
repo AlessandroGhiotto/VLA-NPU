@@ -43,7 +43,7 @@ def pareto():
     fmax = max(r["clock_ghz"] for r in space)
     designs = [d for d in read("designs.csv") if d["precisions"] == "int8 allowed" and d["design"] == "one NPU, k = 1"
                and d["feasible"] in (True, "True")]
-    fig, axes = plt.subplots(1, len(RT.MODELS), figsize=(16, 3.3), gridspec_kw={"wspace": 0.3})
+    fig, axes = plt.subplots(1, len(RT.MODELS), figsize=(19, 3.3), gridspec_kw={"wspace": 0.3})
     hw = ("N", "spad_kb", "precision", "tiling", "bw_gbs")
     for ax, (key, m) in zip(axes, RT.MODELS.items()):
         tot = {}
@@ -87,7 +87,7 @@ def designs():
     scen = [("one NPU, k = 1", 1), ("one NPU, S2 every k", 8), ("two NPUs, S2 every k", 8)]
     labels = ["one NPU\nk = 1", "one NPU\nk = 8", "two NPUs\nk = 8"]
     panels = list(dict.fromkeys((d["model"], d["point"]) for d in ds))
-    fig, axes = plt.subplots(1, len(panels), figsize=(17, 3.4), gridspec_kw={"wspace": 0.4}, sharey=True)
+    fig, axes = plt.subplots(1, len(panels), figsize=(20, 3.4), gridspec_kw={"wspace": 0.4}, sharey=True)
     for ax, (model, point) in zip(axes, panels):
         for k, (pset, color) in enumerate((("int8 allowed", "#2a78d6"), ("bf16 at least", "#1baf7a"))):
             for i, (design, kk) in enumerate(scen):
@@ -119,12 +119,12 @@ def designs():
 
 def plot_k(rows=None):
     """Least area against k. One panel per model (nominal operating point: the first point of each model in the
-    file, GR00T s = 8), a line per design, the one NPU k = 1 area dashed, infeasible k omitted, a vertical marker
+    file, GR00T s = 8), a line per design, the one NPU k = 1 area dashed (a note if it is infeasible), infeasible k omitted, a vertical marker
     at k_trained for models that were trained with S2 reuse."""
     ds = rows if rows is not None else read("designs.csv")
     ds = [d for d in ds if d["precisions"] == "int8 allowed"]
     n = len(RT.MODELS)
-    fig, axes = plt.subplots(1, n, figsize=(max(3.0 * n, 6), 3.3), gridspec_kw={"wspace": 0.3}, sharey=True,
+    fig, axes = plt.subplots(1, n, figsize=(max(3.2 * n, 6), 3.5), gridspec_kw={"wspace": 0.3}, sharey=True,
                              squeeze=False)
     axes = axes[0]
     colors = {"one NPU, S2 every k": "#2a78d6", "two NPUs, S2 every k": "#eb6834"}
@@ -136,6 +136,9 @@ def plot_k(rows=None):
         base = [d for d in mine if d["design"] == "one NPU, k = 1" and ok(d)]
         if base:
             ax.axhline(base[0]["area_mm2"], color=S.INK, lw=1, ls=(0, (3, 2)))
+        else:
+            ax.text(0.5, 0.94, "k = 1 infeasible", transform=ax.transAxes, ha="center", va="top", fontsize=7,
+                    color=S.INK)
         for design, c in colors.items():
             pts = sorted((d["k"], d["area_mm2"]) for d in mine if d["design"] == design and ok(d))
             if pts:
@@ -149,7 +152,7 @@ def plot_k(rows=None):
         ax.set_xticks(ks, [("" if k in crowded else str(k)) for k in ks], fontsize=6.5)
         ax.minorticks_off()
         ax.set_xlabel("k")
-        ax.set_title(f"{m['name']} ({m['reuse']})", loc="left", fontsize=8.5)
+        ax.set_title(f"{m['name']}, {point}\n({m['reuse']})", loc="left", fontsize=8.5)
     axes[0].set_ylabel("least area (mm²)")
     areas = [d["area_mm2"] for d in ds if d["feasible"] in (True, "True") and d["area_mm2"] not in ("", None)]
     if areas:                                               # limits from the plotted data, padded

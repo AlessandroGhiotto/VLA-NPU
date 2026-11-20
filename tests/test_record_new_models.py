@@ -49,6 +49,15 @@ class TicVla(unittest.TestCase):
         self.assertEqual(s["_model"]["k_trained"], 20)
         self.assertEqual(s["_model"]["interface_elems"], (4 * 256 + 397 + 200) * 128)
 
+    def test_ticvla_lean_stages(self):
+        s = stages("ticvla_lean")
+        names = {k for k in s if not k.startswith("_")}
+        self.assertEqual(names, {"vision", "prefix", "decode", "policy_encode", "policy"})
+        self.assertNotIn("kv_forward", s)
+        self.assertEqual(s["decode"]["multiplier"], 129)
+        self.assertEqual(s["_model"]["generated_tokens"], 130)
+        self.assertEqual(s["_model"]["interface_elems"], (4 * 256 + 397 + 130) * 128)
+
 
 if __name__ == "__main__":
     unittest.main()
