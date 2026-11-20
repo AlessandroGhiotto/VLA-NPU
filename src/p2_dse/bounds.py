@@ -12,7 +12,7 @@ For each model and system the time of one inference is split as in cost_model.ke
   DRAM         DRAM time not hidden behind compute
   fixed        per-kernel start-up latency
 Settings: the part-1 edge NPU (64x64, 64 KB per lane, 51.2 GB/s, 1 GHz) in fp32 with PyTorchSim's tiling and in
-int8 with the traffic-minimising tiling, and the cheapest one-NPU design of each operating point
+int8 with the traffic-minimising tiling, and the cheapest one-NPU design (k = 1) of each operating point
 (results/p2_dse/designs.csv, int8 allowed), at the clock it chose for each system.
 
   python3 src/p2_dse/bounds.py      (after dse.py)
@@ -54,7 +54,7 @@ def chosen():
     names = {m["name"]: k for k, m in RT.MODELS.items()}
     with (OUT / "designs.csv").open() as f:
         for r in csv.DictReader(f):
-            if r["precisions"] != "int8 allowed" or r["design"] != "one NPU" or r["feasible"] != "True":
+            if r["precisions"] != "int8 allowed" or r["design"] != "one NPU, k = 1" or r["feasible"] != "True":
                 continue
             n, prec, mb, bw, pol = re.match(r"(\d+)x\d+ (\w+) (\d+) MB ([\d.]+) GB/s (\w+)", r["s2_engine"]).groups()
             n = int(n)

@@ -1,0 +1,66 @@
+import csv
+import sys
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "src" / "p2_dse"))
+import dse  # noqa: E402
+
+NAMES = {"one NPU, k = 1", "one NPU, S2 every k", "two NPUs, S2 every k"}
+
+
+class DseTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        dse.main()
+        with (REPO / "results" / "p2_dse" / "designs.csv").open() as f:
+            cls.rows = list(csv.DictReader(f))
+
+    def sel(self, **kw):
+        return [r for r in self.rows if all(r[k] == v for k, v in kw.items())]
+
+    def test_design_names(self):
+        self.assertEqual({r["design"] for r in self.rows}, NAMES)
+
+    def test_no_two_npu_at_k1(self):
+        self.assertEqual(self.sel(design="two NPUs, S2 every k", k="1"), [])
+
+    def test_one_npu_k1_only_at_k1(self):
+        self.assertEqual({r["k"] for r in self.sel(design="one NPU, k = 1")}, {"1"})
+        self.assertNotIn("1", {r["k"] for r in self.sel(design="one NPU, S2 every k")})
+
+    def test_k_values(self):
+        for model in {r["model"] for r in self.rows}:
+            for point in {r["point"] for r in self.sel(model=model)}:
+                ks = {int(r["k"]) for r in self.sel(model=model, point=point, design="two NPUs, S2 every k")}
+                self.assertEqual(ks, {2, 4, 8, 16, 24, 32})
+
+    def test_groot_target_point(self):
+        points = {r["point"] for r in self.sel(model="GR00T N1.7")}
+        self.assertEqual(points, {"s = 8", "s = 3 (10 Hz)"})
+
+    def test_infeasible_written(self):
+        for r in self.rows:
+            self.assertIn(r["feasible"], ("True", "False"))
+            if r["feasible"] == "True":
+                float(r["area_mm2"])
+
+    def test_link_scales_with_precision(self):
+        rows = [r for r in self.sel(model="π0.5", precisions="int8 allowed", k="8",
+                                    design="two NPUs, S2 every k", feasible="True")
+                if " int8 " in r["s2_engine"]]
+        self.assertTrue(rows)
+        for r in rows:
+            self.assertAlmostEqual(float(r["link_mb_s"]), 2 * 18 * 968 * 256 / (8 * 0.5) / 1e6, delta=0.01)
+
+    def test_pi05_k8_cheaper_than_k1(self):
+        base = dict(model="π0.5", precisions="int8 allowed", feasible="True")
+        k1 = self.sel(design="one NPU, k = 1", **base)
+        k8 = self.sel(design="one NPU, S2 every k", k="8", **base)
+        self.assertTrue(k1 and k8)
+        self.assertLessEqual(float(k8[0]["area_mm2"]), float(k1[0]["area_mm2"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
