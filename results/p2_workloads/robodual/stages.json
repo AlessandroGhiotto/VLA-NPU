@@ -2,12 +2,12 @@
  "_model": {
   "name": "RoboDual",
   "k_trained": 8,
-  "generated_tokens": 56,
-  "interface_elems": 327680,
-  "interface_note": "generalist last-layer hidden states of the prompt and generated tokens (after the image tokens), 4096 wide, per generalist call",
+  "generated_tokens": 64,
+  "interface_elems": 360448,
+  "interface_note": "generalist last-layer hidden states of the prompt, token 29871 and generated tokens 1..63 (positions after the 256 image tokens, modeling_prismatic.py:527-530), 4096 wide, per generalist call",
   "prompt_text_tokens": 24,
-  "prefix_tokens": 280,
-  "decode_context": 308,
+  "prefix_tokens": 281,
+  "decode_context": 313,
   "ddim_steps": 10,
   "cfg_passes": 2,
   "source": "external/RoboDual (prismatic/models/policy/*.py, vla-scripts/evaluate_calvin.py), external/openvla-7b/config.json, configs/p2/models/robodual.json"
@@ -24,7 +24,7 @@
   "multiplier": 1,
   "system": "S2",
   "outputs": [
-   "B1286",
+   "B1287",
    "B19",
    "B9",
    "B59",
@@ -90,10 +90,10 @@
    "B1259",
    "B1249"
   ],
-  "params": 6476271616
+  "params": 6607605760
  },
  "gen_decode": {
-  "multiplier": 56,
+  "multiplier": 63,
   "system": "S2",
   "outputs": [
    "B1191",

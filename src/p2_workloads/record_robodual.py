@@ -11,10 +11,14 @@ System S2 = generalist OpenVLA-7B, run once per k_trained = 8 steps (vla-scripts
                on the 224x224 image; the 256 patch tokens of each are concatenated (2176) and passed through the
                fused MLP projector (Linear 2176 -> 8704 -> 4096 -> 4096, GELU between). The code takes the features
                of the second-to-last block; timm 0.9 still runs every block, so all blocks are recorded.
-  gen_prefix   LLaMA-2-7B over 256 image tokens + 24 prompt tokens (assumed count) = 280 tokens, causal mask.
-               The LM head is not included (only the last position's logits would be used).
-  gen_decode   one greedy decode step, x56 generated tokens (8 actions x 7 dims). M = 1, no mask, attention over
-               prefix + 28 = 308 positions (the mean over the 56 tokens), including the LM head (4096 -> 32064).
+  gen_prefix   LLaMA-2-7B over 256 image tokens + 24 prompt tokens (assumed count) + token 29871 (appended by
+               predict_action) = 281 tokens, causal mask, plus the LM head on the last position only (it gives
+               generated token 1). Source: external/robodual-generalist/modeling_prismatic.py:519-523.
+  gen_decode   one greedy decode step, x63 (tokens 2..64 of the 64 generated: min_length = max_new_tokens =
+               7*8 + 8 = 64, modeling_prismatic.py:519-523). M = 1, no mask, attention over 281 + 32 = 313
+               positions (mean of 281 + j, j = 1..63), including the LM head (4096 -> 32064). The latents passed
+               to the specialist are the last-layer states of all positions after the first 256 (:527-530):
+               24 + 1 + 63 = 88 positions.
 System S1 = specialist (DiT_Tiny_STA with DINO ViT-S and depth ViTs), run every step:
   spec_encode  DINO ViT-S/16 on three RGB images (static current + history, gripper), the shared depth ViT on two
                depth images (static, gripper); run once per replan.
@@ -53,9 +57,11 @@ LM = GEN["llm"]
 IMG = GEN["image_size"]
 PATCHES = (IMG // D["patch_size"]) ** 2                            # 256 tokens per image
 TEXT = GEN["prompt_text_tokens"]
-PREFIX = PATCHES + TEXT                                            # 280
-NGEN = GEN["generated_tokens"]                                     # 56
-CTX = PREFIX + GEN["decode_mean_extra_context"]                    # 308
+PREFIX = PATCHES + TEXT + GEN["extra_prompt_token"]                # 281
+NGEN = GEN["generated_tokens"]                                     # 64
+NDEC = NGEN - 1                                                    # 63 decode steps (token 1 comes from the prefill)
+CTX = PREFIX + GEN["decode_mean_extra_context"]                    # 313
+LATENTS = TEXT + GEN["extra_prompt_token"] + NDEC                  # 88 positions after the image tokens
 H = SPEC["hidden_size"]
 NA, AD, NL = SPEC["num_actions"], SPEC["action_dim"], SPEC["num_obs_latents"]
 HEADS = SPEC["num_heads"]
@@ -94,7 +100,7 @@ class Llama(nn.Module):
     """LLaMA-2-7B layers with an explicit K/V input for the decode step. cache_len 0 = prefill (causal mask
     passed in); otherwise the cached K/V (without the new token) are concatenated and there is no mask."""
 
-    def __init__(self, with_head=False):
+    def __init__(self, with_head=False, last_only=False):
         super().__init__()
         cfg = LlamaConfig(hidden_size=LM["width"], intermediate_size=LM["mlp_dim"], num_hidden_layers=LM["depth"],
                           num_attention_heads=LM["num_heads"], num_key_value_heads=LM["num_heads"],
@@ -102,6 +108,7 @@ class Llama(nn.Module):
         m = LlamaModel._from_config(cfg, attn_implementation="sdpa", dtype=torch.float32)
         m.embed_tokens = None                                      # lookup, not a GEMM
         self.layers, self.norm = m.layers, m.norm
+        self.last_only = last_only
         self.lm_head = nn.Linear(LM["width"], LM["vocab_size"], bias=False) if with_head else None
 
     def forward(self, h, cos, sin, mask=None, *kv):
@@ -123,7 +130,7 @@ class Llama(nn.Module):
             out += [k, v]
         h = self.norm(h)
         if self.lm_head is not None:
-            return (self.lm_head(h), *out)
+            return (self.lm_head(h[:, -1:] if self.last_only else h), *out)
         return (h, *out)
 
 
@@ -320,23 +327,23 @@ def main():
     hd = LM["head_dim"]
     with torch.device("meta"):
         vision = Vision().eval()
-        prefix, decode = Llama().eval(), Llama(with_head=True).eval()
+        prefix, decode = Llama(with_head=True, last_only=True).eval(), Llama(with_head=True).eval()
         encode, denoise = Encode().eval(), Denoise().eval()
     # decode shares its layers with prefix in the real model; count the head on top of the layers
     stages = {
         "gen_vision": (vision, (m(1, 3, IMG, IMG), m(1, 3, IMG, IMG)), 1, "S2"),
         "gen_prefix": (prefix, (m(1, PREFIX, LM["width"]), m(1, 1, PREFIX, hd), m(1, 1, PREFIX, hd), m(1, 1, PREFIX, PREFIX)), 1, "S2"),
         "gen_decode": (decode, (m(1, 1, LM["width"]), m(1, 1, 1, hd), m(1, 1, 1, hd), None,
-                                *[m(1, LM["num_heads"], CTX - 1, hd) for _ in range(2 * LM["depth"])]), NGEN, "S2"),
+                                *[m(1, LM["num_heads"], CTX - 1, hd) for _ in range(2 * LM["depth"])]), NDEC, "S2"),
         "spec_encode": (encode, (m(3, 3, IMG, IMG), m(2, 1, IMG, IMG)), 1, "S1"),
         "spec_denoise": (denoise, (m(1, NA, AD), m(1, NA, AD), m(1), m(1, SPEC["static_frames"], 197, 384),
                                    m(1, SPEC["gripper_frames"], 197, 384), m(1, 197, 256), m(1, 197, 256),
-                                   m(1, TEXT + NGEN, LM["width"]), m(1, AD), m(1, 1, NA, RDIM), m(1, 1, NA, RDIM)),
+                                   m(1, LATENTS, LM["width"]), m(1, AD), m(1, 1, NA, RDIM), m(1, 1, NA, RDIM)),
                          SPEC["num_inference_steps"] * SPEC["cfg_passes"], "S1"),
     }
     meta = {"_model": {"name": "RoboDual", "k_trained": SPEC["k_trained"], "generated_tokens": NGEN,
-                       "interface_elems": (TEXT + NGEN) * LM["width"],
-                       "interface_note": "generalist last-layer hidden states of the prompt and generated tokens (after the image tokens), 4096 wide, per generalist call",
+                       "interface_elems": LATENTS * LM["width"],
+                       "interface_note": "generalist last-layer hidden states of the prompt, token 29871 and generated tokens 1..63 (positions after the 256 image tokens, modeling_prismatic.py:527-530), 4096 wide, per generalist call",
                        "prompt_text_tokens": TEXT, "prefix_tokens": PREFIX, "decode_context": CTX,
                        "ddim_steps": SPEC["num_inference_steps"], "cfg_passes": SPEC["cfg_passes"],
                        "source": "external/RoboDual (prismatic/models/policy/*.py, vla-scripts/evaluate_calvin.py), external/openvla-7b/config.json, configs/p2/models/robodual.json"}}

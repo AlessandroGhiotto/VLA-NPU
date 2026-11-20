@@ -12,9 +12,10 @@
           "mlp_dim": 11008, "num_heads": 32, "head_dim": 128, "rope_theta": 10000, "rms_norm_eps": 1e-5, "vocab_size": 32064},
   "prompt_text_tokens": 24,
   "_prompt_source": "RoboDual/vla-scripts/dual_sys_evaluation.py and evaluate_calvin.py: 'In: What action should the robot take to {instruction}?\\nOut:'; the count of 24 text tokens is an assumption",
-  "generated_tokens": 56,
-  "_generated_source": "evaluate_calvin.py / dual_sys_evaluation.py: greedy predict_action, output reshaped (b (f d) -> b f d) with f = 8 actions of 7 dims",
-  "decode_mean_extra_context": 28
+  "extra_prompt_token": 1,
+  "generated_tokens": 64,
+  "_generated_source": "external/robodual-generalist/modeling_prismatic.py:519-523 (token 29871 appended to the prompt; generate with min_length = max_new_tokens = actions_len = 7*8 + 8 = 64) and :527-530 (hidden states of all positions after the first 256 are passed to the specialist). The first generated token comes from the prefill pass, so the decode stage runs 63 times; its K/V context is 281 + j for j = 1..63, mean 281 + 32 = 313.",
+  "decode_mean_extra_context": 32
  },
  "specialist": {
   "_source": "RoboDual/prismatic/models/policy/diffusion_transformer.py:511-512 (DiT_Tiny_STA: depth 6, hidden 256, 8 heads), :146-179 (block: adaLN-Zero, self-attention with RoPE, cross-attention, MLP ratio 4), :242 (x_embedder Linear(14, 256)), :257 (context_adapter Linear(4096, 256)), :259-282 (Perceiver resamplers and MAP blocks, 8 latents), :367-434 (forward); diffusion_policy.py:40-52 (DiT_Tiny_STA arguments, vis_dim 384), :56-63 (DINO vit_small_patch16_224.dino), :67-71 (depth ViT: image 224, patch 16, dim 256, depth 6, heads 8, mlp 1024, channels 1), :76-130 (conditional_sample: DDIM steps, CFG second pass); transformer_utils.py:104-184 (MAP block), :187-300 (cross-attention), :357-454 (Perceiver); vit.py:29-121 (depth ViT, dim_head 64); vla-scripts/evaluate_calvin.py:253-269 (n_action_steps 8, num_inference_steps 10, cond_drop_chance 0.1 with --with_cfg)",
