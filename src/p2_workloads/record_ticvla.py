@@ -15,8 +15,12 @@ System S2 = InternVL3-1B (InternViT-300M + Qwen2.5-0.5B), run asynchronously onc
            = 1421 positions, plus the LM head on the last position (it gives generated token 1).
   decode   one greedy decode step, x199: the chat() call generates up to max_new_tokens = 200 (ticvla.py:579). M = 1,
            no mask, attention over 1421 + 100 positions (mean), LM head included.
-  The released code then runs a second full VLM forward over the prompt and the response to obtain the K/V cache
-  (ticvla.py:636-644). That pass is not recorded: the same K/V are available from the generation itself.
+  kv_forward  the second full VLM forward that the released code runs after generation to obtain the K/V cache
+           (ticvla.py:636-644, self.vlm(pixel_values, input_ids, attention_mask, use_cache=True)): InternVLChatModel.
+           forward (modeling_internvl_chat.py:89-146) runs the vision tower and projector again on the 4 tiles, then
+           the LLM over the whole sequence (prompt 1421 + response 200 = 1621 positions, causal mask, eager attention)
+           and the LM head on every position (logits = outputs.logits, :143). Keeping the K/V from the generation
+           pass would avoid this stage.
 System S1 = action policy, run every step (10 Hz):
   policy_encode  the same InternViT-300M and projector on the current frame (1 tile, 256 tokens x 896;
                  ticvla.py:659-662), so the vision encoder runs again at every policy step.
@@ -25,6 +29,8 @@ System S1 = action policy, run every step (10 Hz):
                  state encoder on 6 scalar tokens, 3 cross-attention blocks (30 queries over 1621 + 256 + 6 = 1883
                  context tokens, 8 heads, FFN 2048, post-norm), and the output MLP 512 -> 256 -> 2. One forward
                  pass: the policy is a regression head, there is no denoising loop.
+The decode stage and the kv_forward stage both exist in the released code; the K/V of the generation pass would
+be enough, so kv_forward is the one avoidable stage.
 Not modelled: embedding lookups (token, state position, chunk), rotary tables, image preprocessing, the bicubic
 resize of the position embedding (same size as the stored one at 448), the averaging of attention weights over
 heads that nn.MultiheadAttention returns with need_weights = True.
@@ -107,8 +113,9 @@ class Qwen(nn.Module):
     is no mask. Returns the LM-head output of the last position and the K/V of every layer; the values of the last
     layer are what the policy reads."""
 
-    def __init__(self):
+    def __init__(self, last_only=True):
         super().__init__()
+        self.last_only = last_only
         cfg = Qwen2Config(hidden_size=LM["width"], intermediate_size=LM["mlp_dim"], num_hidden_layers=LM["depth"],
                           num_attention_heads=LM["num_heads"], num_key_value_heads=LM["num_kv_heads"],
                           rms_norm_eps=LM["rms_norm_eps"], vocab_size=8, rope_theta=LM["rope_theta"],
@@ -133,7 +140,22 @@ class Qwen(nn.Module):
             h = h + a.o_proj(o.transpose(1, 2).reshape(*x.shape[:-1], -1))
             h = h + layer.mlp(layer.post_attention_layernorm(h))
             out += [k, v]
-        return (self.lm_head(self.norm(h)[:, -1:]), *out)
+        h = self.norm(h)
+        return (self.lm_head(h[:, -1:] if self.last_only else h), *out)
+
+
+class KvForward(nn.Module):
+    """InternVLChatModel.forward as called at ticvla.py:636-644: vision tower + projector on every tile, then the LLM
+    over all positions with the LM head on every position."""
+
+    def __init__(self):
+        super().__init__()
+        self.vision, self.llm = Vision(), Qwen(last_only=False)
+
+    def forward(self, pixels, h, cos, sin, mask):
+        feats = self.vision(pixels)                                # (4, 256, 896), replace the image-context rows of h
+        h = torch.cat((feats.reshape(1, -1, LM["width"]), h[:, FRAMES * TOK:]), dim=1)
+        return self.llm(h, cos, sin, mask)
 
 
 # ---------------------------------------------------------------- S1 policy
@@ -187,13 +209,14 @@ def main():
     m = RC.meta
     hd = LM["head_dim"]
     with torch.device("meta"):
-        vision, qwen, policy = Vision().eval(), Qwen().eval(), Policy().eval()
+        vision, qwen, policy, kvf = Vision().eval(), Qwen().eval(), Policy().eval(), KvForward().eval()
     pix = (m(1, 3, IMG, IMG),)
     stages = {
         "vision": (vision, pix, FRAMES, "S2"),
         "prefix": (qwen, (m(1, PREFIX, LM["width"]), m(1, 1, PREFIX, hd), m(1, 1, PREFIX, hd), m(1, 1, PREFIX, PREFIX)), 1, "S2"),
         "decode": (qwen, (m(1, 1, LM["width"]), m(1, 1, 1, hd), m(1, 1, 1, hd), None,
                           *[m(1, LM["num_kv_heads"], CTX - 1, hd) for _ in range(2 * LM["depth"])]), NDEC, "S2"),
+        "kv_forward": (kvf, (m(FRAMES, 3, IMG, IMG), m(1, KV, LM["width"]), m(1, 1, KV, hd), m(1, 1, KV, hd), m(1, 1, KV, KV)), 1, "S2"),
         "policy_encode": (vision, pix, 1, "S1"),
         "policy": (policy, (m(1, POL["image_tokens"], POL["image_width"]), m(1, POL["state_tokens"], 1),
                             m(1, LM["num_kv_heads"], KV, hd)), 1, "S1"),

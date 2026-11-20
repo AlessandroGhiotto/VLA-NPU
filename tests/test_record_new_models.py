@@ -32,9 +32,10 @@ class TicVla(unittest.TestCase):
     def test_ticvla_stages(self):
         s = stages("ticvla")
         names = {k for k in s if not k.startswith("_")}
-        self.assertEqual(names, {"vision", "prefix", "decode", "policy_encode", "policy"})
-        for k in ("vision", "prefix", "decode"):
+        self.assertEqual(names, {"vision", "prefix", "decode", "kv_forward", "policy_encode", "policy"})
+        for k in ("vision", "prefix", "decode", "kv_forward"):
             self.assertEqual(s[k]["system"], "S2")
+        self.assertEqual(s["kv_forward"]["multiplier"], 1)
         for k in ("policy_encode", "policy"):
             self.assertEqual(s[k]["system"], "S1")
         self.assertEqual(s["vision"]["multiplier"], 4)
