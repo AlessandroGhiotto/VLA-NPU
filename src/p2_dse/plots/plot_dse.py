@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Phase D figures from results/p2_dse/*.csv (src/p2_dse/dse.py), host matplotlib -> figures/plots/p2/:
   dse_pareto   one NPU: least area against the latency budget (S2 + S1), per model and precision, with the budgets
-  dse_designs  least-area design per model, operating point and design (one NPU, two engines, dual-rate), with power
+  dse_designs  least-area design per model, operating point and design (one NPU at k = 1, one and two NPUs at k = 8), with power
+  dse_k        least area against k (S2 runs once every k S1 runs), one NPU and two NPUs, per model
   dse_knobs    speed-up of each single knob move per stage, from a 128x128 bf16 base point
 """
 import csv
@@ -38,7 +39,7 @@ def front(points):
 def pareto():
     space = read("space.csv")
     fmax = max(r["clock_ghz"] for r in space)
-    designs = [d for d in read("designs.csv") if d["precisions"] == "int8 allowed" and d["design"] == "one NPU"
+    designs = [d for d in read("designs.csv") if d["precisions"] == "int8 allowed" and d["design"] == "one NPU, k = 1"
                and d["feasible"] in (True, "True")]
     fig, axes = plt.subplots(1, len(RT.MODELS), figsize=(12.5, 3.3), gridspec_kw={"wspace": 0.3})
     hw = ("N", "spad_kb", "precision", "tiling", "bw_gbs")
@@ -77,15 +78,15 @@ def pareto():
 
 def designs():
     ds = read("designs.csv")
-    scen = ["one NPU", "two engines, pipelined", "dual-rate: one NPU", "dual-rate: two engines"]
-    labels = ["one\nNPU", "two\nengines", "one\nNPU", "two\nengines"]
+    scen = [("one NPU, k = 1", 1), ("one NPU, S2 every k", 8), ("two NPUs, S2 every k", 8)]
+    labels = ["one NPU\nk = 1", "one NPU\nk = 8", "two NPUs\nk = 8"]
     panels = list(dict.fromkeys((d["model"], d["point"]) for d in ds))
     fig, axes = plt.subplots(1, len(panels), figsize=(13, 3.4), gridspec_kw={"wspace": 0.3}, sharey=True)
     for ax, (model, point) in zip(axes, panels):
         for k, (pset, color) in enumerate((("int8 allowed", "#2a78d6"), ("bf16 at least", "#1baf7a"))):
-            for i, design in enumerate(scen):
+            for i, (design, kk) in enumerate(scen):
                 d = next(d for d in ds if d["model"] == model and d["point"] == point and d["precisions"] == pset
-                         and d["design"] == design)
+                         and d["design"] == design and d["k"] == kk)
                 x = i + (k - 0.5) * 0.38
                 if d["feasible"] not in (True, "True"):
                     ax.text(x, 0.02, "✕", ha="center", va="bottom", color=color, fontsize=9,
@@ -94,22 +95,59 @@ def designs():
                 ax.bar(x, d["area_mm2"], width=0.36, color=color, edgecolor="white")
                 ax.text(x, d["area_mm2"] * 1.06, f"{d['power_w']:.1f} W", ha="center", va="bottom", fontsize=6,
                         color=S.INK2, rotation=90)
-        ax.axvline(1.5, color=S.GRID, lw=1)
-        ax.text(0.5, 1.02, "S2 every replan", ha="center", fontsize=6.5, color=S.INK2,
-                transform=ax.get_xaxis_transform())
-        ax.text(2.5, 1.02, "S2 at 1 Hz", ha="center", fontsize=6.5, color=S.INK2,
-                transform=ax.get_xaxis_transform())
+        ax.axvline(0.5, color=S.GRID, lw=1)
         ax.set_xticks(range(len(scen)), labels, fontsize=7)
         ax.set_yscale("log")
         ax.set_ylim(1, 400)
         ax.grid(axis="x", visible=False)
         budget = next(d["budget_ms"] for d in ds if d["model"] == model and d["point"] == point)
-        ax.set_title(f"{model}\n{point}, budget {budget:.0f} ms", loc="left", pad=16, fontsize=8.5)
+        ax.set_title(f"{model}\n{point}, budget {budget:.0f} ms", loc="left", pad=6, fontsize=8.5)
     axes[0].set_ylabel("least area meeting the deadlines (mm²)")
     handles = [plt.Rectangle((0, 0), 1, 1, color=c) for c in ("#2a78d6", "#1baf7a")]
     fig.legend(handles, ["int8 allowed", "bf16 or wider"], ncol=2, loc="lower center", bbox_to_anchor=(0.5, -0.1),
                fontsize=7.5)
     S.save(fig, "dse_designs")
+
+
+def plot_k(rows=None):
+    """Least area against k. One panel per model (nominal operating point: the first point of each model in the
+    file, GR00T s = 8), a line per design, the one NPU k = 1 area dashed, infeasible k omitted, a vertical marker
+    at k_trained for models that were trained with S2 reuse."""
+    ds = rows if rows is not None else read("designs.csv")
+    ds = [d for d in ds if d["precisions"] == "int8 allowed"]
+    n = len(RT.MODELS)
+    fig, axes = plt.subplots(1, n, figsize=(max(3.0 * n, 6), 3.3), gridspec_kw={"wspace": 0.3}, sharey=True,
+                             squeeze=False)
+    axes = axes[0]
+    colors = {"one NPU, S2 every k": "#2a78d6", "two NPUs, S2 every k": "#eb6834"}
+    for ax, (key, m) in zip(axes, RT.MODELS.items()):
+        mine = [d for d in ds if d["model"] == m["name"]]
+        point = next((d["point"] for d in mine), None)
+        mine = [d for d in mine if d["point"] == point]
+        ok = lambda d: d["feasible"] in (True, "True") and d["area_mm2"] not in ("", None)
+        base = [d for d in mine if d["design"] == "one NPU, k = 1" and ok(d)]
+        if base:
+            ax.axhline(base[0]["area_mm2"], color=S.INK, lw=1, ls=(0, (3, 2)))
+        for design, c in colors.items():
+            pts = sorted((d["k"], d["area_mm2"]) for d in mine if d["design"] == design and ok(d))
+            if pts:
+                ax.plot(*zip(*pts), color=c, lw=1.6, marker="o", ms=4)
+        if m["reuse"] == "trained":
+            ax.axvline(m["k_trained"], color=S.INK2, lw=1, ls=(0, (1, 2)))
+        ax.set_xscale("log", base=2)
+        ax.set_yscale("log")
+        ax.set_xticks(RT.K_SWEEP, [str(k) for k in RT.K_SWEEP], fontsize=7)
+        ax.minorticks_off()
+        ax.set_xlabel("k")
+        ax.set_title(f"{m['name']} ({m['reuse']})", loc="left", fontsize=8.5)
+    axes[0].set_ylabel("least area (mm²)")
+    axes[0].set_yticks([1, 2, 5, 10, 20, 50], ["1", "2", "5", "10", "20", "50"])
+    axes[0].set_ylim(0.8, 60)
+    handles = [plt.Line2D([], [], color=c, lw=1.6, marker="o", ms=4) for c in colors.values()]
+    handles.append(plt.Line2D([], [], color=S.INK, lw=1, ls=(0, (3, 2))))
+    fig.legend(handles, list(colors) + ["one NPU, k = 1"], ncol=3, loc="lower center",
+               bbox_to_anchor=(0.5, -0.1), fontsize=7.5)
+    S.save(fig, "dse_k")
 
 
 def knobs():
@@ -137,4 +175,5 @@ def knobs():
 if __name__ == "__main__":
     pareto()
     designs()
+    plot_k()
     knobs()
