@@ -1,5 +1,7 @@
-model,dt_ms,H,s,steps,d_max,budget_ms,best_budget_ms,replan_hz,target_ms,source
-SmolVLA,33.33,50,15,10,,500.0,833.3,2.0,,"SmolVLA paper: 30 fps, chunk n = 50, async threshold g = 0.7 (new chunk when 35 remain)"
-GR00T N1.7,33.33,40,8,4,,266.7,666.7,3.8,100,"Isaac-GR00T docs: 30 FPS execution, execution horizon 8 for real-time deployment (policy.md, eval_so100.py); recommended inference rate >= 10 Hz (`target`, 100 ms)"
-π0.7 minimal,20.0,50,15,5,12,240.0,240.0,3.3,,"π0.7 paper: 50 Hz, executes 15-25 of 50 actions, RTC trained with delays up to 12 steps; 3 cameras, no history, no subgoal images (38 ms on an H100)"
-π0.7 full context,20.0,50,15,5,12,240.0,240.0,3.3,,as above with 6 frames per camera and 3 subgoal images (127 ms worst case on an H100)
+model,dt_ms,H,s,steps,d_max,budget_ms,best_budget_ms,replan_hz,target_ms,P1_ms,D1_ms,k_trained,reuse,reuse_note,interface_mb_bf16,source
+SmolVLA,33.33,50,15,10,,500.0,833.3,2.0,,500.0,500.0,1,"what-if, state fresh","state token refresh not costed: one-token pass through the 16 prefix layers, about 5% of S1",4.94,"SmolVLA paper: 30 fps, chunk n = 50, async threshold g = 0.7 (new chunk when 35 remain)"
+GR00T N1.7,33.33,40,8,4,,266.7,666.7,3.8,100,266.7,266.7,1,"what-if, state fresh",state encoder runs in the S2 adapter stage; moving it to S1 is not costed (small),0.61,"Isaac-GR00T docs: 30 FPS execution, execution horizon 8 for real-time deployment (policy.md, eval_so100.py); recommended inference rate >= 10 Hz (`target`, 100 ms)"
+π0.5,20.0,50,25,10,,500.0,500.0,2.0,,500.0,500.0,1,"what-if, state stale",,17.84,"openpi pi05_base: H = 50, 10 denoising steps (sample_actions default); RTC paper (papers/6.1, §4.2): π0.5 at 50 Hz (dt = 20 ms), executes s = 25 actions; 76 ms on an RTX 4090 with 5 steps"
+RoboDual,50.0,,,,,50.0,50.0,20.0,,50.0,50.0,8,trained,,0.72,"RoboDual §4.4 and Fig. 1 (20 Hz specialist), evaluate_calvin.py (generalist every 8 steps, 10 DDIM steps, CFG)"
+TIC-VLA,100.0,,,,,100.0,100.0,10.0,,100.0,100.0,20,trained,,0.41,"TIC-VLA eval section: policy 10 Hz, VLM 0.5 Hz"
+"TIC-VLA (130 CoT tokens, no K/V pass)",100.0,,,,,100.0,100.0,10.0,,100.0,100.0,20,trained,,0.4,as TIC-VLA; recorded with --cot-tokens 130 --no-kv-forward

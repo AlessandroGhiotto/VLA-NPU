@@ -1,25 +1,37 @@
-model,npu,precision,s2_ms,s1_ms,latency_ms,budget_ms,meets_budget,speedup_needed,pipelined_ok,min_s,sync_frozen_pct
-SmolVLA,"edge 64x64, 51 GB/s",fp32,503.5,196.2,699.7,500.0,False,1.4,False,21,58.3
-SmolVLA,"edge 64x64, 51 GB/s",bf16,204.0,100.9,304.9,500.0,True,0.61,True,10,37.9
-SmolVLA,"mid 128x128, 102 GB/s",fp32,137.8,100.9,238.6,500.0,True,0.48,True,8,32.3
-SmolVLA,"mid 128x128, 102 GB/s",bf16,97.0,54.7,151.7,500.0,True,0.3,True,5,23.3
-SmolVLA,"large 256x256, 205 GB/s",fp32,80.2,55.4,135.6,500.0,True,0.27,True,5,21.3
-SmolVLA,"large 256x256, 205 GB/s",bf16,40.8,34.7,75.4,500.0,True,0.15,True,3,13.1
-GR00T N1.7,"edge 64x64, 51 GB/s",fp32,353.1,517.5,870.6,266.7,False,3.26,False,,76.6
-GR00T N1.7,"edge 64x64, 51 GB/s",bf16,190.1,268.0,458.1,266.7,False,1.72,False,14,63.2
-GR00T N1.7,"mid 128x128, 102 GB/s",fp32,207.3,280.7,488.0,266.7,False,1.83,False,15,64.7
-GR00T N1.7,"mid 128x128, 102 GB/s",bf16,105.4,144.8,250.2,266.7,True,0.94,True,8,48.4
-GR00T N1.7,"large 256x256, 205 GB/s",fp32,85.8,137.8,223.6,266.7,True,0.84,True,7,45.6
-GR00T N1.7,"large 256x256, 205 GB/s",bf16,44.9,73.7,118.5,266.7,True,0.44,True,4,30.8
-π0.7 minimal,"edge 64x64, 51 GB/s",fp32,7164.0,719.6,7883.6,240.0,False,32.85,False,,96.3
-π0.7 minimal,"edge 64x64, 51 GB/s",bf16,2349.8,348.4,2698.3,240.0,False,11.24,False,,90.0
-π0.7 minimal,"mid 128x128, 102 GB/s",fp32,2060.1,333.2,2393.3,240.0,False,9.97,False,,88.9
-π0.7 minimal,"mid 128x128, 102 GB/s",bf16,949.3,168.1,1117.4,240.0,False,4.66,False,,78.8
-π0.7 minimal,"large 256x256, 205 GB/s",fp32,543.5,167.8,711.3,240.0,False,2.96,False,,70.3
-π0.7 minimal,"large 256x256, 205 GB/s",bf16,350.2,90.0,440.2,240.0,False,1.83,False,,59.5
-π0.7 full context,"edge 64x64, 51 GB/s",fp32,18668.5,835.4,19503.9,240.0,False,81.27,False,,98.5
-π0.7 full context,"edge 64x64, 51 GB/s",bf16,7818.5,406.3,8224.8,240.0,False,34.27,False,,96.5
-π0.7 full context,"mid 128x128, 102 GB/s",fp32,6596.7,378.0,6974.7,240.0,False,29.06,False,,95.9
-π0.7 full context,"mid 128x128, 102 GB/s",bf16,2827.5,191.3,3018.8,240.0,False,12.58,False,,91.0
-π0.7 full context,"large 256x256, 205 GB/s",fp32,2539.1,190.1,2729.3,240.0,False,11.37,False,,90.1
-π0.7 full context,"large 256x256, 205 GB/s",bf16,1478.2,102.4,1580.6,240.0,False,6.59,False,,84.0
+model,npu,precision,s2_ms,s1_ms,latency_ms,budget_ms,meets_budget,speedup_needed,min_s,sync_frozen_pct,ok_one_npu_k2,ok_one_npu_k4,ok_one_npu_k8,ok_one_npu_k16,ok_one_npu_k24,ok_one_npu_k32,ok_two_npu_k2,ok_two_npu_k4,ok_two_npu_k8,ok_two_npu_k16,ok_two_npu_k24,ok_two_npu_k32,link_mb_s_k8
+SmolVLA,"edge 64x64, 51 GB/s",fp32,503.5,196.2,699.7,500.0,False,1.4,21,58.3,True,True,True,True,True,True,True,True,True,True,True,True,1.23
+SmolVLA,"edge 64x64, 51 GB/s",bf16,204.0,100.9,304.9,500.0,True,0.61,10,37.9,True,True,True,True,True,True,True,True,True,True,True,True,1.23
+SmolVLA,"mid 128x128, 102 GB/s",fp32,137.8,100.9,238.6,500.0,True,0.48,8,32.3,True,True,True,True,True,True,True,True,True,True,True,True,1.23
+SmolVLA,"mid 128x128, 102 GB/s",bf16,97.0,54.7,151.7,500.0,True,0.3,5,23.3,True,True,True,True,True,True,True,True,True,True,True,True,1.23
+SmolVLA,"large 256x256, 205 GB/s",fp32,80.2,55.4,135.6,500.0,True,0.27,5,21.3,True,True,True,True,True,True,True,True,True,True,True,True,1.23
+SmolVLA,"large 256x256, 205 GB/s",bf16,40.8,34.7,75.4,500.0,True,0.15,3,13.1,True,True,True,True,True,True,True,True,True,True,True,True,1.23
+GR00T N1.7,"edge 64x64, 51 GB/s",fp32,353.1,517.5,870.6,266.7,False,3.26,,76.6,False,False,False,False,False,False,False,False,False,False,False,False,0.29
+GR00T N1.7,"edge 64x64, 51 GB/s",bf16,190.1,268.0,458.1,266.7,False,1.72,14,63.2,False,False,False,False,False,False,False,False,False,False,False,False,0.29
+GR00T N1.7,"mid 128x128, 102 GB/s",fp32,207.3,280.7,488.0,266.7,False,1.83,15,64.7,False,False,False,False,False,False,False,False,False,False,False,False,0.29
+GR00T N1.7,"mid 128x128, 102 GB/s",bf16,105.4,144.8,250.2,266.7,True,0.94,8,48.4,True,True,True,True,True,True,True,True,True,True,True,True,0.29
+GR00T N1.7,"large 256x256, 205 GB/s",fp32,85.8,137.8,223.6,266.7,True,0.84,7,45.6,True,True,True,True,True,True,True,True,True,True,True,True,0.29
+GR00T N1.7,"large 256x256, 205 GB/s",bf16,44.9,73.7,118.5,266.7,True,0.44,4,30.8,True,True,True,True,True,True,True,True,True,True,True,True,0.29
+π0.5,"edge 64x64, 51 GB/s",fp32,1987.9,927.4,2915.3,500.0,False,5.83,,85.4,False,False,False,False,False,False,False,False,False,False,False,False,4.46
+π0.5,"edge 64x64, 51 GB/s",bf16,875.3,453.2,1328.6,500.0,False,2.66,,72.7,False,False,False,False,True,True,True,True,True,True,True,True,4.46
+π0.5,"mid 128x128, 102 GB/s",fp32,677.1,453.0,1130.1,500.0,False,2.26,,69.3,False,False,False,True,True,True,True,True,True,True,True,True,4.46
+π0.5,"mid 128x128, 102 GB/s",bf16,320.5,229.3,549.9,500.0,False,1.1,,52.4,True,True,True,True,True,True,True,True,True,True,True,True,4.46
+π0.5,"large 256x256, 205 GB/s",fp32,307.6,229.2,536.8,500.0,False,1.07,,51.8,True,True,True,True,True,True,True,True,True,True,True,True,4.46
+π0.5,"large 256x256, 205 GB/s",bf16,132.9,120.8,253.7,500.0,True,0.51,13,33.7,True,True,True,True,True,True,True,True,True,True,True,True,4.46
+RoboDual,"edge 64x64, 51 GB/s",fp32,44514.2,93.1,44607.3,50.0,False,892.15,,99.9,False,False,False,False,False,False,False,False,False,False,False,False,1.8
+RoboDual,"edge 64x64, 51 GB/s",bf16,22382.6,52.2,22434.8,50.0,False,448.7,,99.8,False,False,False,False,False,False,False,False,False,False,False,False,1.8
+RoboDual,"mid 128x128, 102 GB/s",fp32,22705.4,52.0,22757.4,50.0,False,455.15,,99.8,False,False,False,False,False,False,False,False,False,False,False,False,1.8
+RoboDual,"mid 128x128, 102 GB/s",bf16,11386.0,35.6,11421.7,50.0,False,228.43,,99.6,False,False,False,False,False,False,False,False,False,False,False,False,1.8
+RoboDual,"large 256x256, 205 GB/s",fp32,11216.8,37.2,11254.1,50.0,False,225.08,,99.6,False,False,False,False,False,False,False,False,False,False,False,False,1.8
+RoboDual,"large 256x256, 205 GB/s",bf16,5785.4,29.1,5814.6,50.0,False,116.29,,99.1,False,False,False,False,False,False,False,False,False,False,False,False,1.8
+TIC-VLA,"edge 64x64, 51 GB/s",fp32,18173.2,552.5,18725.7,100.0,False,187.26,,99.5,False,False,False,False,False,False,False,False,False,False,False,False,0.52
+TIC-VLA,"edge 64x64, 51 GB/s",bf16,9411.6,324.8,9736.4,100.0,False,97.36,,99.0,False,False,False,False,False,False,False,False,False,False,False,False,0.52
+TIC-VLA,"mid 128x128, 102 GB/s",fp32,8617.8,234.0,8851.8,100.0,False,88.52,,98.9,False,False,False,False,False,False,False,False,False,False,False,False,0.52
+TIC-VLA,"mid 128x128, 102 GB/s",bf16,4430.8,124.0,4554.8,100.0,False,45.55,,97.9,False,False,False,False,False,False,False,False,False,False,False,False,0.52
+TIC-VLA,"large 256x256, 205 GB/s",fp32,4397.3,109.4,4506.7,100.0,False,45.07,,97.8,False,False,False,False,False,False,False,False,False,False,False,False,0.52
+TIC-VLA,"large 256x256, 205 GB/s",bf16,2331.7,55.1,2386.8,100.0,False,23.87,,96.0,False,False,False,False,False,False,False,False,False,False,True,True,0.52
+"TIC-VLA (130 CoT tokens, no K/V pass)","edge 64x64, 51 GB/s",fp32,10257.1,552.4,10809.4,100.0,False,108.09,,99.1,False,False,False,False,False,False,False,False,False,False,False,False,0.5
+"TIC-VLA (130 CoT tokens, no K/V pass)","edge 64x64, 51 GB/s",bf16,5660.8,324.9,5985.7,100.0,False,59.86,,98.4,False,False,False,False,False,False,False,False,False,False,False,False,0.5
+"TIC-VLA (130 CoT tokens, no K/V pass)","mid 128x128, 102 GB/s",fp32,4976.7,234.0,5210.7,100.0,False,52.11,,98.1,False,False,False,False,False,False,False,False,False,False,False,False,0.5
+"TIC-VLA (130 CoT tokens, no K/V pass)","mid 128x128, 102 GB/s",bf16,2588.9,124.0,2712.9,100.0,False,27.13,,96.4,False,False,False,False,False,False,False,False,False,False,False,False,0.5
+"TIC-VLA (130 CoT tokens, no K/V pass)","large 256x256, 205 GB/s",fp32,2524.8,109.4,2634.2,100.0,False,26.34,,96.3,False,False,False,False,False,False,False,False,False,False,False,False,0.5
+"TIC-VLA (130 CoT tokens, no K/V pass)","large 256x256, 205 GB/s",bf16,1374.2,55.1,1429.3,100.0,False,14.29,,93.5,False,False,False,False,False,True,False,False,False,True,True,True,0.5

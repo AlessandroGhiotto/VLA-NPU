@@ -95,99 +95,195 @@ GR00T N1.7,"large 256x256, 205 GB/s",bf16,1.0,44.86,73.68
 GR00T N1.7,"large 256x256, 205 GB/s",bf16,1.25,43.68,71.07
 GR00T N1.7,"large 256x256, 205 GB/s",bf16,1.5,43.02,69.36
 GR00T N1.7,"large 256x256, 205 GB/s",bf16,2.0,42.2,67.23
-π0.7 minimal,"edge 64x64, 51 GB/s",fp32,0.25,8565.84,819.65
-π0.7 minimal,"edge 64x64, 51 GB/s",fp32,0.375,7815.15,758.87
-π0.7 minimal,"edge 64x64, 51 GB/s",fp32,0.5,7483.97,730.81
-π0.7 minimal,"edge 64x64, 51 GB/s",fp32,0.75,7251.44,723.18
-π0.7 minimal,"edge 64x64, 51 GB/s",fp32,1.0,7163.99,719.59
-π0.7 minimal,"edge 64x64, 51 GB/s",fp32,1.25,7163.01,717.44
-π0.7 minimal,"edge 64x64, 51 GB/s",fp32,1.5,7162.36,716.01
-π0.7 minimal,"edge 64x64, 51 GB/s",fp32,2.0,7161.54,714.21
-π0.7 minimal,"edge 64x64, 51 GB/s",bf16,0.25,6161.57,525.04
-π0.7 minimal,"edge 64x64, 51 GB/s",bf16,0.375,4274.93,423.74
-π0.7 minimal,"edge 64x64, 51 GB/s",bf16,0.5,3453.41,392.86
-π0.7 minimal,"edge 64x64, 51 GB/s",bf16,0.75,2704.92,362.47
-π0.7 minimal,"edge 64x64, 51 GB/s",bf16,1.0,2349.84,348.44
-π0.7 minimal,"edge 64x64, 51 GB/s",bf16,1.25,2178.6,346.06
-π0.7 minimal,"edge 64x64, 51 GB/s",bf16,1.5,2075.31,344.63
-π0.7 minimal,"edge 64x64, 51 GB/s",bf16,2.0,1953.6,342.83
-π0.7 minimal,"mid 128x128, 102 GB/s",fp32,0.25,2497.02,387.63
-π0.7 minimal,"mid 128x128, 102 GB/s",fp32,0.375,2258.44,358.98
-π0.7 minimal,"mid 128x128, 102 GB/s",fp32,0.5,2160.7,344.66
-π0.7 minimal,"mid 128x128, 102 GB/s",fp32,0.75,2092.2,336.82
-π0.7 minimal,"mid 128x128, 102 GB/s",fp32,1.0,2060.05,333.23
-π0.7 minimal,"mid 128x128, 102 GB/s",fp32,1.25,2051.34,331.08
-π0.7 minimal,"mid 128x128, 102 GB/s",fp32,1.5,2050.68,329.65
-π0.7 minimal,"mid 128x128, 102 GB/s",fp32,2.0,2049.87,327.85
-π0.7 minimal,"mid 128x128, 102 GB/s",bf16,0.25,1814.55,256.58
-π0.7 minimal,"mid 128x128, 102 GB/s",bf16,0.375,1339.11,204.15
-π0.7 minimal,"mid 128x128, 102 GB/s",bf16,0.5,1167.18,189.57
-π0.7 minimal,"mid 128x128, 102 GB/s",bf16,0.75,1016.76,175.25
-π0.7 minimal,"mid 128x128, 102 GB/s",bf16,1.0,949.35,168.09
-π0.7 minimal,"mid 128x128, 102 GB/s",bf16,1.25,922.4,165.6
-π0.7 minimal,"mid 128x128, 102 GB/s",bf16,1.5,909.54,164.17
-π0.7 minimal,"mid 128x128, 102 GB/s",bf16,2.0,893.46,162.38
-π0.7 minimal,"large 256x256, 205 GB/s",fp32,0.25,788.91,217.77
-π0.7 minimal,"large 256x256, 205 GB/s",fp32,0.375,636.31,194.05
-π0.7 minimal,"large 256x256, 205 GB/s",fp32,0.5,592.0,182.18
-π0.7 minimal,"large 256x256, 205 GB/s",fp32,0.75,558.99,171.34
-π0.7 minimal,"large 256x256, 205 GB/s",fp32,1.0,543.53,167.76
-π0.7 minimal,"large 256x256, 205 GB/s",fp32,1.25,534.26,165.6
-π0.7 minimal,"large 256x256, 205 GB/s",fp32,1.5,528.07,164.17
-π0.7 minimal,"large 256x256, 205 GB/s",fp32,2.0,522.89,162.38
-π0.7 minimal,"large 256x256, 205 GB/s",bf16,0.25,693.13,158.98
-π0.7 minimal,"large 256x256, 205 GB/s",bf16,0.375,507.48,119.82
-π0.7 minimal,"large 256x256, 205 GB/s",bf16,0.5,425.05,107.83
-π0.7 minimal,"large 256x256, 205 GB/s",bf16,0.75,372.31,95.96
-π0.7 minimal,"large 256x256, 205 GB/s",bf16,1.0,350.16,90.03
-π0.7 minimal,"large 256x256, 205 GB/s",bf16,1.25,339.83,86.63
-π0.7 minimal,"large 256x256, 205 GB/s",bf16,1.5,333.65,84.61
-π0.7 minimal,"large 256x256, 205 GB/s",bf16,2.0,325.92,82.82
-π0.7 full context,"edge 64x64, 51 GB/s",fp32,0.25,30941.9,987.55
-π0.7 full context,"edge 64x64, 51 GB/s",fp32,0.375,24762.55,891.92
-π0.7 full context,"edge 64x64, 51 GB/s",fp32,0.5,21716.66,846.61
-π0.7 full context,"edge 64x64, 51 GB/s",fp32,0.75,19298.43,838.98
-π0.7 full context,"edge 64x64, 51 GB/s",fp32,1.0,18668.51,835.39
-π0.7 full context,"edge 64x64, 51 GB/s",fp32,1.25,18664.77,833.24
-π0.7 full context,"edge 64x64, 51 GB/s",fp32,1.5,18662.27,831.81
-π0.7 full context,"edge 64x64, 51 GB/s",fp32,2.0,18659.15,830.01
-π0.7 full context,"edge 64x64, 51 GB/s",bf16,0.25,25845.7,661.27
-π0.7 full context,"edge 64x64, 51 GB/s",bf16,0.375,17394.33,525.12
-π0.7 full context,"edge 64x64, 51 GB/s",bf16,0.5,13264.79,476.81
-π0.7 full context,"edge 64x64, 51 GB/s",bf16,0.75,9563.55,429.0
-π0.7 full context,"edge 64x64, 51 GB/s",bf16,1.0,7818.51,406.34
-π0.7 full context,"edge 64x64, 51 GB/s",bf16,1.25,7049.45,403.96
-π0.7 full context,"edge 64x64, 51 GB/s",bf16,1.5,6741.7,402.53
-π0.7 full context,"edge 64x64, 51 GB/s",bf16,2.0,6438.26,400.73
-π0.7 full context,"mid 128x128, 102 GB/s",fp32,0.25,9373.82,448.64
-π0.7 full context,"mid 128x128, 102 GB/s",fp32,0.375,7888.9,410.21
-π0.7 full context,"mid 128x128, 102 GB/s",fp32,0.5,7276.06,391.0
-π0.7 full context,"mid 128x128, 102 GB/s",fp32,0.75,6816.51,381.61
-π0.7 full context,"mid 128x128, 102 GB/s",fp32,1.0,6596.68,378.02
-π0.7 full context,"mid 128x128, 102 GB/s",fp32,1.25,6538.77,375.87
-π0.7 full context,"mid 128x128, 102 GB/s",fp32,1.5,6536.28,374.43
-π0.7 full context,"mid 128x128, 102 GB/s",fp32,2.0,6533.16,372.64
-π0.7 full context,"mid 128x128, 102 GB/s",bf16,0.25,7730.83,301.75
-π0.7 full context,"mid 128x128, 102 GB/s",bf16,0.375,5326.65,239.54
-π0.7 full context,"mid 128x128, 102 GB/s",bf16,0.5,4260.31,220.08
-π0.7 full context,"mid 128x128, 102 GB/s",bf16,0.75,3290.61,200.86
-π0.7 full context,"mid 128x128, 102 GB/s",bf16,1.0,2827.53,191.26
-π0.7 full context,"mid 128x128, 102 GB/s",bf16,1.25,2610.02,188.0
-π0.7 full context,"mid 128x128, 102 GB/s",bf16,1.5,2514.78,186.56
-π0.7 full context,"mid 128x128, 102 GB/s",bf16,2.0,2404.86,184.77
-π0.7 full context,"large 256x256, 205 GB/s",fp32,0.25,3767.16,251.43
-π0.7 full context,"large 256x256, 205 GB/s",fp32,0.375,3127.3,221.76
-π0.7 full context,"large 256x256, 205 GB/s",fp32,0.5,2858.02,206.93
-π0.7 full context,"large 256x256, 205 GB/s",fp32,0.75,2642.1,193.74
-π0.7 full context,"large 256x256, 205 GB/s",fp32,1.0,2539.11,190.15
-π0.7 full context,"large 256x256, 205 GB/s",fp32,1.25,2477.31,188.0
-π0.7 full context,"large 256x256, 205 GB/s",fp32,1.5,2436.12,186.56
-π0.7 full context,"large 256x256, 205 GB/s",fp32,2.0,2402.45,184.77
-π0.7 full context,"large 256x256, 205 GB/s",bf16,0.25,3059.67,184.72
-π0.7 full context,"large 256x256, 205 GB/s",bf16,0.375,2239.31,139.61
-π0.7 full context,"large 256x256, 205 GB/s",bf16,0.5,1891.58,124.65
-π0.7 full context,"large 256x256, 205 GB/s",bf16,0.75,1612.85,109.82
-π0.7 full context,"large 256x256, 205 GB/s",bf16,1.0,1478.21,102.4
-π0.7 full context,"large 256x256, 205 GB/s",bf16,1.25,1411.44,98.11
-π0.7 full context,"large 256x256, 205 GB/s",bf16,1.5,1370.25,95.81
-π0.7 full context,"large 256x256, 205 GB/s",bf16,2.0,1318.75,94.01
+π0.5,"edge 64x64, 51 GB/s",fp32,0.25,3139.36,982.85
+π0.5,"edge 64x64, 51 GB/s",fp32,0.375,2361.44,955.05
+π0.5,"edge 64x64, 51 GB/s",fp32,0.5,2018.05,942.37
+π0.5,"edge 64x64, 51 GB/s",fp32,0.75,1990.86,932.26
+π0.5,"edge 64x64, 51 GB/s",fp32,1.0,1987.85,927.44
+π0.5,"edge 64x64, 51 GB/s",fp32,1.25,1987.17,924.55
+π0.5,"edge 64x64, 51 GB/s",fp32,1.5,1986.72,922.62
+π0.5,"edge 64x64, 51 GB/s",fp32,2.0,1986.15,920.22
+π0.5,"edge 64x64, 51 GB/s",bf16,0.25,2850.75,572.12
+π0.5,"edge 64x64, 51 GB/s",bf16,0.375,1938.24,490.86
+π0.5,"edge 64x64, 51 GB/s",bf16,0.5,1489.41,473.46
+π0.5,"edge 64x64, 51 GB/s",bf16,0.75,1074.37,459.56
+π0.5,"edge 64x64, 51 GB/s",bf16,1.0,875.34,453.22
+π0.5,"edge 64x64, 51 GB/s",bf16,1.25,770.3,450.09
+π0.5,"edge 64x64, 51 GB/s",bf16,1.5,701.89,448.17
+π0.5,"edge 64x64, 51 GB/s",bf16,2.0,687.95,445.76
+π0.5,"mid 128x128, 102 GB/s",fp32,0.25,930.7,502.38
+π0.5,"mid 128x128, 102 GB/s",fp32,0.375,721.6,478.83
+π0.5,"mid 128x128, 102 GB/s",fp32,0.5,687.4,467.67
+π0.5,"mid 128x128, 102 GB/s",fp32,0.75,678.88,457.8
+π0.5,"mid 128x128, 102 GB/s",fp32,1.0,677.09,452.98
+π0.5,"mid 128x128, 102 GB/s",fp32,1.25,676.41,450.09
+π0.5,"mid 128x128, 102 GB/s",fp32,1.5,675.96,448.17
+π0.5,"mid 128x128, 102 GB/s",fp32,2.0,675.39,445.76
+π0.5,"mid 128x128, 102 GB/s",bf16,0.25,830.26,316.74
+π0.5,"mid 128x128, 102 GB/s",bf16,0.375,582.36,260.23
+π0.5,"mid 128x128, 102 GB/s",bf16,0.5,464.47,246.7
+π0.5,"mid 128x128, 102 GB/s",bf16,0.75,359.71,234.92
+π0.5,"mid 128x128, 102 GB/s",bf16,1.0,320.52,229.34
+π0.5,"mid 128x128, 102 GB/s",bf16,1.25,316.97,226.33
+π0.5,"mid 128x128, 102 GB/s",bf16,1.5,315.75,224.41
+π0.5,"mid 128x128, 102 GB/s",bf16,2.0,314.86,222.0
+π0.5,"large 256x256, 205 GB/s",fp32,0.25,351.79,275.67
+π0.5,"large 256x256, 205 GB/s",fp32,0.375,326.56,254.23
+π0.5,"large 256x256, 205 GB/s",fp32,0.5,314.8,243.81
+π0.5,"large 256x256, 205 GB/s",fp32,0.75,309.58,234.04
+π0.5,"large 256x256, 205 GB/s",fp32,1.0,307.58,229.22
+π0.5,"large 256x256, 205 GB/s",fp32,1.25,306.64,226.33
+π0.5,"large 256x256, 205 GB/s",fp32,1.5,306.18,224.41
+π0.5,"large 256x256, 205 GB/s",fp32,2.0,305.61,222.0
+π0.5,"large 256x256, 205 GB/s",bf16,0.25,278.84,194.69
+π0.5,"large 256x256, 205 GB/s",bf16,0.375,203.33,149.18
+π0.5,"large 256x256, 205 GB/s",bf16,0.5,169.14,136.71
+π0.5,"large 256x256, 205 GB/s",bf16,0.75,140.15,125.99
+π0.5,"large 256x256, 205 GB/s",bf16,1.0,132.94,120.78
+π0.5,"large 256x256, 205 GB/s",bf16,1.25,131.13,117.83
+π0.5,"large 256x256, 205 GB/s",bf16,1.5,130.33,115.9
+π0.5,"large 256x256, 205 GB/s",bf16,2.0,129.33,113.49
+RoboDual,"edge 64x64, 51 GB/s",fp32,0.25,46327.57,160.2
+RoboDual,"edge 64x64, 51 GB/s",fp32,0.375,45338.36,127.01
+RoboDual,"edge 64x64, 51 GB/s",fp32,0.5,44845.75,111.98
+RoboDual,"edge 64x64, 51 GB/s",fp32,0.75,44549.48,99.03
+RoboDual,"edge 64x64, 51 GB/s",fp32,1.0,44514.22,93.08
+RoboDual,"edge 64x64, 51 GB/s",fp32,1.25,44493.91,89.7
+RoboDual,"edge 64x64, 51 GB/s",fp32,1.5,44480.37,87.46
+RoboDual,"edge 64x64, 51 GB/s",fp32,2.0,44463.45,84.65
+RoboDual,"edge 64x64, 51 GB/s",bf16,0.25,30818.29,143.19
+RoboDual,"edge 64x64, 51 GB/s",bf16,0.375,23798.78,98.42
+RoboDual,"edge 64x64, 51 GB/s",bf16,0.5,23135.48,78.73
+RoboDual,"edge 64x64, 51 GB/s",bf16,0.75,22631.52,60.46
+RoboDual,"edge 64x64, 51 GB/s",bf16,1.0,22382.61,52.21
+RoboDual,"edge 64x64, 51 GB/s",bf16,1.25,22248.47,48.19
+RoboDual,"edge 64x64, 51 GB/s",bf16,1.5,22224.83,45.64
+RoboDual,"edge 64x64, 51 GB/s",bf16,2.0,22207.2,42.66
+RoboDual,"mid 128x128, 102 GB/s",fp32,0.25,23683.45,113.91
+RoboDual,"mid 128x128, 102 GB/s",fp32,0.375,23232.36,85.74
+RoboDual,"mid 128x128, 102 GB/s",fp32,0.5,23008.82,71.86
+RoboDual,"mid 128x128, 102 GB/s",fp32,0.75,22787.34,58.58
+RoboDual,"mid 128x128, 102 GB/s",fp32,1.0,22705.44,51.98
+RoboDual,"mid 128x128, 102 GB/s",fp32,1.25,22684.38,48.07
+RoboDual,"mid 128x128, 102 GB/s",fp32,1.5,22670.34,45.66
+RoboDual,"mid 128x128, 102 GB/s",fp32,2.0,22653.39,42.78
+RoboDual,"mid 128x128, 102 GB/s",bf16,0.25,15465.18,105.69
+RoboDual,"mid 128x128, 102 GB/s",bf16,0.375,12031.84,71.94
+RoboDual,"mid 128x128, 102 GB/s",bf16,0.5,11763.31,56.71
+RoboDual,"mid 128x128, 102 GB/s",bf16,0.75,11501.88,42.57
+RoboDual,"mid 128x128, 102 GB/s",bf16,1.0,11386.02,35.63
+RoboDual,"mid 128x128, 102 GB/s",bf16,1.25,11319.5,31.62
+RoboDual,"mid 128x128, 102 GB/s",bf16,1.5,11275.27,28.99
+RoboDual,"mid 128x128, 102 GB/s",bf16,2.0,11234.33,25.69
+RoboDual,"large 256x256, 205 GB/s",fp32,0.25,12349.48,103.31
+RoboDual,"large 256x256, 205 GB/s",fp32,0.375,11838.29,73.29
+RoboDual,"large 256x256, 205 GB/s",fp32,0.5,11587.71,58.51
+RoboDual,"large 256x256, 205 GB/s",fp32,0.75,11340.39,44.28
+RoboDual,"large 256x256, 205 GB/s",fp32,1.0,11216.83,37.23
+RoboDual,"large 256x256, 205 GB/s",fp32,1.25,11142.78,33.0
+RoboDual,"large 256x256, 205 GB/s",fp32,1.5,11093.47,30.18
+RoboDual,"large 256x256, 205 GB/s",fp32,2.0,11031.83,26.7
+RoboDual,"large 256x256, 205 GB/s",bf16,0.25,8460.68,100.57
+RoboDual,"large 256x256, 205 GB/s",bf16,0.375,6439.99,67.53
+RoboDual,"large 256x256, 205 GB/s",bf16,0.5,6167.53,51.52
+RoboDual,"large 256x256, 205 GB/s",bf16,0.75,5910.73,36.51
+RoboDual,"large 256x256, 205 GB/s",bf16,1.0,5785.43,29.12
+RoboDual,"large 256x256, 205 GB/s",bf16,1.25,5711.2,24.83
+RoboDual,"large 256x256, 205 GB/s",bf16,1.5,5661.78,22.01
+RoboDual,"large 256x256, 205 GB/s",bf16,2.0,5600.0,18.48
+TIC-VLA,"edge 64x64, 51 GB/s",fp32,0.25,21300.1,763.1
+TIC-VLA,"edge 64x64, 51 GB/s",fp32,0.375,19465.69,618.28
+TIC-VLA,"edge 64x64, 51 GB/s",fp32,0.5,18712.65,562.5
+TIC-VLA,"edge 64x64, 51 GB/s",fp32,0.75,18269.34,552.83
+TIC-VLA,"edge 64x64, 51 GB/s",fp32,1.0,18173.21,552.49
+TIC-VLA,"edge 64x64, 51 GB/s",fp32,1.25,18125.07,552.29
+TIC-VLA,"edge 64x64, 51 GB/s",fp32,1.5,18092.98,552.16
+TIC-VLA,"edge 64x64, 51 GB/s",fp32,2.0,18052.87,551.99
+TIC-VLA,"edge 64x64, 51 GB/s",bf16,0.25,15913.16,684.66
+TIC-VLA,"edge 64x64, 51 GB/s",bf16,0.375,11840.26,489.51
+TIC-VLA,"edge 64x64, 51 GB/s",bf16,0.5,10668.89,409.1
+TIC-VLA,"edge 64x64, 51 GB/s",bf16,0.75,9789.29,349.62
+TIC-VLA,"edge 64x64, 51 GB/s",bf16,1.0,9411.64,324.79
+TIC-VLA,"edge 64x64, 51 GB/s",bf16,1.25,9246.47,311.88
+TIC-VLA,"edge 64x64, 51 GB/s",bf16,1.5,9158.36,305.98
+TIC-VLA,"edge 64x64, 51 GB/s",bf16,2.0,9099.13,303.94
+TIC-VLA,"mid 128x128, 102 GB/s",fp32,0.25,10141.62,289.81
+TIC-VLA,"mid 128x128, 102 GB/s",fp32,0.375,9289.07,243.49
+TIC-VLA,"mid 128x128, 102 GB/s",fp32,0.5,8989.28,235.69
+TIC-VLA,"mid 128x128, 102 GB/s",fp32,0.75,8739.85,234.37
+TIC-VLA,"mid 128x128, 102 GB/s",fp32,1.0,8617.76,234.03
+TIC-VLA,"mid 128x128, 102 GB/s",fp32,1.25,8544.51,233.83
+TIC-VLA,"mid 128x128, 102 GB/s",fp32,1.5,8502.98,233.7
+TIC-VLA,"mid 128x128, 102 GB/s",fp32,2.0,8462.87,233.53
+TIC-VLA,"mid 128x128, 102 GB/s",bf16,0.25,7709.41,265.93
+TIC-VLA,"mid 128x128, 102 GB/s",bf16,0.375,5614.71,178.52
+TIC-VLA,"mid 128x128, 102 GB/s",bf16,0.5,5024.29,143.92
+TIC-VLA,"mid 128x128, 102 GB/s",bf16,0.75,4595.63,126.43
+TIC-VLA,"mid 128x128, 102 GB/s",bf16,1.0,4430.78,124.0
+TIC-VLA,"mid 128x128, 102 GB/s",bf16,1.25,4345.6,123.47
+TIC-VLA,"mid 128x128, 102 GB/s",bf16,1.5,4294.6,123.34
+TIC-VLA,"mid 128x128, 102 GB/s",bf16,2.0,4233.55,123.17
+TIC-VLA,"large 256x256, 205 GB/s",fp32,0.25,5613.6,127.38
+TIC-VLA,"large 256x256, 205 GB/s",fp32,0.375,5020.15,113.66
+TIC-VLA,"large 256x256, 205 GB/s",fp32,0.5,4757.11,110.81
+TIC-VLA,"large 256x256, 205 GB/s",fp32,0.75,4515.57,109.78
+TIC-VLA,"large 256x256, 205 GB/s",fp32,1.0,4397.29,109.44
+TIC-VLA,"large 256x256, 205 GB/s",fp32,1.25,4326.33,109.24
+TIC-VLA,"large 256x256, 205 GB/s",fp32,1.5,4279.02,109.11
+TIC-VLA,"large 256x256, 205 GB/s",fp32,2.0,4219.88,108.94
+TIC-VLA,"large 256x256, 205 GB/s",bf16,0.25,4687.79,121.71
+TIC-VLA,"large 256x256, 205 GB/s",bf16,0.375,3194.81,81.7
+TIC-VLA,"large 256x256, 205 GB/s",bf16,0.5,2762.83,63.6
+TIC-VLA,"large 256x256, 205 GB/s",bf16,0.75,2463.21,56.51
+TIC-VLA,"large 256x256, 205 GB/s",bf16,1.0,2331.69,55.09
+TIC-VLA,"large 256x256, 205 GB/s",bf16,1.25,2258.23,54.71
+TIC-VLA,"large 256x256, 205 GB/s",bf16,1.5,2210.92,54.57
+TIC-VLA,"large 256x256, 205 GB/s",bf16,2.0,2151.78,54.41
+"TIC-VLA (130 CoT tokens, no K/V pass)","edge 64x64, 51 GB/s",fp32,0.25,11987.18,762.98
+"TIC-VLA (130 CoT tokens, no K/V pass)","edge 64x64, 51 GB/s",fp32,0.375,10949.62,618.16
+"TIC-VLA (130 CoT tokens, no K/V pass)","edge 64x64, 51 GB/s",fp32,0.5,10526.36,562.38
+"TIC-VLA (130 CoT tokens, no K/V pass)","edge 64x64, 51 GB/s",fp32,0.75,10322.1,552.7
+"TIC-VLA (130 CoT tokens, no K/V pass)","edge 64x64, 51 GB/s",fp32,1.0,10257.05,552.37
+"TIC-VLA (130 CoT tokens, no K/V pass)","edge 64x64, 51 GB/s",fp32,1.25,10225.83,552.17
+"TIC-VLA (130 CoT tokens, no K/V pass)","edge 64x64, 51 GB/s",fp32,1.5,10205.02,552.04
+"TIC-VLA (130 CoT tokens, no K/V pass)","edge 64x64, 51 GB/s",fp32,2.0,10179.0,551.87
+"TIC-VLA (130 CoT tokens, no K/V pass)","edge 64x64, 51 GB/s",bf16,0.25,8956.18,684.5
+"TIC-VLA (130 CoT tokens, no K/V pass)","edge 64x64, 51 GB/s",bf16,0.375,6786.07,489.4
+"TIC-VLA (130 CoT tokens, no K/V pass)","edge 64x64, 51 GB/s",bf16,0.5,6257.04,409.01
+"TIC-VLA (130 CoT tokens, no K/V pass)","edge 64x64, 51 GB/s",bf16,0.75,5842.11,349.55
+"TIC-VLA (130 CoT tokens, no K/V pass)","edge 64x64, 51 GB/s",bf16,1.0,5660.81,324.86
+"TIC-VLA (130 CoT tokens, no K/V pass)","edge 64x64, 51 GB/s",bf16,1.25,5559.48,311.94
+"TIC-VLA (130 CoT tokens, no K/V pass)","edge 64x64, 51 GB/s",bf16,1.5,5502.77,306.04
+"TIC-VLA (130 CoT tokens, no K/V pass)","edge 64x64, 51 GB/s",bf16,2.0,5462.74,304.0
+"TIC-VLA (130 CoT tokens, no K/V pass)","mid 128x128, 102 GB/s",fp32,0.25,5913.5,289.76
+"TIC-VLA (130 CoT tokens, no K/V pass)","mid 128x128, 102 GB/s",fp32,0.375,5403.7,243.44
+"TIC-VLA (130 CoT tokens, no K/V pass)","mid 128x128, 102 GB/s",fp32,0.5,5216.84,235.64
+"TIC-VLA (130 CoT tokens, no K/V pass)","mid 128x128, 102 GB/s",fp32,0.75,5055.87,234.31
+"TIC-VLA (130 CoT tokens, no K/V pass)","mid 128x128, 102 GB/s",fp32,1.0,4976.7,233.98
+"TIC-VLA (130 CoT tokens, no K/V pass)","mid 128x128, 102 GB/s",fp32,1.25,4929.19,233.78
+"TIC-VLA (130 CoT tokens, no K/V pass)","mid 128x128, 102 GB/s",fp32,1.5,4900.91,233.65
+"TIC-VLA (130 CoT tokens, no K/V pass)","mid 128x128, 102 GB/s",fp32,2.0,4874.89,233.48
+"TIC-VLA (130 CoT tokens, no K/V pass)","mid 128x128, 102 GB/s",bf16,0.25,4486.69,265.91
+"TIC-VLA (130 CoT tokens, no K/V pass)","mid 128x128, 102 GB/s",bf16,0.375,3255.86,178.51
+"TIC-VLA (130 CoT tokens, no K/V pass)","mid 128x128, 102 GB/s",bf16,0.5,2919.86,143.91
+"TIC-VLA (130 CoT tokens, no K/V pass)","mid 128x128, 102 GB/s",bf16,0.75,2679.74,126.4
+"TIC-VLA (130 CoT tokens, no K/V pass)","mid 128x128, 102 GB/s",bf16,1.0,2588.93,123.97
+"TIC-VLA (130 CoT tokens, no K/V pass)","mid 128x128, 102 GB/s",bf16,1.25,2538.15,123.44
+"TIC-VLA (130 CoT tokens, no K/V pass)","mid 128x128, 102 GB/s",bf16,1.5,2505.97,123.31
+"TIC-VLA (130 CoT tokens, no K/V pass)","mid 128x128, 102 GB/s",bf16,2.0,2466.38,123.14
+"TIC-VLA (130 CoT tokens, no K/V pass)","large 256x256, 205 GB/s",fp32,0.25,3300.84,127.36
+"TIC-VLA (130 CoT tokens, no K/V pass)","large 256x256, 205 GB/s",fp32,0.375,2925.87,113.64
+"TIC-VLA (130 CoT tokens, no K/V pass)","large 256x256, 205 GB/s",fp32,0.5,2757.77,110.79
+"TIC-VLA (130 CoT tokens, no K/V pass)","large 256x256, 205 GB/s",fp32,0.75,2601.52,109.75
+"TIC-VLA (130 CoT tokens, no K/V pass)","large 256x256, 205 GB/s",fp32,1.0,2524.82,109.42
+"TIC-VLA (130 CoT tokens, no K/V pass)","large 256x256, 205 GB/s",fp32,1.25,2478.8,109.22
+"TIC-VLA (130 CoT tokens, no K/V pass)","large 256x256, 205 GB/s",fp32,1.5,2448.12,109.08
+"TIC-VLA (130 CoT tokens, no K/V pass)","large 256x256, 205 GB/s",fp32,2.0,2409.77,108.92
+"TIC-VLA (130 CoT tokens, no K/V pass)","large 256x256, 205 GB/s",bf16,0.25,2811.76,121.71
+"TIC-VLA (130 CoT tokens, no K/V pass)","large 256x256, 205 GB/s",bf16,0.375,1906.49,81.69
+"TIC-VLA (130 CoT tokens, no K/V pass)","large 256x256, 205 GB/s",bf16,0.5,1647.12,63.59
+"TIC-VLA (130 CoT tokens, no K/V pass)","large 256x256, 205 GB/s",bf16,0.75,1458.26,56.5
+"TIC-VLA (130 CoT tokens, no K/V pass)","large 256x256, 205 GB/s",bf16,1.0,1374.21,55.08
+"TIC-VLA (130 CoT tokens, no K/V pass)","large 256x256, 205 GB/s",bf16,1.25,1326.77,54.69
+"TIC-VLA (130 CoT tokens, no K/V pass)","large 256x256, 205 GB/s",bf16,1.5,1296.09,54.56
+"TIC-VLA (130 CoT tokens, no K/V pass)","large 256x256, 205 GB/s",bf16,2.0,1257.74,54.39

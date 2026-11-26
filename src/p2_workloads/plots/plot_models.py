@@ -23,13 +23,21 @@ import style as S  # noqa: E402
 
 S.OUT = S.REPO / "figures" / "plots" / "p2"
 WORK = S.RESULTS / "p2_workloads"
-MODELS = ["SmolVLA", "GR00T N1.7", "π0.7"]
-ALL = MODELS + ["π0.7 minimal"]                                      # panels of timeline, time, traffic
-KEY = {"SmolVLA": "smolvla", "GR00T N1.7": "groot", "π0.7": "pi07", "π0.7 minimal": "pi07_min"}
-TITLE = {"π0.7": "π0.7 full context", "π0.7 minimal": "π0.7 minimal context"}
-STAGE_COLOR = {**S.STAGE_COLOR, "adapter": S.STAGE_COLOR["connector"]}
+MODELS = ["SmolVLA", "GR00T N1.7", "π0.5", "RoboDual", "TIC-VLA", "TIC-VLA (130 CoT tokens, no K/V pass)"]
+ALL = MODELS                                                         # panels of timeline, time, traffic
+KEY = {"SmolVLA": "smolvla", "GR00T N1.7": "groot", "π0.5": "pi05", "RoboDual": "robodual", "TIC-VLA": "ticvla",
+       "TIC-VLA (130 CoT tokens, no K/V pass)": "ticvla_lean"}
+TITLE = {}
+STAGE_COLOR = {**S.STAGE_COLOR, "adapter": S.STAGE_COLOR["connector"],
+               "gen_vision": S.STAGE_COLOR["vision"], "gen_prefix": S.STAGE_COLOR["prefix"],
+               "gen_decode": "#e87ba4", "spec_encode": "#8c8c8c", "spec_denoise": S.STAGE_COLOR["denoise"],
+               "decode": "#e87ba4", "kv_forward": "#8e6bd1", "policy_encode": "#8c8c8c",
+               "policy": S.STAGE_COLOR["denoise"]}
 STAGE_NAME = {"vision": "vision", "connector": "connector", "prefix": "VLM prefix", "adapter": "VL adapter",
-              "denoise": "action expert"}
+              "denoise": "action expert", "gen_vision": "generalist vision", "gen_prefix": "generalist prefill",
+              "gen_decode": "generalist decode", "spec_encode": "specialist encoder",
+              "spec_denoise": "specialist denoise", "decode": "VLM decode", "kv_forward": "VLM K/V pass",
+              "policy_encode": "policy encoder", "policy": "policy"}
 TIME = [("array_ms", "array busy"), ("vector_ms", "vector unit"), ("exposed_ms", "waiting on DRAM"),
         ("lat_ms", "kernel start-up")]
 TIME_COLOR = ["#2a78d6", "#e87ba4", "#eda100", S.MUTED]
@@ -48,7 +56,7 @@ def label(r):
 
 
 def roofline(stages):
-    fig, axes = plt.subplots(1, 3, figsize=(11, 3.6), sharey=True)
+    fig, axes = plt.subplots(1, len(MODELS), figsize=(20, 3.6), sharey=True)
     x = [1, PEAK_TFLOPS * 1e3 / BW, 3e3]                               # roof with its ridge point (160 FLOP/B)
     for ax, model in zip(axes, MODELS):
         ax.plot(x, [min(PEAK_TFLOPS, BW * v / 1e3) for v in x], color=S.INK2, lw=1)
@@ -76,7 +84,8 @@ def roofline(stages):
 
 
 def classes(cls_rows):
-    fig, axes = plt.subplots(3, 1, figsize=(12, 5.4), gridspec_kw={"hspace": 0.95, "height_ratios": [4, 4, 3.6]})
+    fig, axes = plt.subplots(len(MODELS), 1, figsize=(12, 11),
+                             gridspec_kw={"hspace": 0.95, "height_ratios": [4, 4, 3.6, 5, 6, 5]})
     for ax, model in zip(axes, MODELS):
         rs = [r for r in cls_rows if r["model"] == model]
         stages = list(dict.fromkeys(r["stage"] for r in rs))
@@ -117,7 +126,7 @@ def classes(cls_rows):
 
 
 def timeline():
-    fig, axes = plt.subplots(len(ALL), 1, figsize=(10, 4.4), gridspec_kw={"hspace": 1.6})
+    fig, axes = plt.subplots(len(ALL), 1, figsize=(10, 10), gridspec_kw={"hspace": 2.1})
     for ax, model in zip(axes, ALL):
         meta = {r["stage"]: r for r in rows("analysis_stages.csv") if r["model"] == model}
         ks = S.read(f"p2_workloads/{KEY[model]}/timeline.csv")
@@ -125,45 +134,53 @@ def timeline():
         for k in ks:
             by_stage[k["stage"]].append(k)
         groups = []                                                 # (label, [kernel lists]) in execution order
-        if "connector" in by_stage:                                 # SmolVLA: vision + connector per camera
-            groups.append((f"vision + connector ×{int(meta['vision']['per_chunk'])}",
-                           [by_stage["vision"] + by_stage["connector"]] * int(meta["vision"]["per_chunk"])))
-        else:
-            groups.append((f"vision ×{int(meta['vision']['per_chunk'])}",
-                           [by_stage["vision"]] * int(meta["vision"]["per_chunk"])))
-        groups.append(("VLM prefix", [by_stage["prefix"]]))
-        if "adapter" in by_stage:
-            groups.append(("adapter", [by_stage["adapter"]]))
-        groups.append((f"action expert ×{int(meta['denoise']['per_chunk'])}",
-                       [by_stage["denoise"]] * int(meta["denoise"]["per_chunk"])))
-        t, marks = 0.0, []
+        for st in meta:                                             # stages.json order = execution order
+            n = int(meta[st]["per_chunk"])
+            if st == "connector":
+                continue                                            # drawn with the vision stage
+            if st == "vision" and "connector" in by_stage:          # SmolVLA: vision + connector per camera
+                groups.append((f"vision + connector ×{n}", [by_stage["vision"] + by_stage["connector"]] * n))
+            else:
+                groups.append((f"{STAGE_NAME[st]}" + (f" ×{n}" if n > 1 else ""), [by_stage[st]] * n))
+        t = 0.0
+        segs = defaultdict(list)                                    # class -> [(start, width)]
+        marks = []
         for lab, reps in groups:
             start = t
             for kl in reps:
                 for k in kl:
                     d = int(k["cycles"]) / 1e6
-                    ax.barh(0, d, left=t, height=0.8, color=S.CLASS_COLOR[k["class"]], linewidth=0)
+                    segs[k["class"]].append((t, d))
                     t += d
             marks.append((start, t, lab))
+        for cl, sg in segs.items():
+            ax.broken_barh(sg, (-0.4, 0.8), facecolors=S.CLASS_COLOR[cl], linewidth=0)
+        level = 0
         for a, b, lab in marks:
             ax.axvline(a, color=S.INK, lw=0.8)
-            if lab != "adapter" or (b - a) / t > 0.05:
+            if (b - a) / t > 0.04:
                 ax.text((a + b) / 2, 0.55, lab, ha="center", va="bottom", fontsize=7, color=S.INK2)
+            else:                                                   # narrow stage: staggered label above the bar
+                right = a / t > 0.85
+                ax.annotate(lab, (a, 0.45), xytext=(-2 if right else 2, 18 + 11 * (level % 3)),
+                            textcoords="offset points", ha="right" if right else "left", va="bottom", fontsize=6,
+                            color=S.INK2, arrowprops=dict(arrowstyle="-", color=S.MUTED, lw=0.5))
+                level += 1
         ax.set_xlim(0, t)
         ax.set_ylim(-0.45, 0.45)
         ax.set_yticks([])
         ax.grid(False)
         ax.spines["left"].set_visible(False)
-        ax.set_title(f"{TITLE.get(model, model)}: {t:,.0f} ms", loc="left", pad=14)
+        ax.set_title(f"{TITLE.get(model, model)}: {t:,.0f} ms", loc="left", pad=44)
     axes[-1].set_xlabel("time (ms)")
     handles = [plt.Rectangle((0, 0), 1, 1, color=S.CLASS_COLOR[c]) for c in S.CLASSES]
     fig.legend(handles, [S.CLASS_LABEL[c].replace(" (vision)", "") for c in S.CLASSES], ncol=5,
-               loc="lower center", bbox_to_anchor=(0.5, -0.12), fontsize=7.5)
+               loc="lower center", bbox_to_anchor=(0.5, -0.04), fontsize=7.5)
     S.save(fig, "models_timeline")
 
 
 def stacked_panels(stages, parts, colors, ref, xlabel, name, title):
-    fig, axes = plt.subplots(1, len(ALL), figsize=(13, 2.9), gridspec_kw={"wspace": 0.5})
+    fig, axes = plt.subplots(1, len(ALL), figsize=(21, 2.9), gridspec_kw={"wspace": 0.6})
     for ax, model in zip(axes, ALL):
         rs = [r for r in stages if r["model"] == model]
         xmax = 0

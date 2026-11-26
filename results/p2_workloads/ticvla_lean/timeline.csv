@@ -1,0 +1,1961 @@
+stage,kernel,class,cycles
+vision,0,GEMM (linear layers),632581
+vision,1,"other vector (norms, RoPE, act., copies)",249356
+vision,2,"other vector (norms, RoPE, act., copies)",249357
+vision,3,"other vector (norms, RoPE, act., copies)",496643
+vision,4,GEMM (linear layers),1434288
+vision,5,"attention matmul (QK^T, PV)",3481566
+vision,6,attention softmax,1980601
+vision,7,attention softmax,1980601
+vision,8,attention softmax,3958891
+vision,9,"attention matmul (QK^T, PV)",1845022
+vision,10,"other vector (norms, RoPE, act., copies)",249356
+vision,11,GEMM (linear layers),616016
+vision,12,"other vector (norms, RoPE, act., copies)",249477
+vision,13,"other vector (norms, RoPE, act., copies)",496763
+vision,14,GEMM (linear layers),2457127
+vision,15,"other vector (norms, RoPE, act., copies)",990491
+vision,16,GEMM (linear layers),2149976
+vision,17,"other vector (norms, RoPE, act., copies)",249477
+vision,18,"other vector (norms, RoPE, act., copies)",496763
+vision,19,GEMM (linear layers),1434288
+vision,20,"attention matmul (QK^T, PV)",3481566
+vision,21,attention softmax,1980601
+vision,22,attention softmax,1980601
+vision,23,attention softmax,3958891
+vision,24,"attention matmul (QK^T, PV)",1845022
+vision,25,"other vector (norms, RoPE, act., copies)",249356
+vision,26,GEMM (linear layers),616016
+vision,27,"other vector (norms, RoPE, act., copies)",249477
+vision,28,"other vector (norms, RoPE, act., copies)",496763
+vision,29,GEMM (linear layers),2457127
+vision,30,"other vector (norms, RoPE, act., copies)",990491
+vision,31,GEMM (linear layers),2149976
+vision,32,"other vector (norms, RoPE, act., copies)",249477
+vision,33,"other vector (norms, RoPE, act., copies)",496763
+vision,34,GEMM (linear layers),1434288
+vision,35,"attention matmul (QK^T, PV)",3481566
+vision,36,attention softmax,1980601
+vision,37,attention softmax,1980601
+vision,38,attention softmax,3958891
+vision,39,"attention matmul (QK^T, PV)",1845022
+vision,40,"other vector (norms, RoPE, act., copies)",249356
+vision,41,GEMM (linear layers),616016
+vision,42,"other vector (norms, RoPE, act., copies)",249477
+vision,43,"other vector (norms, RoPE, act., copies)",496763
+vision,44,GEMM (linear layers),2457127
+vision,45,"other vector (norms, RoPE, act., copies)",990491
+vision,46,GEMM (linear layers),2149976
+vision,47,"other vector (norms, RoPE, act., copies)",249477
+vision,48,"other vector (norms, RoPE, act., copies)",496763
+vision,49,GEMM (linear layers),1434288
+vision,50,"attention matmul (QK^T, PV)",3481566
+vision,51,attention softmax,1980601
+vision,52,attention softmax,1980601
+vision,53,attention softmax,3958891
+vision,54,"attention matmul (QK^T, PV)",1845022
+vision,55,"other vector (norms, RoPE, act., copies)",249356
+vision,56,GEMM (linear layers),616016
+vision,57,"other vector (norms, RoPE, act., copies)",249477
+vision,58,"other vector (norms, RoPE, act., copies)",496763
+vision,59,GEMM (linear layers),2457127
+vision,60,"other vector (norms, RoPE, act., copies)",990491
+vision,61,GEMM (linear layers),2149976
+vision,62,"other vector (norms, RoPE, act., copies)",249477
+vision,63,"other vector (norms, RoPE, act., copies)",496763
+vision,64,GEMM (linear layers),1434288
+vision,65,"attention matmul (QK^T, PV)",3481566
+vision,66,attention softmax,1980601
+vision,67,attention softmax,1980601
+vision,68,attention softmax,3958891
+vision,69,"attention matmul (QK^T, PV)",1845022
+vision,70,"other vector (norms, RoPE, act., copies)",249356
+vision,71,GEMM (linear layers),616016
+vision,72,"other vector (norms, RoPE, act., copies)",249477
+vision,73,"other vector (norms, RoPE, act., copies)",496763
+vision,74,GEMM (linear layers),2457127
+vision,75,"other vector (norms, RoPE, act., copies)",990491
+vision,76,GEMM (linear layers),2149976
+vision,77,"other vector (norms, RoPE, act., copies)",249477
+vision,78,"other vector (norms, RoPE, act., copies)",496763
+vision,79,GEMM (linear layers),1434288
+vision,80,"attention matmul (QK^T, PV)",3481566
+vision,81,attention softmax,1980601
+vision,82,attention softmax,1980601
+vision,83,attention softmax,3958891
+vision,84,"attention matmul (QK^T, PV)",1845022
+vision,85,"other vector (norms, RoPE, act., copies)",249356
+vision,86,GEMM (linear layers),616016
+vision,87,"other vector (norms, RoPE, act., copies)",249477
+vision,88,"other vector (norms, RoPE, act., copies)",496763
+vision,89,GEMM (linear layers),2457127
+vision,90,"other vector (norms, RoPE, act., copies)",990491
+vision,91,GEMM (linear layers),2149976
+vision,92,"other vector (norms, RoPE, act., copies)",249477
+vision,93,"other vector (norms, RoPE, act., copies)",496763
+vision,94,GEMM (linear layers),1434288
+vision,95,"attention matmul (QK^T, PV)",3481566
+vision,96,attention softmax,1980601
+vision,97,attention softmax,1980601
+vision,98,attention softmax,3958891
+vision,99,"attention matmul (QK^T, PV)",1845022
+vision,100,"other vector (norms, RoPE, act., copies)",249356
+vision,101,GEMM (linear layers),616016
+vision,102,"other vector (norms, RoPE, act., copies)",249477
+vision,103,"other vector (norms, RoPE, act., copies)",496763
+vision,104,GEMM (linear layers),2457127
+vision,105,"other vector (norms, RoPE, act., copies)",990491
+vision,106,GEMM (linear layers),2149976
+vision,107,"other vector (norms, RoPE, act., copies)",249477
+vision,108,"other vector (norms, RoPE, act., copies)",496763
+vision,109,GEMM (linear layers),1434288
+vision,110,"attention matmul (QK^T, PV)",3481566
+vision,111,attention softmax,1980601
+vision,112,attention softmax,1980601
+vision,113,attention softmax,3958891
+vision,114,"attention matmul (QK^T, PV)",1845022
+vision,115,"other vector (norms, RoPE, act., copies)",249356
+vision,116,GEMM (linear layers),616016
+vision,117,"other vector (norms, RoPE, act., copies)",249477
+vision,118,"other vector (norms, RoPE, act., copies)",496763
+vision,119,GEMM (linear layers),2457127
+vision,120,"other vector (norms, RoPE, act., copies)",990491
+vision,121,GEMM (linear layers),2149976
+vision,122,"other vector (norms, RoPE, act., copies)",249477
+vision,123,"other vector (norms, RoPE, act., copies)",496763
+vision,124,GEMM (linear layers),1434288
+vision,125,"attention matmul (QK^T, PV)",3481566
+vision,126,attention softmax,1980601
+vision,127,attention softmax,1980601
+vision,128,attention softmax,3958891
+vision,129,"attention matmul (QK^T, PV)",1845022
+vision,130,"other vector (norms, RoPE, act., copies)",249356
+vision,131,GEMM (linear layers),616016
+vision,132,"other vector (norms, RoPE, act., copies)",249477
+vision,133,"other vector (norms, RoPE, act., copies)",496763
+vision,134,GEMM (linear layers),2457127
+vision,135,"other vector (norms, RoPE, act., copies)",990491
+vision,136,GEMM (linear layers),2149976
+vision,137,"other vector (norms, RoPE, act., copies)",249477
+vision,138,"other vector (norms, RoPE, act., copies)",496763
+vision,139,GEMM (linear layers),1434288
+vision,140,"attention matmul (QK^T, PV)",3481566
+vision,141,attention softmax,1980601
+vision,142,attention softmax,1980601
+vision,143,attention softmax,3958891
+vision,144,"attention matmul (QK^T, PV)",1845022
+vision,145,"other vector (norms, RoPE, act., copies)",249356
+vision,146,GEMM (linear layers),616016
+vision,147,"other vector (norms, RoPE, act., copies)",249477
+vision,148,"other vector (norms, RoPE, act., copies)",496763
+vision,149,GEMM (linear layers),2457127
+vision,150,"other vector (norms, RoPE, act., copies)",990491
+vision,151,GEMM (linear layers),2149976
+vision,152,"other vector (norms, RoPE, act., copies)",249477
+vision,153,"other vector (norms, RoPE, act., copies)",496763
+vision,154,GEMM (linear layers),1434288
+vision,155,"attention matmul (QK^T, PV)",3481566
+vision,156,attention softmax,1980601
+vision,157,attention softmax,1980601
+vision,158,attention softmax,3958891
+vision,159,"attention matmul (QK^T, PV)",1845022
+vision,160,"other vector (norms, RoPE, act., copies)",249356
+vision,161,GEMM (linear layers),616016
+vision,162,"other vector (norms, RoPE, act., copies)",249477
+vision,163,"other vector (norms, RoPE, act., copies)",496763
+vision,164,GEMM (linear layers),2457127
+vision,165,"other vector (norms, RoPE, act., copies)",990491
+vision,166,GEMM (linear layers),2149976
+vision,167,"other vector (norms, RoPE, act., copies)",249477
+vision,168,"other vector (norms, RoPE, act., copies)",496763
+vision,169,GEMM (linear layers),1434288
+vision,170,"attention matmul (QK^T, PV)",3481566
+vision,171,attention softmax,1980601
+vision,172,attention softmax,1980601
+vision,173,attention softmax,3958891
+vision,174,"attention matmul (QK^T, PV)",1845022
+vision,175,"other vector (norms, RoPE, act., copies)",249356
+vision,176,GEMM (linear layers),616016
+vision,177,"other vector (norms, RoPE, act., copies)",249477
+vision,178,"other vector (norms, RoPE, act., copies)",496763
+vision,179,GEMM (linear layers),2457127
+vision,180,"other vector (norms, RoPE, act., copies)",990491
+vision,181,GEMM (linear layers),2149976
+vision,182,"other vector (norms, RoPE, act., copies)",249477
+vision,183,"other vector (norms, RoPE, act., copies)",496763
+vision,184,GEMM (linear layers),1434288
+vision,185,"attention matmul (QK^T, PV)",3481566
+vision,186,attention softmax,1980601
+vision,187,attention softmax,1980601
+vision,188,attention softmax,3958891
+vision,189,"attention matmul (QK^T, PV)",1845022
+vision,190,"other vector (norms, RoPE, act., copies)",249356
+vision,191,GEMM (linear layers),616016
+vision,192,"other vector (norms, RoPE, act., copies)",249477
+vision,193,"other vector (norms, RoPE, act., copies)",496763
+vision,194,GEMM (linear layers),2457127
+vision,195,"other vector (norms, RoPE, act., copies)",990491
+vision,196,GEMM (linear layers),2149976
+vision,197,"other vector (norms, RoPE, act., copies)",249477
+vision,198,"other vector (norms, RoPE, act., copies)",496763
+vision,199,GEMM (linear layers),1434288
+vision,200,"attention matmul (QK^T, PV)",3481566
+vision,201,attention softmax,1980601
+vision,202,attention softmax,1980601
+vision,203,attention softmax,3958891
+vision,204,"attention matmul (QK^T, PV)",1845022
+vision,205,"other vector (norms, RoPE, act., copies)",249356
+vision,206,GEMM (linear layers),616016
+vision,207,"other vector (norms, RoPE, act., copies)",249477
+vision,208,"other vector (norms, RoPE, act., copies)",496763
+vision,209,GEMM (linear layers),2457127
+vision,210,"other vector (norms, RoPE, act., copies)",990491
+vision,211,GEMM (linear layers),2149976
+vision,212,"other vector (norms, RoPE, act., copies)",249477
+vision,213,"other vector (norms, RoPE, act., copies)",496763
+vision,214,GEMM (linear layers),1434288
+vision,215,"attention matmul (QK^T, PV)",3481566
+vision,216,attention softmax,1980601
+vision,217,attention softmax,1980601
+vision,218,attention softmax,3958891
+vision,219,"attention matmul (QK^T, PV)",1845022
+vision,220,"other vector (norms, RoPE, act., copies)",249356
+vision,221,GEMM (linear layers),616016
+vision,222,"other vector (norms, RoPE, act., copies)",249477
+vision,223,"other vector (norms, RoPE, act., copies)",496763
+vision,224,GEMM (linear layers),2457127
+vision,225,"other vector (norms, RoPE, act., copies)",990491
+vision,226,GEMM (linear layers),2149976
+vision,227,"other vector (norms, RoPE, act., copies)",249477
+vision,228,"other vector (norms, RoPE, act., copies)",496763
+vision,229,GEMM (linear layers),1434288
+vision,230,"attention matmul (QK^T, PV)",3481566
+vision,231,attention softmax,1980601
+vision,232,attention softmax,1980601
+vision,233,attention softmax,3958891
+vision,234,"attention matmul (QK^T, PV)",1845022
+vision,235,"other vector (norms, RoPE, act., copies)",249356
+vision,236,GEMM (linear layers),616016
+vision,237,"other vector (norms, RoPE, act., copies)",249477
+vision,238,"other vector (norms, RoPE, act., copies)",496763
+vision,239,GEMM (linear layers),2457127
+vision,240,"other vector (norms, RoPE, act., copies)",990491
+vision,241,GEMM (linear layers),2149976
+vision,242,"other vector (norms, RoPE, act., copies)",249477
+vision,243,"other vector (norms, RoPE, act., copies)",496763
+vision,244,GEMM (linear layers),1434288
+vision,245,"attention matmul (QK^T, PV)",3481566
+vision,246,attention softmax,1980601
+vision,247,attention softmax,1980601
+vision,248,attention softmax,3958891
+vision,249,"attention matmul (QK^T, PV)",1845022
+vision,250,"other vector (norms, RoPE, act., copies)",249356
+vision,251,GEMM (linear layers),616016
+vision,252,"other vector (norms, RoPE, act., copies)",249477
+vision,253,"other vector (norms, RoPE, act., copies)",496763
+vision,254,GEMM (linear layers),2457127
+vision,255,"other vector (norms, RoPE, act., copies)",990491
+vision,256,GEMM (linear layers),2149976
+vision,257,"other vector (norms, RoPE, act., copies)",249477
+vision,258,"other vector (norms, RoPE, act., copies)",496763
+vision,259,GEMM (linear layers),1434288
+vision,260,"attention matmul (QK^T, PV)",3481566
+vision,261,attention softmax,1980601
+vision,262,attention softmax,1980601
+vision,263,attention softmax,3958891
+vision,264,"attention matmul (QK^T, PV)",1845022
+vision,265,"other vector (norms, RoPE, act., copies)",249356
+vision,266,GEMM (linear layers),616016
+vision,267,"other vector (norms, RoPE, act., copies)",249477
+vision,268,"other vector (norms, RoPE, act., copies)",496763
+vision,269,GEMM (linear layers),2457127
+vision,270,"other vector (norms, RoPE, act., copies)",990491
+vision,271,GEMM (linear layers),2149976
+vision,272,"other vector (norms, RoPE, act., copies)",249477
+vision,273,"other vector (norms, RoPE, act., copies)",496763
+vision,274,GEMM (linear layers),1434288
+vision,275,"attention matmul (QK^T, PV)",3481566
+vision,276,attention softmax,1980601
+vision,277,attention softmax,1980601
+vision,278,attention softmax,3958891
+vision,279,"attention matmul (QK^T, PV)",1845022
+vision,280,"other vector (norms, RoPE, act., copies)",249356
+vision,281,GEMM (linear layers),616016
+vision,282,"other vector (norms, RoPE, act., copies)",249477
+vision,283,"other vector (norms, RoPE, act., copies)",496763
+vision,284,GEMM (linear layers),2457127
+vision,285,"other vector (norms, RoPE, act., copies)",990491
+vision,286,GEMM (linear layers),2149976
+vision,287,"other vector (norms, RoPE, act., copies)",249477
+vision,288,"other vector (norms, RoPE, act., copies)",496763
+vision,289,GEMM (linear layers),1434288
+vision,290,"attention matmul (QK^T, PV)",3481566
+vision,291,attention softmax,1980601
+vision,292,attention softmax,1980601
+vision,293,attention softmax,3958891
+vision,294,"attention matmul (QK^T, PV)",1845022
+vision,295,"other vector (norms, RoPE, act., copies)",249356
+vision,296,GEMM (linear layers),616016
+vision,297,"other vector (norms, RoPE, act., copies)",249477
+vision,298,"other vector (norms, RoPE, act., copies)",496763
+vision,299,GEMM (linear layers),2457127
+vision,300,"other vector (norms, RoPE, act., copies)",990491
+vision,301,GEMM (linear layers),2149976
+vision,302,"other vector (norms, RoPE, act., copies)",249477
+vision,303,"other vector (norms, RoPE, act., copies)",496763
+vision,304,GEMM (linear layers),1434288
+vision,305,"attention matmul (QK^T, PV)",3481566
+vision,306,attention softmax,1980601
+vision,307,attention softmax,1980601
+vision,308,attention softmax,3958891
+vision,309,"attention matmul (QK^T, PV)",1845022
+vision,310,"other vector (norms, RoPE, act., copies)",249356
+vision,311,GEMM (linear layers),616016
+vision,312,"other vector (norms, RoPE, act., copies)",249477
+vision,313,"other vector (norms, RoPE, act., copies)",496763
+vision,314,GEMM (linear layers),2457127
+vision,315,"other vector (norms, RoPE, act., copies)",990491
+vision,316,GEMM (linear layers),2149976
+vision,317,"other vector (norms, RoPE, act., copies)",249477
+vision,318,"other vector (norms, RoPE, act., copies)",496763
+vision,319,GEMM (linear layers),1434288
+vision,320,"attention matmul (QK^T, PV)",3481566
+vision,321,attention softmax,1980601
+vision,322,attention softmax,1980601
+vision,323,attention softmax,3958891
+vision,324,"attention matmul (QK^T, PV)",1845022
+vision,325,"other vector (norms, RoPE, act., copies)",249356
+vision,326,GEMM (linear layers),616016
+vision,327,"other vector (norms, RoPE, act., copies)",249477
+vision,328,"other vector (norms, RoPE, act., copies)",496763
+vision,329,GEMM (linear layers),2457127
+vision,330,"other vector (norms, RoPE, act., copies)",990491
+vision,331,GEMM (linear layers),2149976
+vision,332,"other vector (norms, RoPE, act., copies)",249477
+vision,333,"other vector (norms, RoPE, act., copies)",496763
+vision,334,GEMM (linear layers),1434288
+vision,335,"attention matmul (QK^T, PV)",3481566
+vision,336,attention softmax,1980601
+vision,337,attention softmax,1980601
+vision,338,attention softmax,3958891
+vision,339,"attention matmul (QK^T, PV)",1845022
+vision,340,"other vector (norms, RoPE, act., copies)",249356
+vision,341,GEMM (linear layers),616016
+vision,342,"other vector (norms, RoPE, act., copies)",249477
+vision,343,"other vector (norms, RoPE, act., copies)",496763
+vision,344,GEMM (linear layers),2457127
+vision,345,"other vector (norms, RoPE, act., copies)",990491
+vision,346,GEMM (linear layers),2149976
+vision,347,"other vector (norms, RoPE, act., copies)",249477
+vision,348,"other vector (norms, RoPE, act., copies)",496763
+vision,349,GEMM (linear layers),1434288
+vision,350,"attention matmul (QK^T, PV)",3481566
+vision,351,attention softmax,1980601
+vision,352,attention softmax,1980601
+vision,353,attention softmax,3958891
+vision,354,"attention matmul (QK^T, PV)",1845022
+vision,355,"other vector (norms, RoPE, act., copies)",249356
+vision,356,GEMM (linear layers),616016
+vision,357,"other vector (norms, RoPE, act., copies)",249477
+vision,358,"other vector (norms, RoPE, act., copies)",496763
+vision,359,GEMM (linear layers),2457127
+vision,360,"other vector (norms, RoPE, act., copies)",990491
+vision,361,GEMM (linear layers),2149976
+vision,362,"other vector (norms, RoPE, act., copies)",372999
+vision,363,"other vector (norms, RoPE, act., copies)",249115
+vision,364,"other vector (norms, RoPE, act., copies)",249115
+vision,365,"other vector (norms, RoPE, act., copies)",125714
+vision,366,"other vector (norms, RoPE, act., copies)",250080
+vision,367,GEMM (linear layers),586765
+vision,368,"other vector (norms, RoPE, act., copies)",56300
+vision,369,GEMM (linear layers),360044
+prefix,0,"other vector (norms, RoPE, act., copies)",152318
+prefix,1,"other vector (norms, RoPE, act., copies)",302262
+prefix,2,GEMM (linear layers),2049950
+prefix,3,GEMM (linear layers),155301
+prefix,4,GEMM (linear layers),155301
+prefix,5,"other vector (norms, RoPE, act., copies)",387611
+prefix,6,"other vector (norms, RoPE, act., copies)",301989
+prefix,7,"other vector (norms, RoPE, act., copies)",526747
+prefix,8,"other vector (norms, RoPE, act., copies)",45123
+prefix,9,"other vector (norms, RoPE, act., copies)",376908
+prefix,10,"other vector (norms, RoPE, act., copies)",173556
+prefix,11,"other vector (norms, RoPE, act., copies)",173556
+prefix,12,"other vector (norms, RoPE, act., copies)",301989
+prefix,13,"attention matmul (QK^T, PV)",5734986
+prefix,14,attention softmax,3566835
+prefix,15,attention softmax,3566836
+prefix,16,attention softmax,6893724
+prefix,17,"attention matmul (QK^T, PV)",3005326
+prefix,18,"other vector (norms, RoPE, act., copies)",301989
+prefix,19,GEMM (linear layers),2049863
+prefix,20,"other vector (norms, RoPE, act., copies)",302156
+prefix,21,"other vector (norms, RoPE, act., copies)",601939
+prefix,22,GEMM (linear layers),3458001
+prefix,23,"other vector (norms, RoPE, act., copies)",1629132
+prefix,24,GEMM (linear layers),3458001
+prefix,25,"other vector (norms, RoPE, act., copies)",2442543
+prefix,26,GEMM (linear layers),9980826
+prefix,27,"other vector (norms, RoPE, act., copies)",302156
+prefix,28,"other vector (norms, RoPE, act., copies)",601939
+prefix,29,GEMM (linear layers),2049950
+prefix,30,GEMM (linear layers),155301
+prefix,31,GEMM (linear layers),155301
+prefix,32,"other vector (norms, RoPE, act., copies)",387611
+prefix,33,"other vector (norms, RoPE, act., copies)",301989
+prefix,34,"other vector (norms, RoPE, act., copies)",526747
+prefix,35,"other vector (norms, RoPE, act., copies)",45123
+prefix,36,"other vector (norms, RoPE, act., copies)",376908
+prefix,37,"other vector (norms, RoPE, act., copies)",173556
+prefix,38,"other vector (norms, RoPE, act., copies)",173556
+prefix,39,"other vector (norms, RoPE, act., copies)",301989
+prefix,40,"attention matmul (QK^T, PV)",5734986
+prefix,41,attention softmax,3566835
+prefix,42,attention softmax,3566836
+prefix,43,attention softmax,6893724
+prefix,44,"attention matmul (QK^T, PV)",3005326
+prefix,45,"other vector (norms, RoPE, act., copies)",301989
+prefix,46,GEMM (linear layers),2049863
+prefix,47,"other vector (norms, RoPE, act., copies)",302156
+prefix,48,"other vector (norms, RoPE, act., copies)",601939
+prefix,49,GEMM (linear layers),3458001
+prefix,50,"other vector (norms, RoPE, act., copies)",1629132
+prefix,51,GEMM (linear layers),3458001
+prefix,52,"other vector (norms, RoPE, act., copies)",2442543
+prefix,53,GEMM (linear layers),9980826
+prefix,54,"other vector (norms, RoPE, act., copies)",302156
+prefix,55,"other vector (norms, RoPE, act., copies)",601939
+prefix,56,GEMM (linear layers),2049950
+prefix,57,GEMM (linear layers),155301
+prefix,58,GEMM (linear layers),155301
+prefix,59,"other vector (norms, RoPE, act., copies)",387611
+prefix,60,"other vector (norms, RoPE, act., copies)",301989
+prefix,61,"other vector (norms, RoPE, act., copies)",526747
+prefix,62,"other vector (norms, RoPE, act., copies)",45123
+prefix,63,"other vector (norms, RoPE, act., copies)",376908
+prefix,64,"other vector (norms, RoPE, act., copies)",173556
+prefix,65,"other vector (norms, RoPE, act., copies)",173556
+prefix,66,"other vector (norms, RoPE, act., copies)",301989
+prefix,67,"attention matmul (QK^T, PV)",5734986
+prefix,68,attention softmax,3566835
+prefix,69,attention softmax,3566836
+prefix,70,attention softmax,6893724
+prefix,71,"attention matmul (QK^T, PV)",3005326
+prefix,72,"other vector (norms, RoPE, act., copies)",301989
+prefix,73,GEMM (linear layers),2049863
+prefix,74,"other vector (norms, RoPE, act., copies)",302156
+prefix,75,"other vector (norms, RoPE, act., copies)",601939
+prefix,76,GEMM (linear layers),3458001
+prefix,77,"other vector (norms, RoPE, act., copies)",1629132
+prefix,78,GEMM (linear layers),3458001
+prefix,79,"other vector (norms, RoPE, act., copies)",2442543
+prefix,80,GEMM (linear layers),9980826
+prefix,81,"other vector (norms, RoPE, act., copies)",302156
+prefix,82,"other vector (norms, RoPE, act., copies)",601939
+prefix,83,GEMM (linear layers),2049950
+prefix,84,GEMM (linear layers),155301
+prefix,85,GEMM (linear layers),155301
+prefix,86,"other vector (norms, RoPE, act., copies)",387611
+prefix,87,"other vector (norms, RoPE, act., copies)",301989
+prefix,88,"other vector (norms, RoPE, act., copies)",526747
+prefix,89,"other vector (norms, RoPE, act., copies)",45123
+prefix,90,"other vector (norms, RoPE, act., copies)",376908
+prefix,91,"other vector (norms, RoPE, act., copies)",173556
+prefix,92,"other vector (norms, RoPE, act., copies)",173556
+prefix,93,"other vector (norms, RoPE, act., copies)",301989
+prefix,94,"attention matmul (QK^T, PV)",5734986
+prefix,95,attention softmax,3566835
+prefix,96,attention softmax,3566836
+prefix,97,attention softmax,6893724
+prefix,98,"attention matmul (QK^T, PV)",3005326
+prefix,99,"other vector (norms, RoPE, act., copies)",301989
+prefix,100,GEMM (linear layers),2049863
+prefix,101,"other vector (norms, RoPE, act., copies)",302156
+prefix,102,"other vector (norms, RoPE, act., copies)",601939
+prefix,103,GEMM (linear layers),3458001
+prefix,104,"other vector (norms, RoPE, act., copies)",1629132
+prefix,105,GEMM (linear layers),3458001
+prefix,106,"other vector (norms, RoPE, act., copies)",2442543
+prefix,107,GEMM (linear layers),9980826
+prefix,108,"other vector (norms, RoPE, act., copies)",302156
+prefix,109,"other vector (norms, RoPE, act., copies)",601939
+prefix,110,GEMM (linear layers),2049950
+prefix,111,GEMM (linear layers),155301
+prefix,112,GEMM (linear layers),155301
+prefix,113,"other vector (norms, RoPE, act., copies)",387611
+prefix,114,"other vector (norms, RoPE, act., copies)",301989
+prefix,115,"other vector (norms, RoPE, act., copies)",526747
+prefix,116,"other vector (norms, RoPE, act., copies)",45123
+prefix,117,"other vector (norms, RoPE, act., copies)",376908
+prefix,118,"other vector (norms, RoPE, act., copies)",173556
+prefix,119,"other vector (norms, RoPE, act., copies)",173556
+prefix,120,"other vector (norms, RoPE, act., copies)",301989
+prefix,121,"attention matmul (QK^T, PV)",5734986
+prefix,122,attention softmax,3566835
+prefix,123,attention softmax,3566836
+prefix,124,attention softmax,6893724
+prefix,125,"attention matmul (QK^T, PV)",3005326
+prefix,126,"other vector (norms, RoPE, act., copies)",301989
+prefix,127,GEMM (linear layers),2049863
+prefix,128,"other vector (norms, RoPE, act., copies)",302156
+prefix,129,"other vector (norms, RoPE, act., copies)",601939
+prefix,130,GEMM (linear layers),3458001
+prefix,131,"other vector (norms, RoPE, act., copies)",1629132
+prefix,132,GEMM (linear layers),3458001
+prefix,133,"other vector (norms, RoPE, act., copies)",2442543
+prefix,134,GEMM (linear layers),9980826
+prefix,135,"other vector (norms, RoPE, act., copies)",302156
+prefix,136,"other vector (norms, RoPE, act., copies)",601939
+prefix,137,GEMM (linear layers),2049950
+prefix,138,GEMM (linear layers),155301
+prefix,139,GEMM (linear layers),155301
+prefix,140,"other vector (norms, RoPE, act., copies)",387611
+prefix,141,"other vector (norms, RoPE, act., copies)",301989
+prefix,142,"other vector (norms, RoPE, act., copies)",526747
+prefix,143,"other vector (norms, RoPE, act., copies)",45123
+prefix,144,"other vector (norms, RoPE, act., copies)",376908
+prefix,145,"other vector (norms, RoPE, act., copies)",173556
+prefix,146,"other vector (norms, RoPE, act., copies)",173556
+prefix,147,"other vector (norms, RoPE, act., copies)",301989
+prefix,148,"attention matmul (QK^T, PV)",5734986
+prefix,149,attention softmax,3566835
+prefix,150,attention softmax,3566836
+prefix,151,attention softmax,6893724
+prefix,152,"attention matmul (QK^T, PV)",3005326
+prefix,153,"other vector (norms, RoPE, act., copies)",301989
+prefix,154,GEMM (linear layers),2049863
+prefix,155,"other vector (norms, RoPE, act., copies)",302156
+prefix,156,"other vector (norms, RoPE, act., copies)",601939
+prefix,157,GEMM (linear layers),3458001
+prefix,158,"other vector (norms, RoPE, act., copies)",1629132
+prefix,159,GEMM (linear layers),3458001
+prefix,160,"other vector (norms, RoPE, act., copies)",2442543
+prefix,161,GEMM (linear layers),9980826
+prefix,162,"other vector (norms, RoPE, act., copies)",302156
+prefix,163,"other vector (norms, RoPE, act., copies)",601939
+prefix,164,GEMM (linear layers),2049950
+prefix,165,GEMM (linear layers),155301
+prefix,166,GEMM (linear layers),155301
+prefix,167,"other vector (norms, RoPE, act., copies)",387611
+prefix,168,"other vector (norms, RoPE, act., copies)",301989
+prefix,169,"other vector (norms, RoPE, act., copies)",526747
+prefix,170,"other vector (norms, RoPE, act., copies)",45123
+prefix,171,"other vector (norms, RoPE, act., copies)",376908
+prefix,172,"other vector (norms, RoPE, act., copies)",173556
+prefix,173,"other vector (norms, RoPE, act., copies)",173556
+prefix,174,"other vector (norms, RoPE, act., copies)",301989
+prefix,175,"attention matmul (QK^T, PV)",5734986
+prefix,176,attention softmax,3566835
+prefix,177,attention softmax,3566836
+prefix,178,attention softmax,6893724
+prefix,179,"attention matmul (QK^T, PV)",3005326
+prefix,180,"other vector (norms, RoPE, act., copies)",301989
+prefix,181,GEMM (linear layers),2049863
+prefix,182,"other vector (norms, RoPE, act., copies)",302156
+prefix,183,"other vector (norms, RoPE, act., copies)",601939
+prefix,184,GEMM (linear layers),3458001
+prefix,185,"other vector (norms, RoPE, act., copies)",1629132
+prefix,186,GEMM (linear layers),3458001
+prefix,187,"other vector (norms, RoPE, act., copies)",2442543
+prefix,188,GEMM (linear layers),9980826
+prefix,189,"other vector (norms, RoPE, act., copies)",302156
+prefix,190,"other vector (norms, RoPE, act., copies)",601939
+prefix,191,GEMM (linear layers),2049950
+prefix,192,GEMM (linear layers),155301
+prefix,193,GEMM (linear layers),155301
+prefix,194,"other vector (norms, RoPE, act., copies)",387611
+prefix,195,"other vector (norms, RoPE, act., copies)",301989
+prefix,196,"other vector (norms, RoPE, act., copies)",526747
+prefix,197,"other vector (norms, RoPE, act., copies)",45123
+prefix,198,"other vector (norms, RoPE, act., copies)",376908
+prefix,199,"other vector (norms, RoPE, act., copies)",173556
+prefix,200,"other vector (norms, RoPE, act., copies)",173556
+prefix,201,"other vector (norms, RoPE, act., copies)",301989
+prefix,202,"attention matmul (QK^T, PV)",5734986
+prefix,203,attention softmax,3566835
+prefix,204,attention softmax,3566836
+prefix,205,attention softmax,6893724
+prefix,206,"attention matmul (QK^T, PV)",3005326
+prefix,207,"other vector (norms, RoPE, act., copies)",301989
+prefix,208,GEMM (linear layers),2049863
+prefix,209,"other vector (norms, RoPE, act., copies)",302156
+prefix,210,"other vector (norms, RoPE, act., copies)",601939
+prefix,211,GEMM (linear layers),3458001
+prefix,212,"other vector (norms, RoPE, act., copies)",1629132
+prefix,213,GEMM (linear layers),3458001
+prefix,214,"other vector (norms, RoPE, act., copies)",2442543
+prefix,215,GEMM (linear layers),9980826
+prefix,216,"other vector (norms, RoPE, act., copies)",302156
+prefix,217,"other vector (norms, RoPE, act., copies)",601939
+prefix,218,GEMM (linear layers),2049950
+prefix,219,GEMM (linear layers),155301
+prefix,220,GEMM (linear layers),155301
+prefix,221,"other vector (norms, RoPE, act., copies)",387611
+prefix,222,"other vector (norms, RoPE, act., copies)",301989
+prefix,223,"other vector (norms, RoPE, act., copies)",526747
+prefix,224,"other vector (norms, RoPE, act., copies)",45123
+prefix,225,"other vector (norms, RoPE, act., copies)",376908
+prefix,226,"other vector (norms, RoPE, act., copies)",173556
+prefix,227,"other vector (norms, RoPE, act., copies)",173556
+prefix,228,"other vector (norms, RoPE, act., copies)",301989
+prefix,229,"attention matmul (QK^T, PV)",5734986
+prefix,230,attention softmax,3566835
+prefix,231,attention softmax,3566836
+prefix,232,attention softmax,6893724
+prefix,233,"attention matmul (QK^T, PV)",3005326
+prefix,234,"other vector (norms, RoPE, act., copies)",301989
+prefix,235,GEMM (linear layers),2049863
+prefix,236,"other vector (norms, RoPE, act., copies)",302156
+prefix,237,"other vector (norms, RoPE, act., copies)",601939
+prefix,238,GEMM (linear layers),3458001
+prefix,239,"other vector (norms, RoPE, act., copies)",1629132
+prefix,240,GEMM (linear layers),3458001
+prefix,241,"other vector (norms, RoPE, act., copies)",2442543
+prefix,242,GEMM (linear layers),9980826
+prefix,243,"other vector (norms, RoPE, act., copies)",302156
+prefix,244,"other vector (norms, RoPE, act., copies)",601939
+prefix,245,GEMM (linear layers),2049950
+prefix,246,GEMM (linear layers),155301
+prefix,247,GEMM (linear layers),155301
+prefix,248,"other vector (norms, RoPE, act., copies)",387611
+prefix,249,"other vector (norms, RoPE, act., copies)",301989
+prefix,250,"other vector (norms, RoPE, act., copies)",526747
+prefix,251,"other vector (norms, RoPE, act., copies)",45123
+prefix,252,"other vector (norms, RoPE, act., copies)",376908
+prefix,253,"other vector (norms, RoPE, act., copies)",173556
+prefix,254,"other vector (norms, RoPE, act., copies)",173556
+prefix,255,"other vector (norms, RoPE, act., copies)",301989
+prefix,256,"attention matmul (QK^T, PV)",5734986
+prefix,257,attention softmax,3566835
+prefix,258,attention softmax,3566836
+prefix,259,attention softmax,6893724
+prefix,260,"attention matmul (QK^T, PV)",3005326
+prefix,261,"other vector (norms, RoPE, act., copies)",301989
+prefix,262,GEMM (linear layers),2049863
+prefix,263,"other vector (norms, RoPE, act., copies)",302156
+prefix,264,"other vector (norms, RoPE, act., copies)",601939
+prefix,265,GEMM (linear layers),3458001
+prefix,266,"other vector (norms, RoPE, act., copies)",1629132
+prefix,267,GEMM (linear layers),3458001
+prefix,268,"other vector (norms, RoPE, act., copies)",2442543
+prefix,269,GEMM (linear layers),9980826
+prefix,270,"other vector (norms, RoPE, act., copies)",302156
+prefix,271,"other vector (norms, RoPE, act., copies)",601939
+prefix,272,GEMM (linear layers),2049950
+prefix,273,GEMM (linear layers),155301
+prefix,274,GEMM (linear layers),155301
+prefix,275,"other vector (norms, RoPE, act., copies)",387611
+prefix,276,"other vector (norms, RoPE, act., copies)",301989
+prefix,277,"other vector (norms, RoPE, act., copies)",526747
+prefix,278,"other vector (norms, RoPE, act., copies)",45123
+prefix,279,"other vector (norms, RoPE, act., copies)",376908
+prefix,280,"other vector (norms, RoPE, act., copies)",173556
+prefix,281,"other vector (norms, RoPE, act., copies)",173556
+prefix,282,"other vector (norms, RoPE, act., copies)",301989
+prefix,283,"attention matmul (QK^T, PV)",5734986
+prefix,284,attention softmax,3566835
+prefix,285,attention softmax,3566836
+prefix,286,attention softmax,6893724
+prefix,287,"attention matmul (QK^T, PV)",3005326
+prefix,288,"other vector (norms, RoPE, act., copies)",301989
+prefix,289,GEMM (linear layers),2049863
+prefix,290,"other vector (norms, RoPE, act., copies)",302156
+prefix,291,"other vector (norms, RoPE, act., copies)",601939
+prefix,292,GEMM (linear layers),3458001
+prefix,293,"other vector (norms, RoPE, act., copies)",1629132
+prefix,294,GEMM (linear layers),3458001
+prefix,295,"other vector (norms, RoPE, act., copies)",2442543
+prefix,296,GEMM (linear layers),9980826
+prefix,297,"other vector (norms, RoPE, act., copies)",302156
+prefix,298,"other vector (norms, RoPE, act., copies)",601939
+prefix,299,GEMM (linear layers),2049950
+prefix,300,GEMM (linear layers),155301
+prefix,301,GEMM (linear layers),155301
+prefix,302,"other vector (norms, RoPE, act., copies)",387611
+prefix,303,"other vector (norms, RoPE, act., copies)",301989
+prefix,304,"other vector (norms, RoPE, act., copies)",526747
+prefix,305,"other vector (norms, RoPE, act., copies)",45123
+prefix,306,"other vector (norms, RoPE, act., copies)",376908
+prefix,307,"other vector (norms, RoPE, act., copies)",173556
+prefix,308,"other vector (norms, RoPE, act., copies)",173556
+prefix,309,"other vector (norms, RoPE, act., copies)",301989
+prefix,310,"attention matmul (QK^T, PV)",5734986
+prefix,311,attention softmax,3566835
+prefix,312,attention softmax,3566836
+prefix,313,attention softmax,6893724
+prefix,314,"attention matmul (QK^T, PV)",3005326
+prefix,315,"other vector (norms, RoPE, act., copies)",301989
+prefix,316,GEMM (linear layers),2049863
+prefix,317,"other vector (norms, RoPE, act., copies)",302156
+prefix,318,"other vector (norms, RoPE, act., copies)",601939
+prefix,319,GEMM (linear layers),3458001
+prefix,320,"other vector (norms, RoPE, act., copies)",1629132
+prefix,321,GEMM (linear layers),3458001
+prefix,322,"other vector (norms, RoPE, act., copies)",2442543
+prefix,323,GEMM (linear layers),9980826
+prefix,324,"other vector (norms, RoPE, act., copies)",302156
+prefix,325,"other vector (norms, RoPE, act., copies)",601939
+prefix,326,GEMM (linear layers),2049950
+prefix,327,GEMM (linear layers),155301
+prefix,328,GEMM (linear layers),155301
+prefix,329,"other vector (norms, RoPE, act., copies)",387611
+prefix,330,"other vector (norms, RoPE, act., copies)",301989
+prefix,331,"other vector (norms, RoPE, act., copies)",526747
+prefix,332,"other vector (norms, RoPE, act., copies)",45123
+prefix,333,"other vector (norms, RoPE, act., copies)",376908
+prefix,334,"other vector (norms, RoPE, act., copies)",173556
+prefix,335,"other vector (norms, RoPE, act., copies)",173556
+prefix,336,"other vector (norms, RoPE, act., copies)",301989
+prefix,337,"attention matmul (QK^T, PV)",5734986
+prefix,338,attention softmax,3566835
+prefix,339,attention softmax,3566836
+prefix,340,attention softmax,6893724
+prefix,341,"attention matmul (QK^T, PV)",3005326
+prefix,342,"other vector (norms, RoPE, act., copies)",301989
+prefix,343,GEMM (linear layers),2049863
+prefix,344,"other vector (norms, RoPE, act., copies)",302156
+prefix,345,"other vector (norms, RoPE, act., copies)",601939
+prefix,346,GEMM (linear layers),3458001
+prefix,347,"other vector (norms, RoPE, act., copies)",1629132
+prefix,348,GEMM (linear layers),3458001
+prefix,349,"other vector (norms, RoPE, act., copies)",2442543
+prefix,350,GEMM (linear layers),9980826
+prefix,351,"other vector (norms, RoPE, act., copies)",302156
+prefix,352,"other vector (norms, RoPE, act., copies)",601939
+prefix,353,GEMM (linear layers),2049950
+prefix,354,GEMM (linear layers),155301
+prefix,355,GEMM (linear layers),155301
+prefix,356,"other vector (norms, RoPE, act., copies)",387611
+prefix,357,"other vector (norms, RoPE, act., copies)",301989
+prefix,358,"other vector (norms, RoPE, act., copies)",526747
+prefix,359,"other vector (norms, RoPE, act., copies)",45123
+prefix,360,"other vector (norms, RoPE, act., copies)",376908
+prefix,361,"other vector (norms, RoPE, act., copies)",173556
+prefix,362,"other vector (norms, RoPE, act., copies)",173556
+prefix,363,"other vector (norms, RoPE, act., copies)",301989
+prefix,364,"attention matmul (QK^T, PV)",5734986
+prefix,365,attention softmax,3566835
+prefix,366,attention softmax,3566836
+prefix,367,attention softmax,6893724
+prefix,368,"attention matmul (QK^T, PV)",3005326
+prefix,369,"other vector (norms, RoPE, act., copies)",301989
+prefix,370,GEMM (linear layers),2049863
+prefix,371,"other vector (norms, RoPE, act., copies)",302156
+prefix,372,"other vector (norms, RoPE, act., copies)",601939
+prefix,373,GEMM (linear layers),3458001
+prefix,374,"other vector (norms, RoPE, act., copies)",1629132
+prefix,375,GEMM (linear layers),3458001
+prefix,376,"other vector (norms, RoPE, act., copies)",2442543
+prefix,377,GEMM (linear layers),9980826
+prefix,378,"other vector (norms, RoPE, act., copies)",302156
+prefix,379,"other vector (norms, RoPE, act., copies)",601939
+prefix,380,GEMM (linear layers),2049950
+prefix,381,GEMM (linear layers),155301
+prefix,382,GEMM (linear layers),155301
+prefix,383,"other vector (norms, RoPE, act., copies)",387611
+prefix,384,"other vector (norms, RoPE, act., copies)",301989
+prefix,385,"other vector (norms, RoPE, act., copies)",526747
+prefix,386,"other vector (norms, RoPE, act., copies)",45123
+prefix,387,"other vector (norms, RoPE, act., copies)",376908
+prefix,388,"other vector (norms, RoPE, act., copies)",173556
+prefix,389,"other vector (norms, RoPE, act., copies)",173556
+prefix,390,"other vector (norms, RoPE, act., copies)",301989
+prefix,391,"attention matmul (QK^T, PV)",5734986
+prefix,392,attention softmax,3566835
+prefix,393,attention softmax,3566836
+prefix,394,attention softmax,6893724
+prefix,395,"attention matmul (QK^T, PV)",3005326
+prefix,396,"other vector (norms, RoPE, act., copies)",301989
+prefix,397,GEMM (linear layers),2049863
+prefix,398,"other vector (norms, RoPE, act., copies)",302156
+prefix,399,"other vector (norms, RoPE, act., copies)",601939
+prefix,400,GEMM (linear layers),3458001
+prefix,401,"other vector (norms, RoPE, act., copies)",1629132
+prefix,402,GEMM (linear layers),3458001
+prefix,403,"other vector (norms, RoPE, act., copies)",2442543
+prefix,404,GEMM (linear layers),9980826
+prefix,405,"other vector (norms, RoPE, act., copies)",302156
+prefix,406,"other vector (norms, RoPE, act., copies)",601939
+prefix,407,GEMM (linear layers),2049950
+prefix,408,GEMM (linear layers),155301
+prefix,409,GEMM (linear layers),155301
+prefix,410,"other vector (norms, RoPE, act., copies)",387611
+prefix,411,"other vector (norms, RoPE, act., copies)",301989
+prefix,412,"other vector (norms, RoPE, act., copies)",526747
+prefix,413,"other vector (norms, RoPE, act., copies)",45123
+prefix,414,"other vector (norms, RoPE, act., copies)",376908
+prefix,415,"other vector (norms, RoPE, act., copies)",173556
+prefix,416,"other vector (norms, RoPE, act., copies)",173556
+prefix,417,"other vector (norms, RoPE, act., copies)",301989
+prefix,418,"attention matmul (QK^T, PV)",5734986
+prefix,419,attention softmax,3566835
+prefix,420,attention softmax,3566836
+prefix,421,attention softmax,6893724
+prefix,422,"attention matmul (QK^T, PV)",3005326
+prefix,423,"other vector (norms, RoPE, act., copies)",301989
+prefix,424,GEMM (linear layers),2049863
+prefix,425,"other vector (norms, RoPE, act., copies)",302156
+prefix,426,"other vector (norms, RoPE, act., copies)",601939
+prefix,427,GEMM (linear layers),3458001
+prefix,428,"other vector (norms, RoPE, act., copies)",1629132
+prefix,429,GEMM (linear layers),3458001
+prefix,430,"other vector (norms, RoPE, act., copies)",2442543
+prefix,431,GEMM (linear layers),9980826
+prefix,432,"other vector (norms, RoPE, act., copies)",302156
+prefix,433,"other vector (norms, RoPE, act., copies)",601939
+prefix,434,GEMM (linear layers),2049950
+prefix,435,GEMM (linear layers),155301
+prefix,436,GEMM (linear layers),155301
+prefix,437,"other vector (norms, RoPE, act., copies)",387611
+prefix,438,"other vector (norms, RoPE, act., copies)",301989
+prefix,439,"other vector (norms, RoPE, act., copies)",526747
+prefix,440,"other vector (norms, RoPE, act., copies)",45123
+prefix,441,"other vector (norms, RoPE, act., copies)",376908
+prefix,442,"other vector (norms, RoPE, act., copies)",173556
+prefix,443,"other vector (norms, RoPE, act., copies)",173556
+prefix,444,"other vector (norms, RoPE, act., copies)",301989
+prefix,445,"attention matmul (QK^T, PV)",5734986
+prefix,446,attention softmax,3566835
+prefix,447,attention softmax,3566836
+prefix,448,attention softmax,6893724
+prefix,449,"attention matmul (QK^T, PV)",3005326
+prefix,450,"other vector (norms, RoPE, act., copies)",301989
+prefix,451,GEMM (linear layers),2049863
+prefix,452,"other vector (norms, RoPE, act., copies)",302156
+prefix,453,"other vector (norms, RoPE, act., copies)",601939
+prefix,454,GEMM (linear layers),3458001
+prefix,455,"other vector (norms, RoPE, act., copies)",1629132
+prefix,456,GEMM (linear layers),3458001
+prefix,457,"other vector (norms, RoPE, act., copies)",2442543
+prefix,458,GEMM (linear layers),9980826
+prefix,459,"other vector (norms, RoPE, act., copies)",302156
+prefix,460,"other vector (norms, RoPE, act., copies)",601939
+prefix,461,GEMM (linear layers),2049950
+prefix,462,GEMM (linear layers),155301
+prefix,463,GEMM (linear layers),155301
+prefix,464,"other vector (norms, RoPE, act., copies)",387611
+prefix,465,"other vector (norms, RoPE, act., copies)",301989
+prefix,466,"other vector (norms, RoPE, act., copies)",526747
+prefix,467,"other vector (norms, RoPE, act., copies)",45123
+prefix,468,"other vector (norms, RoPE, act., copies)",376908
+prefix,469,"other vector (norms, RoPE, act., copies)",173556
+prefix,470,"other vector (norms, RoPE, act., copies)",173556
+prefix,471,"other vector (norms, RoPE, act., copies)",301989
+prefix,472,"attention matmul (QK^T, PV)",5734986
+prefix,473,attention softmax,3566835
+prefix,474,attention softmax,3566836
+prefix,475,attention softmax,6893724
+prefix,476,"attention matmul (QK^T, PV)",3005326
+prefix,477,"other vector (norms, RoPE, act., copies)",301989
+prefix,478,GEMM (linear layers),2049863
+prefix,479,"other vector (norms, RoPE, act., copies)",302156
+prefix,480,"other vector (norms, RoPE, act., copies)",601939
+prefix,481,GEMM (linear layers),3458001
+prefix,482,"other vector (norms, RoPE, act., copies)",1629132
+prefix,483,GEMM (linear layers),3458001
+prefix,484,"other vector (norms, RoPE, act., copies)",2442543
+prefix,485,GEMM (linear layers),9980826
+prefix,486,"other vector (norms, RoPE, act., copies)",302156
+prefix,487,"other vector (norms, RoPE, act., copies)",601939
+prefix,488,GEMM (linear layers),2049950
+prefix,489,GEMM (linear layers),155301
+prefix,490,GEMM (linear layers),155301
+prefix,491,"other vector (norms, RoPE, act., copies)",387611
+prefix,492,"other vector (norms, RoPE, act., copies)",301989
+prefix,493,"other vector (norms, RoPE, act., copies)",526747
+prefix,494,"other vector (norms, RoPE, act., copies)",45123
+prefix,495,"other vector (norms, RoPE, act., copies)",376908
+prefix,496,"other vector (norms, RoPE, act., copies)",173556
+prefix,497,"other vector (norms, RoPE, act., copies)",173556
+prefix,498,"other vector (norms, RoPE, act., copies)",301989
+prefix,499,"attention matmul (QK^T, PV)",5734986
+prefix,500,attention softmax,3566835
+prefix,501,attention softmax,3566836
+prefix,502,attention softmax,6893724
+prefix,503,"attention matmul (QK^T, PV)",3005326
+prefix,504,"other vector (norms, RoPE, act., copies)",301989
+prefix,505,GEMM (linear layers),2049863
+prefix,506,"other vector (norms, RoPE, act., copies)",302156
+prefix,507,"other vector (norms, RoPE, act., copies)",601939
+prefix,508,GEMM (linear layers),3458001
+prefix,509,"other vector (norms, RoPE, act., copies)",1629132
+prefix,510,GEMM (linear layers),3458001
+prefix,511,"other vector (norms, RoPE, act., copies)",2442543
+prefix,512,GEMM (linear layers),9980826
+prefix,513,"other vector (norms, RoPE, act., copies)",302156
+prefix,514,"other vector (norms, RoPE, act., copies)",601939
+prefix,515,GEMM (linear layers),2049950
+prefix,516,GEMM (linear layers),155301
+prefix,517,GEMM (linear layers),155301
+prefix,518,"other vector (norms, RoPE, act., copies)",387611
+prefix,519,"other vector (norms, RoPE, act., copies)",301989
+prefix,520,"other vector (norms, RoPE, act., copies)",526747
+prefix,521,"other vector (norms, RoPE, act., copies)",45123
+prefix,522,"other vector (norms, RoPE, act., copies)",376908
+prefix,523,"other vector (norms, RoPE, act., copies)",173556
+prefix,524,"other vector (norms, RoPE, act., copies)",173556
+prefix,525,"other vector (norms, RoPE, act., copies)",301989
+prefix,526,"attention matmul (QK^T, PV)",5734986
+prefix,527,attention softmax,3566835
+prefix,528,attention softmax,3566836
+prefix,529,attention softmax,6893724
+prefix,530,"attention matmul (QK^T, PV)",3005326
+prefix,531,"other vector (norms, RoPE, act., copies)",301989
+prefix,532,GEMM (linear layers),2049863
+prefix,533,"other vector (norms, RoPE, act., copies)",302156
+prefix,534,"other vector (norms, RoPE, act., copies)",601939
+prefix,535,GEMM (linear layers),3458001
+prefix,536,"other vector (norms, RoPE, act., copies)",1629132
+prefix,537,GEMM (linear layers),3458001
+prefix,538,"other vector (norms, RoPE, act., copies)",2442543
+prefix,539,GEMM (linear layers),9980826
+prefix,540,"other vector (norms, RoPE, act., copies)",302156
+prefix,541,"other vector (norms, RoPE, act., copies)",601939
+prefix,542,GEMM (linear layers),2049950
+prefix,543,GEMM (linear layers),155301
+prefix,544,GEMM (linear layers),155301
+prefix,545,"other vector (norms, RoPE, act., copies)",387611
+prefix,546,"other vector (norms, RoPE, act., copies)",301989
+prefix,547,"other vector (norms, RoPE, act., copies)",526747
+prefix,548,"other vector (norms, RoPE, act., copies)",45123
+prefix,549,"other vector (norms, RoPE, act., copies)",376908
+prefix,550,"other vector (norms, RoPE, act., copies)",173556
+prefix,551,"other vector (norms, RoPE, act., copies)",173556
+prefix,552,"other vector (norms, RoPE, act., copies)",301989
+prefix,553,"attention matmul (QK^T, PV)",5734986
+prefix,554,attention softmax,3566835
+prefix,555,attention softmax,3566836
+prefix,556,attention softmax,6893724
+prefix,557,"attention matmul (QK^T, PV)",3005326
+prefix,558,"other vector (norms, RoPE, act., copies)",301989
+prefix,559,GEMM (linear layers),2049863
+prefix,560,"other vector (norms, RoPE, act., copies)",302156
+prefix,561,"other vector (norms, RoPE, act., copies)",601939
+prefix,562,GEMM (linear layers),3458001
+prefix,563,"other vector (norms, RoPE, act., copies)",1629132
+prefix,564,GEMM (linear layers),3458001
+prefix,565,"other vector (norms, RoPE, act., copies)",2442543
+prefix,566,GEMM (linear layers),9980826
+prefix,567,"other vector (norms, RoPE, act., copies)",302156
+prefix,568,"other vector (norms, RoPE, act., copies)",601939
+prefix,569,GEMM (linear layers),2049950
+prefix,570,GEMM (linear layers),155301
+prefix,571,GEMM (linear layers),155301
+prefix,572,"other vector (norms, RoPE, act., copies)",387611
+prefix,573,"other vector (norms, RoPE, act., copies)",301989
+prefix,574,"other vector (norms, RoPE, act., copies)",526747
+prefix,575,"other vector (norms, RoPE, act., copies)",45123
+prefix,576,"other vector (norms, RoPE, act., copies)",376908
+prefix,577,"other vector (norms, RoPE, act., copies)",173556
+prefix,578,"other vector (norms, RoPE, act., copies)",173556
+prefix,579,"other vector (norms, RoPE, act., copies)",301989
+prefix,580,"attention matmul (QK^T, PV)",5734986
+prefix,581,attention softmax,3566835
+prefix,582,attention softmax,3566836
+prefix,583,attention softmax,6893724
+prefix,584,"attention matmul (QK^T, PV)",3005326
+prefix,585,"other vector (norms, RoPE, act., copies)",301989
+prefix,586,GEMM (linear layers),2049863
+prefix,587,"other vector (norms, RoPE, act., copies)",302156
+prefix,588,"other vector (norms, RoPE, act., copies)",601939
+prefix,589,GEMM (linear layers),3458001
+prefix,590,"other vector (norms, RoPE, act., copies)",1629132
+prefix,591,GEMM (linear layers),3458001
+prefix,592,"other vector (norms, RoPE, act., copies)",2442543
+prefix,593,GEMM (linear layers),9980826
+prefix,594,"other vector (norms, RoPE, act., copies)",302156
+prefix,595,"other vector (norms, RoPE, act., copies)",601939
+prefix,596,GEMM (linear layers),2049950
+prefix,597,GEMM (linear layers),155301
+prefix,598,GEMM (linear layers),155301
+prefix,599,"other vector (norms, RoPE, act., copies)",387611
+prefix,600,"other vector (norms, RoPE, act., copies)",301989
+prefix,601,"other vector (norms, RoPE, act., copies)",526747
+prefix,602,"other vector (norms, RoPE, act., copies)",45123
+prefix,603,"other vector (norms, RoPE, act., copies)",376908
+prefix,604,"other vector (norms, RoPE, act., copies)",173556
+prefix,605,"other vector (norms, RoPE, act., copies)",173556
+prefix,606,"other vector (norms, RoPE, act., copies)",301989
+prefix,607,"attention matmul (QK^T, PV)",5734986
+prefix,608,attention softmax,3566835
+prefix,609,attention softmax,3566836
+prefix,610,attention softmax,6893724
+prefix,611,"attention matmul (QK^T, PV)",3005326
+prefix,612,"other vector (norms, RoPE, act., copies)",301989
+prefix,613,GEMM (linear layers),2049863
+prefix,614,"other vector (norms, RoPE, act., copies)",302156
+prefix,615,"other vector (norms, RoPE, act., copies)",601939
+prefix,616,GEMM (linear layers),3458001
+prefix,617,"other vector (norms, RoPE, act., copies)",1629132
+prefix,618,GEMM (linear layers),3458001
+prefix,619,"other vector (norms, RoPE, act., copies)",2442543
+prefix,620,GEMM (linear layers),9980826
+prefix,621,"other vector (norms, RoPE, act., copies)",302156
+prefix,622,"other vector (norms, RoPE, act., copies)",601939
+prefix,623,GEMM (linear layers),2049950
+prefix,624,GEMM (linear layers),155301
+prefix,625,GEMM (linear layers),155301
+prefix,626,"other vector (norms, RoPE, act., copies)",387611
+prefix,627,"other vector (norms, RoPE, act., copies)",301989
+prefix,628,"other vector (norms, RoPE, act., copies)",526747
+prefix,629,"other vector (norms, RoPE, act., copies)",45123
+prefix,630,"other vector (norms, RoPE, act., copies)",376908
+prefix,631,"other vector (norms, RoPE, act., copies)",173556
+prefix,632,"other vector (norms, RoPE, act., copies)",173556
+prefix,633,"other vector (norms, RoPE, act., copies)",301989
+prefix,634,"attention matmul (QK^T, PV)",5734986
+prefix,635,attention softmax,3566835
+prefix,636,attention softmax,3566836
+prefix,637,attention softmax,6893724
+prefix,638,"attention matmul (QK^T, PV)",3005326
+prefix,639,"other vector (norms, RoPE, act., copies)",301989
+prefix,640,GEMM (linear layers),2049863
+prefix,641,"other vector (norms, RoPE, act., copies)",302156
+prefix,642,"other vector (norms, RoPE, act., copies)",601939
+prefix,643,GEMM (linear layers),3458001
+prefix,644,"other vector (norms, RoPE, act., copies)",1629132
+prefix,645,GEMM (linear layers),3458001
+prefix,646,"other vector (norms, RoPE, act., copies)",2442543
+prefix,647,GEMM (linear layers),9980826
+prefix,648,"other vector (norms, RoPE, act., copies)",302156
+prefix,649,"other vector (norms, RoPE, act., copies)",452101
+prefix,650,GEMM (linear layers),13274395
+decode,0,"other vector (norms, RoPE, act., copies)",2417
+decode,1,"other vector (norms, RoPE, act., copies)",2628
+decode,2,GEMM (linear layers),80808
+decode,3,GEMM (linear layers),13600
+decode,4,GEMM (linear layers),13600
+decode,5,"other vector (norms, RoPE, act., copies)",2583
+decode,6,"other vector (norms, RoPE, act., copies)",2522
+decode,7,"other vector (norms, RoPE, act., copies)",2681
+decode,8,"other vector (norms, RoPE, act., copies)",2342
+decode,9,"other vector (norms, RoPE, act., copies)",2364
+decode,10,"other vector (norms, RoPE, act., copies)",47081
+decode,11,"other vector (norms, RoPE, act., copies)",47081
+decode,12,attention (fused flash),39558
+decode,13,GEMM (linear layers),80721
+decode,14,"other vector (norms, RoPE, act., copies)",2523
+decode,15,"other vector (norms, RoPE, act., copies)",2839
+decode,16,GEMM (linear layers),427576
+decode,17,"other vector (norms, RoPE, act., copies)",3456
+decode,18,GEMM (linear layers),427576
+decode,19,"other vector (norms, RoPE, act., copies)",4029
+decode,20,GEMM (linear layers),433738
+decode,21,"other vector (norms, RoPE, act., copies)",2523
+decode,22,"other vector (norms, RoPE, act., copies)",2839
+decode,23,GEMM (linear layers),80808
+decode,24,GEMM (linear layers),13600
+decode,25,GEMM (linear layers),13600
+decode,26,"other vector (norms, RoPE, act., copies)",2583
+decode,27,"other vector (norms, RoPE, act., copies)",2522
+decode,28,"other vector (norms, RoPE, act., copies)",2681
+decode,29,"other vector (norms, RoPE, act., copies)",2342
+decode,30,"other vector (norms, RoPE, act., copies)",2364
+decode,31,"other vector (norms, RoPE, act., copies)",47081
+decode,32,"other vector (norms, RoPE, act., copies)",47081
+decode,33,attention (fused flash),39558
+decode,34,GEMM (linear layers),80721
+decode,35,"other vector (norms, RoPE, act., copies)",2523
+decode,36,"other vector (norms, RoPE, act., copies)",2839
+decode,37,GEMM (linear layers),427576
+decode,38,"other vector (norms, RoPE, act., copies)",3456
+decode,39,GEMM (linear layers),427576
+decode,40,"other vector (norms, RoPE, act., copies)",4029
+decode,41,GEMM (linear layers),433738
+decode,42,"other vector (norms, RoPE, act., copies)",2523
+decode,43,"other vector (norms, RoPE, act., copies)",2839
+decode,44,GEMM (linear layers),80808
+decode,45,GEMM (linear layers),13600
+decode,46,GEMM (linear layers),13600
+decode,47,"other vector (norms, RoPE, act., copies)",2583
+decode,48,"other vector (norms, RoPE, act., copies)",2522
+decode,49,"other vector (norms, RoPE, act., copies)",2681
+decode,50,"other vector (norms, RoPE, act., copies)",2342
+decode,51,"other vector (norms, RoPE, act., copies)",2364
+decode,52,"other vector (norms, RoPE, act., copies)",47081
+decode,53,"other vector (norms, RoPE, act., copies)",47081
+decode,54,attention (fused flash),39558
+decode,55,GEMM (linear layers),80721
+decode,56,"other vector (norms, RoPE, act., copies)",2523
+decode,57,"other vector (norms, RoPE, act., copies)",2839
+decode,58,GEMM (linear layers),427576
+decode,59,"other vector (norms, RoPE, act., copies)",3456
+decode,60,GEMM (linear layers),427576
+decode,61,"other vector (norms, RoPE, act., copies)",4029
+decode,62,GEMM (linear layers),433738
+decode,63,"other vector (norms, RoPE, act., copies)",2523
+decode,64,"other vector (norms, RoPE, act., copies)",2839
+decode,65,GEMM (linear layers),80808
+decode,66,GEMM (linear layers),13600
+decode,67,GEMM (linear layers),13600
+decode,68,"other vector (norms, RoPE, act., copies)",2583
+decode,69,"other vector (norms, RoPE, act., copies)",2522
+decode,70,"other vector (norms, RoPE, act., copies)",2681
+decode,71,"other vector (norms, RoPE, act., copies)",2342
+decode,72,"other vector (norms, RoPE, act., copies)",2364
+decode,73,"other vector (norms, RoPE, act., copies)",47081
+decode,74,"other vector (norms, RoPE, act., copies)",47081
+decode,75,attention (fused flash),39558
+decode,76,GEMM (linear layers),80721
+decode,77,"other vector (norms, RoPE, act., copies)",2523
+decode,78,"other vector (norms, RoPE, act., copies)",2839
+decode,79,GEMM (linear layers),427576
+decode,80,"other vector (norms, RoPE, act., copies)",3456
+decode,81,GEMM (linear layers),427576
+decode,82,"other vector (norms, RoPE, act., copies)",4029
+decode,83,GEMM (linear layers),433738
+decode,84,"other vector (norms, RoPE, act., copies)",2523
+decode,85,"other vector (norms, RoPE, act., copies)",2839
+decode,86,GEMM (linear layers),80808
+decode,87,GEMM (linear layers),13600
+decode,88,GEMM (linear layers),13600
+decode,89,"other vector (norms, RoPE, act., copies)",2583
+decode,90,"other vector (norms, RoPE, act., copies)",2522
+decode,91,"other vector (norms, RoPE, act., copies)",2681
+decode,92,"other vector (norms, RoPE, act., copies)",2342
+decode,93,"other vector (norms, RoPE, act., copies)",2364
+decode,94,"other vector (norms, RoPE, act., copies)",47081
+decode,95,"other vector (norms, RoPE, act., copies)",47081
+decode,96,attention (fused flash),39558
+decode,97,GEMM (linear layers),80721
+decode,98,"other vector (norms, RoPE, act., copies)",2523
+decode,99,"other vector (norms, RoPE, act., copies)",2839
+decode,100,GEMM (linear layers),427576
+decode,101,"other vector (norms, RoPE, act., copies)",3456
+decode,102,GEMM (linear layers),427576
+decode,103,"other vector (norms, RoPE, act., copies)",4029
+decode,104,GEMM (linear layers),433738
+decode,105,"other vector (norms, RoPE, act., copies)",2523
+decode,106,"other vector (norms, RoPE, act., copies)",2839
+decode,107,GEMM (linear layers),80808
+decode,108,GEMM (linear layers),13600
+decode,109,GEMM (linear layers),13600
+decode,110,"other vector (norms, RoPE, act., copies)",2583
+decode,111,"other vector (norms, RoPE, act., copies)",2522
+decode,112,"other vector (norms, RoPE, act., copies)",2681
+decode,113,"other vector (norms, RoPE, act., copies)",2342
+decode,114,"other vector (norms, RoPE, act., copies)",2364
+decode,115,"other vector (norms, RoPE, act., copies)",47081
+decode,116,"other vector (norms, RoPE, act., copies)",47081
+decode,117,attention (fused flash),39558
+decode,118,GEMM (linear layers),80721
+decode,119,"other vector (norms, RoPE, act., copies)",2523
+decode,120,"other vector (norms, RoPE, act., copies)",2839
+decode,121,GEMM (linear layers),427576
+decode,122,"other vector (norms, RoPE, act., copies)",3456
+decode,123,GEMM (linear layers),427576
+decode,124,"other vector (norms, RoPE, act., copies)",4029
+decode,125,GEMM (linear layers),433738
+decode,126,"other vector (norms, RoPE, act., copies)",2523
+decode,127,"other vector (norms, RoPE, act., copies)",2839
+decode,128,GEMM (linear layers),80808
+decode,129,GEMM (linear layers),13600
+decode,130,GEMM (linear layers),13600
+decode,131,"other vector (norms, RoPE, act., copies)",2583
+decode,132,"other vector (norms, RoPE, act., copies)",2522
+decode,133,"other vector (norms, RoPE, act., copies)",2681
+decode,134,"other vector (norms, RoPE, act., copies)",2342
+decode,135,"other vector (norms, RoPE, act., copies)",2364
+decode,136,"other vector (norms, RoPE, act., copies)",47081
+decode,137,"other vector (norms, RoPE, act., copies)",47081
+decode,138,attention (fused flash),39558
+decode,139,GEMM (linear layers),80721
+decode,140,"other vector (norms, RoPE, act., copies)",2523
+decode,141,"other vector (norms, RoPE, act., copies)",2839
+decode,142,GEMM (linear layers),427576
+decode,143,"other vector (norms, RoPE, act., copies)",3456
+decode,144,GEMM (linear layers),427576
+decode,145,"other vector (norms, RoPE, act., copies)",4029
+decode,146,GEMM (linear layers),433738
+decode,147,"other vector (norms, RoPE, act., copies)",2523
+decode,148,"other vector (norms, RoPE, act., copies)",2839
+decode,149,GEMM (linear layers),80808
+decode,150,GEMM (linear layers),13600
+decode,151,GEMM (linear layers),13600
+decode,152,"other vector (norms, RoPE, act., copies)",2583
+decode,153,"other vector (norms, RoPE, act., copies)",2522
+decode,154,"other vector (norms, RoPE, act., copies)",2681
+decode,155,"other vector (norms, RoPE, act., copies)",2342
+decode,156,"other vector (norms, RoPE, act., copies)",2364
+decode,157,"other vector (norms, RoPE, act., copies)",47081
+decode,158,"other vector (norms, RoPE, act., copies)",47081
+decode,159,attention (fused flash),39558
+decode,160,GEMM (linear layers),80721
+decode,161,"other vector (norms, RoPE, act., copies)",2523
+decode,162,"other vector (norms, RoPE, act., copies)",2839
+decode,163,GEMM (linear layers),427576
+decode,164,"other vector (norms, RoPE, act., copies)",3456
+decode,165,GEMM (linear layers),427576
+decode,166,"other vector (norms, RoPE, act., copies)",4029
+decode,167,GEMM (linear layers),433738
+decode,168,"other vector (norms, RoPE, act., copies)",2523
+decode,169,"other vector (norms, RoPE, act., copies)",2839
+decode,170,GEMM (linear layers),80808
+decode,171,GEMM (linear layers),13600
+decode,172,GEMM (linear layers),13600
+decode,173,"other vector (norms, RoPE, act., copies)",2583
+decode,174,"other vector (norms, RoPE, act., copies)",2522
+decode,175,"other vector (norms, RoPE, act., copies)",2681
+decode,176,"other vector (norms, RoPE, act., copies)",2342
+decode,177,"other vector (norms, RoPE, act., copies)",2364
+decode,178,"other vector (norms, RoPE, act., copies)",47081
+decode,179,"other vector (norms, RoPE, act., copies)",47081
+decode,180,attention (fused flash),39558
+decode,181,GEMM (linear layers),80721
+decode,182,"other vector (norms, RoPE, act., copies)",2523
+decode,183,"other vector (norms, RoPE, act., copies)",2839
+decode,184,GEMM (linear layers),427576
+decode,185,"other vector (norms, RoPE, act., copies)",3456
+decode,186,GEMM (linear layers),427576
+decode,187,"other vector (norms, RoPE, act., copies)",4029
+decode,188,GEMM (linear layers),433738
+decode,189,"other vector (norms, RoPE, act., copies)",2523
+decode,190,"other vector (norms, RoPE, act., copies)",2839
+decode,191,GEMM (linear layers),80808
+decode,192,GEMM (linear layers),13600
+decode,193,GEMM (linear layers),13600
+decode,194,"other vector (norms, RoPE, act., copies)",2583
+decode,195,"other vector (norms, RoPE, act., copies)",2522
+decode,196,"other vector (norms, RoPE, act., copies)",2681
+decode,197,"other vector (norms, RoPE, act., copies)",2342
+decode,198,"other vector (norms, RoPE, act., copies)",2364
+decode,199,"other vector (norms, RoPE, act., copies)",47081
+decode,200,"other vector (norms, RoPE, act., copies)",47081
+decode,201,attention (fused flash),39558
+decode,202,GEMM (linear layers),80721
+decode,203,"other vector (norms, RoPE, act., copies)",2523
+decode,204,"other vector (norms, RoPE, act., copies)",2839
+decode,205,GEMM (linear layers),427576
+decode,206,"other vector (norms, RoPE, act., copies)",3456
+decode,207,GEMM (linear layers),427576
+decode,208,"other vector (norms, RoPE, act., copies)",4029
+decode,209,GEMM (linear layers),433738
+decode,210,"other vector (norms, RoPE, act., copies)",2523
+decode,211,"other vector (norms, RoPE, act., copies)",2839
+decode,212,GEMM (linear layers),80808
+decode,213,GEMM (linear layers),13600
+decode,214,GEMM (linear layers),13600
+decode,215,"other vector (norms, RoPE, act., copies)",2583
+decode,216,"other vector (norms, RoPE, act., copies)",2522
+decode,217,"other vector (norms, RoPE, act., copies)",2681
+decode,218,"other vector (norms, RoPE, act., copies)",2342
+decode,219,"other vector (norms, RoPE, act., copies)",2364
+decode,220,"other vector (norms, RoPE, act., copies)",47081
+decode,221,"other vector (norms, RoPE, act., copies)",47081
+decode,222,attention (fused flash),39558
+decode,223,GEMM (linear layers),80721
+decode,224,"other vector (norms, RoPE, act., copies)",2523
+decode,225,"other vector (norms, RoPE, act., copies)",2839
+decode,226,GEMM (linear layers),427576
+decode,227,"other vector (norms, RoPE, act., copies)",3456
+decode,228,GEMM (linear layers),427576
+decode,229,"other vector (norms, RoPE, act., copies)",4029
+decode,230,GEMM (linear layers),433738
+decode,231,"other vector (norms, RoPE, act., copies)",2523
+decode,232,"other vector (norms, RoPE, act., copies)",2839
+decode,233,GEMM (linear layers),80808
+decode,234,GEMM (linear layers),13600
+decode,235,GEMM (linear layers),13600
+decode,236,"other vector (norms, RoPE, act., copies)",2583
+decode,237,"other vector (norms, RoPE, act., copies)",2522
+decode,238,"other vector (norms, RoPE, act., copies)",2681
+decode,239,"other vector (norms, RoPE, act., copies)",2342
+decode,240,"other vector (norms, RoPE, act., copies)",2364
+decode,241,"other vector (norms, RoPE, act., copies)",47081
+decode,242,"other vector (norms, RoPE, act., copies)",47081
+decode,243,attention (fused flash),39558
+decode,244,GEMM (linear layers),80721
+decode,245,"other vector (norms, RoPE, act., copies)",2523
+decode,246,"other vector (norms, RoPE, act., copies)",2839
+decode,247,GEMM (linear layers),427576
+decode,248,"other vector (norms, RoPE, act., copies)",3456
+decode,249,GEMM (linear layers),427576
+decode,250,"other vector (norms, RoPE, act., copies)",4029
+decode,251,GEMM (linear layers),433738
+decode,252,"other vector (norms, RoPE, act., copies)",2523
+decode,253,"other vector (norms, RoPE, act., copies)",2839
+decode,254,GEMM (linear layers),80808
+decode,255,GEMM (linear layers),13600
+decode,256,GEMM (linear layers),13600
+decode,257,"other vector (norms, RoPE, act., copies)",2583
+decode,258,"other vector (norms, RoPE, act., copies)",2522
+decode,259,"other vector (norms, RoPE, act., copies)",2681
+decode,260,"other vector (norms, RoPE, act., copies)",2342
+decode,261,"other vector (norms, RoPE, act., copies)",2364
+decode,262,"other vector (norms, RoPE, act., copies)",47081
+decode,263,"other vector (norms, RoPE, act., copies)",47081
+decode,264,attention (fused flash),39558
+decode,265,GEMM (linear layers),80721
+decode,266,"other vector (norms, RoPE, act., copies)",2523
+decode,267,"other vector (norms, RoPE, act., copies)",2839
+decode,268,GEMM (linear layers),427576
+decode,269,"other vector (norms, RoPE, act., copies)",3456
+decode,270,GEMM (linear layers),427576
+decode,271,"other vector (norms, RoPE, act., copies)",4029
+decode,272,GEMM (linear layers),433738
+decode,273,"other vector (norms, RoPE, act., copies)",2523
+decode,274,"other vector (norms, RoPE, act., copies)",2839
+decode,275,GEMM (linear layers),80808
+decode,276,GEMM (linear layers),13600
+decode,277,GEMM (linear layers),13600
+decode,278,"other vector (norms, RoPE, act., copies)",2583
+decode,279,"other vector (norms, RoPE, act., copies)",2522
+decode,280,"other vector (norms, RoPE, act., copies)",2681
+decode,281,"other vector (norms, RoPE, act., copies)",2342
+decode,282,"other vector (norms, RoPE, act., copies)",2364
+decode,283,"other vector (norms, RoPE, act., copies)",47081
+decode,284,"other vector (norms, RoPE, act., copies)",47081
+decode,285,attention (fused flash),39558
+decode,286,GEMM (linear layers),80721
+decode,287,"other vector (norms, RoPE, act., copies)",2523
+decode,288,"other vector (norms, RoPE, act., copies)",2839
+decode,289,GEMM (linear layers),427576
+decode,290,"other vector (norms, RoPE, act., copies)",3456
+decode,291,GEMM (linear layers),427576
+decode,292,"other vector (norms, RoPE, act., copies)",4029
+decode,293,GEMM (linear layers),433738
+decode,294,"other vector (norms, RoPE, act., copies)",2523
+decode,295,"other vector (norms, RoPE, act., copies)",2839
+decode,296,GEMM (linear layers),80808
+decode,297,GEMM (linear layers),13600
+decode,298,GEMM (linear layers),13600
+decode,299,"other vector (norms, RoPE, act., copies)",2583
+decode,300,"other vector (norms, RoPE, act., copies)",2522
+decode,301,"other vector (norms, RoPE, act., copies)",2681
+decode,302,"other vector (norms, RoPE, act., copies)",2342
+decode,303,"other vector (norms, RoPE, act., copies)",2364
+decode,304,"other vector (norms, RoPE, act., copies)",47081
+decode,305,"other vector (norms, RoPE, act., copies)",47081
+decode,306,attention (fused flash),39558
+decode,307,GEMM (linear layers),80721
+decode,308,"other vector (norms, RoPE, act., copies)",2523
+decode,309,"other vector (norms, RoPE, act., copies)",2839
+decode,310,GEMM (linear layers),427576
+decode,311,"other vector (norms, RoPE, act., copies)",3456
+decode,312,GEMM (linear layers),427576
+decode,313,"other vector (norms, RoPE, act., copies)",4029
+decode,314,GEMM (linear layers),433738
+decode,315,"other vector (norms, RoPE, act., copies)",2523
+decode,316,"other vector (norms, RoPE, act., copies)",2839
+decode,317,GEMM (linear layers),80808
+decode,318,GEMM (linear layers),13600
+decode,319,GEMM (linear layers),13600
+decode,320,"other vector (norms, RoPE, act., copies)",2583
+decode,321,"other vector (norms, RoPE, act., copies)",2522
+decode,322,"other vector (norms, RoPE, act., copies)",2681
+decode,323,"other vector (norms, RoPE, act., copies)",2342
+decode,324,"other vector (norms, RoPE, act., copies)",2364
+decode,325,"other vector (norms, RoPE, act., copies)",47081
+decode,326,"other vector (norms, RoPE, act., copies)",47081
+decode,327,attention (fused flash),39558
+decode,328,GEMM (linear layers),80721
+decode,329,"other vector (norms, RoPE, act., copies)",2523
+decode,330,"other vector (norms, RoPE, act., copies)",2839
+decode,331,GEMM (linear layers),427576
+decode,332,"other vector (norms, RoPE, act., copies)",3456
+decode,333,GEMM (linear layers),427576
+decode,334,"other vector (norms, RoPE, act., copies)",4029
+decode,335,GEMM (linear layers),433738
+decode,336,"other vector (norms, RoPE, act., copies)",2523
+decode,337,"other vector (norms, RoPE, act., copies)",2839
+decode,338,GEMM (linear layers),80808
+decode,339,GEMM (linear layers),13600
+decode,340,GEMM (linear layers),13600
+decode,341,"other vector (norms, RoPE, act., copies)",2583
+decode,342,"other vector (norms, RoPE, act., copies)",2522
+decode,343,"other vector (norms, RoPE, act., copies)",2681
+decode,344,"other vector (norms, RoPE, act., copies)",2342
+decode,345,"other vector (norms, RoPE, act., copies)",2364
+decode,346,"other vector (norms, RoPE, act., copies)",47081
+decode,347,"other vector (norms, RoPE, act., copies)",47081
+decode,348,attention (fused flash),39558
+decode,349,GEMM (linear layers),80721
+decode,350,"other vector (norms, RoPE, act., copies)",2523
+decode,351,"other vector (norms, RoPE, act., copies)",2839
+decode,352,GEMM (linear layers),427576
+decode,353,"other vector (norms, RoPE, act., copies)",3456
+decode,354,GEMM (linear layers),427576
+decode,355,"other vector (norms, RoPE, act., copies)",4029
+decode,356,GEMM (linear layers),433738
+decode,357,"other vector (norms, RoPE, act., copies)",2523
+decode,358,"other vector (norms, RoPE, act., copies)",2839
+decode,359,GEMM (linear layers),80808
+decode,360,GEMM (linear layers),13600
+decode,361,GEMM (linear layers),13600
+decode,362,"other vector (norms, RoPE, act., copies)",2583
+decode,363,"other vector (norms, RoPE, act., copies)",2522
+decode,364,"other vector (norms, RoPE, act., copies)",2681
+decode,365,"other vector (norms, RoPE, act., copies)",2342
+decode,366,"other vector (norms, RoPE, act., copies)",2364
+decode,367,"other vector (norms, RoPE, act., copies)",47081
+decode,368,"other vector (norms, RoPE, act., copies)",47081
+decode,369,attention (fused flash),39558
+decode,370,GEMM (linear layers),80721
+decode,371,"other vector (norms, RoPE, act., copies)",2523
+decode,372,"other vector (norms, RoPE, act., copies)",2839
+decode,373,GEMM (linear layers),427576
+decode,374,"other vector (norms, RoPE, act., copies)",3456
+decode,375,GEMM (linear layers),427576
+decode,376,"other vector (norms, RoPE, act., copies)",4029
+decode,377,GEMM (linear layers),433738
+decode,378,"other vector (norms, RoPE, act., copies)",2523
+decode,379,"other vector (norms, RoPE, act., copies)",2839
+decode,380,GEMM (linear layers),80808
+decode,381,GEMM (linear layers),13600
+decode,382,GEMM (linear layers),13600
+decode,383,"other vector (norms, RoPE, act., copies)",2583
+decode,384,"other vector (norms, RoPE, act., copies)",2522
+decode,385,"other vector (norms, RoPE, act., copies)",2681
+decode,386,"other vector (norms, RoPE, act., copies)",2342
+decode,387,"other vector (norms, RoPE, act., copies)",2364
+decode,388,"other vector (norms, RoPE, act., copies)",47081
+decode,389,"other vector (norms, RoPE, act., copies)",47081
+decode,390,attention (fused flash),39558
+decode,391,GEMM (linear layers),80721
+decode,392,"other vector (norms, RoPE, act., copies)",2523
+decode,393,"other vector (norms, RoPE, act., copies)",2839
+decode,394,GEMM (linear layers),427576
+decode,395,"other vector (norms, RoPE, act., copies)",3456
+decode,396,GEMM (linear layers),427576
+decode,397,"other vector (norms, RoPE, act., copies)",4029
+decode,398,GEMM (linear layers),433738
+decode,399,"other vector (norms, RoPE, act., copies)",2523
+decode,400,"other vector (norms, RoPE, act., copies)",2839
+decode,401,GEMM (linear layers),80808
+decode,402,GEMM (linear layers),13600
+decode,403,GEMM (linear layers),13600
+decode,404,"other vector (norms, RoPE, act., copies)",2583
+decode,405,"other vector (norms, RoPE, act., copies)",2522
+decode,406,"other vector (norms, RoPE, act., copies)",2681
+decode,407,"other vector (norms, RoPE, act., copies)",2342
+decode,408,"other vector (norms, RoPE, act., copies)",2364
+decode,409,"other vector (norms, RoPE, act., copies)",47081
+decode,410,"other vector (norms, RoPE, act., copies)",47081
+decode,411,attention (fused flash),39558
+decode,412,GEMM (linear layers),80721
+decode,413,"other vector (norms, RoPE, act., copies)",2523
+decode,414,"other vector (norms, RoPE, act., copies)",2839
+decode,415,GEMM (linear layers),427576
+decode,416,"other vector (norms, RoPE, act., copies)",3456
+decode,417,GEMM (linear layers),427576
+decode,418,"other vector (norms, RoPE, act., copies)",4029
+decode,419,GEMM (linear layers),433738
+decode,420,"other vector (norms, RoPE, act., copies)",2523
+decode,421,"other vector (norms, RoPE, act., copies)",2839
+decode,422,GEMM (linear layers),80808
+decode,423,GEMM (linear layers),13600
+decode,424,GEMM (linear layers),13600
+decode,425,"other vector (norms, RoPE, act., copies)",2583
+decode,426,"other vector (norms, RoPE, act., copies)",2522
+decode,427,"other vector (norms, RoPE, act., copies)",2681
+decode,428,"other vector (norms, RoPE, act., copies)",2342
+decode,429,"other vector (norms, RoPE, act., copies)",2364
+decode,430,"other vector (norms, RoPE, act., copies)",47081
+decode,431,"other vector (norms, RoPE, act., copies)",47081
+decode,432,attention (fused flash),39558
+decode,433,GEMM (linear layers),80721
+decode,434,"other vector (norms, RoPE, act., copies)",2523
+decode,435,"other vector (norms, RoPE, act., copies)",2839
+decode,436,GEMM (linear layers),427576
+decode,437,"other vector (norms, RoPE, act., copies)",3456
+decode,438,GEMM (linear layers),427576
+decode,439,"other vector (norms, RoPE, act., copies)",4029
+decode,440,GEMM (linear layers),433738
+decode,441,"other vector (norms, RoPE, act., copies)",2523
+decode,442,"other vector (norms, RoPE, act., copies)",2839
+decode,443,GEMM (linear layers),80808
+decode,444,GEMM (linear layers),13600
+decode,445,GEMM (linear layers),13600
+decode,446,"other vector (norms, RoPE, act., copies)",2583
+decode,447,"other vector (norms, RoPE, act., copies)",2522
+decode,448,"other vector (norms, RoPE, act., copies)",2681
+decode,449,"other vector (norms, RoPE, act., copies)",2342
+decode,450,"other vector (norms, RoPE, act., copies)",2364
+decode,451,"other vector (norms, RoPE, act., copies)",47081
+decode,452,"other vector (norms, RoPE, act., copies)",47081
+decode,453,attention (fused flash),39558
+decode,454,GEMM (linear layers),80721
+decode,455,"other vector (norms, RoPE, act., copies)",2523
+decode,456,"other vector (norms, RoPE, act., copies)",2839
+decode,457,GEMM (linear layers),427576
+decode,458,"other vector (norms, RoPE, act., copies)",3456
+decode,459,GEMM (linear layers),427576
+decode,460,"other vector (norms, RoPE, act., copies)",4029
+decode,461,GEMM (linear layers),433738
+decode,462,"other vector (norms, RoPE, act., copies)",2523
+decode,463,"other vector (norms, RoPE, act., copies)",2839
+decode,464,GEMM (linear layers),80808
+decode,465,GEMM (linear layers),13600
+decode,466,GEMM (linear layers),13600
+decode,467,"other vector (norms, RoPE, act., copies)",2583
+decode,468,"other vector (norms, RoPE, act., copies)",2522
+decode,469,"other vector (norms, RoPE, act., copies)",2681
+decode,470,"other vector (norms, RoPE, act., copies)",2342
+decode,471,"other vector (norms, RoPE, act., copies)",2364
+decode,472,"other vector (norms, RoPE, act., copies)",47081
+decode,473,"other vector (norms, RoPE, act., copies)",47081
+decode,474,attention (fused flash),39558
+decode,475,GEMM (linear layers),80721
+decode,476,"other vector (norms, RoPE, act., copies)",2523
+decode,477,"other vector (norms, RoPE, act., copies)",2839
+decode,478,GEMM (linear layers),427576
+decode,479,"other vector (norms, RoPE, act., copies)",3456
+decode,480,GEMM (linear layers),427576
+decode,481,"other vector (norms, RoPE, act., copies)",4029
+decode,482,GEMM (linear layers),433738
+decode,483,"other vector (norms, RoPE, act., copies)",2523
+decode,484,"other vector (norms, RoPE, act., copies)",2839
+decode,485,GEMM (linear layers),80808
+decode,486,GEMM (linear layers),13600
+decode,487,GEMM (linear layers),13600
+decode,488,"other vector (norms, RoPE, act., copies)",2583
+decode,489,"other vector (norms, RoPE, act., copies)",2522
+decode,490,"other vector (norms, RoPE, act., copies)",2681
+decode,491,"other vector (norms, RoPE, act., copies)",2342
+decode,492,"other vector (norms, RoPE, act., copies)",2364
+decode,493,"other vector (norms, RoPE, act., copies)",47081
+decode,494,"other vector (norms, RoPE, act., copies)",47081
+decode,495,attention (fused flash),39558
+decode,496,GEMM (linear layers),80721
+decode,497,"other vector (norms, RoPE, act., copies)",2523
+decode,498,"other vector (norms, RoPE, act., copies)",2839
+decode,499,GEMM (linear layers),427576
+decode,500,"other vector (norms, RoPE, act., copies)",3456
+decode,501,GEMM (linear layers),427576
+decode,502,"other vector (norms, RoPE, act., copies)",4029
+decode,503,GEMM (linear layers),433738
+decode,504,"other vector (norms, RoPE, act., copies)",2523
+decode,505,"other vector (norms, RoPE, act., copies)",2733
+decode,506,GEMM (linear layers),13274395
+policy_encode,0,GEMM (linear layers),632581
+policy_encode,1,"other vector (norms, RoPE, act., copies)",249356
+policy_encode,2,"other vector (norms, RoPE, act., copies)",249357
+policy_encode,3,"other vector (norms, RoPE, act., copies)",496643
+policy_encode,4,GEMM (linear layers),1434288
+policy_encode,5,"attention matmul (QK^T, PV)",3481566
+policy_encode,6,attention softmax,1980601
+policy_encode,7,attention softmax,1980601
+policy_encode,8,attention softmax,3958891
+policy_encode,9,"attention matmul (QK^T, PV)",1845022
+policy_encode,10,"other vector (norms, RoPE, act., copies)",249356
+policy_encode,11,GEMM (linear layers),616016
+policy_encode,12,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,13,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,14,GEMM (linear layers),2457127
+policy_encode,15,"other vector (norms, RoPE, act., copies)",990491
+policy_encode,16,GEMM (linear layers),2149976
+policy_encode,17,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,18,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,19,GEMM (linear layers),1434288
+policy_encode,20,"attention matmul (QK^T, PV)",3481566
+policy_encode,21,attention softmax,1980601
+policy_encode,22,attention softmax,1980601
+policy_encode,23,attention softmax,3958891
+policy_encode,24,"attention matmul (QK^T, PV)",1845022
+policy_encode,25,"other vector (norms, RoPE, act., copies)",249356
+policy_encode,26,GEMM (linear layers),616016
+policy_encode,27,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,28,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,29,GEMM (linear layers),2457127
+policy_encode,30,"other vector (norms, RoPE, act., copies)",990491
+policy_encode,31,GEMM (linear layers),2149976
+policy_encode,32,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,33,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,34,GEMM (linear layers),1434288
+policy_encode,35,"attention matmul (QK^T, PV)",3481566
+policy_encode,36,attention softmax,1980601
+policy_encode,37,attention softmax,1980601
+policy_encode,38,attention softmax,3958891
+policy_encode,39,"attention matmul (QK^T, PV)",1845022
+policy_encode,40,"other vector (norms, RoPE, act., copies)",249356
+policy_encode,41,GEMM (linear layers),616016
+policy_encode,42,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,43,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,44,GEMM (linear layers),2457127
+policy_encode,45,"other vector (norms, RoPE, act., copies)",990491
+policy_encode,46,GEMM (linear layers),2149976
+policy_encode,47,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,48,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,49,GEMM (linear layers),1434288
+policy_encode,50,"attention matmul (QK^T, PV)",3481566
+policy_encode,51,attention softmax,1980601
+policy_encode,52,attention softmax,1980601
+policy_encode,53,attention softmax,3958891
+policy_encode,54,"attention matmul (QK^T, PV)",1845022
+policy_encode,55,"other vector (norms, RoPE, act., copies)",249356
+policy_encode,56,GEMM (linear layers),616016
+policy_encode,57,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,58,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,59,GEMM (linear layers),2457127
+policy_encode,60,"other vector (norms, RoPE, act., copies)",990491
+policy_encode,61,GEMM (linear layers),2149976
+policy_encode,62,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,63,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,64,GEMM (linear layers),1434288
+policy_encode,65,"attention matmul (QK^T, PV)",3481566
+policy_encode,66,attention softmax,1980601
+policy_encode,67,attention softmax,1980601
+policy_encode,68,attention softmax,3958891
+policy_encode,69,"attention matmul (QK^T, PV)",1845022
+policy_encode,70,"other vector (norms, RoPE, act., copies)",249356
+policy_encode,71,GEMM (linear layers),616016
+policy_encode,72,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,73,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,74,GEMM (linear layers),2457127
+policy_encode,75,"other vector (norms, RoPE, act., copies)",990491
+policy_encode,76,GEMM (linear layers),2149976
+policy_encode,77,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,78,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,79,GEMM (linear layers),1434288
+policy_encode,80,"attention matmul (QK^T, PV)",3481566
+policy_encode,81,attention softmax,1980601
+policy_encode,82,attention softmax,1980601
+policy_encode,83,attention softmax,3958891
+policy_encode,84,"attention matmul (QK^T, PV)",1845022
+policy_encode,85,"other vector (norms, RoPE, act., copies)",249356
+policy_encode,86,GEMM (linear layers),616016
+policy_encode,87,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,88,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,89,GEMM (linear layers),2457127
+policy_encode,90,"other vector (norms, RoPE, act., copies)",990491
+policy_encode,91,GEMM (linear layers),2149976
+policy_encode,92,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,93,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,94,GEMM (linear layers),1434288
+policy_encode,95,"attention matmul (QK^T, PV)",3481566
+policy_encode,96,attention softmax,1980601
+policy_encode,97,attention softmax,1980601
+policy_encode,98,attention softmax,3958891
+policy_encode,99,"attention matmul (QK^T, PV)",1845022
+policy_encode,100,"other vector (norms, RoPE, act., copies)",249356
+policy_encode,101,GEMM (linear layers),616016
+policy_encode,102,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,103,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,104,GEMM (linear layers),2457127
+policy_encode,105,"other vector (norms, RoPE, act., copies)",990491
+policy_encode,106,GEMM (linear layers),2149976
+policy_encode,107,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,108,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,109,GEMM (linear layers),1434288
+policy_encode,110,"attention matmul (QK^T, PV)",3481566
+policy_encode,111,attention softmax,1980601
+policy_encode,112,attention softmax,1980601
+policy_encode,113,attention softmax,3958891
+policy_encode,114,"attention matmul (QK^T, PV)",1845022
+policy_encode,115,"other vector (norms, RoPE, act., copies)",249356
+policy_encode,116,GEMM (linear layers),616016
+policy_encode,117,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,118,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,119,GEMM (linear layers),2457127
+policy_encode,120,"other vector (norms, RoPE, act., copies)",990491
+policy_encode,121,GEMM (linear layers),2149976
+policy_encode,122,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,123,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,124,GEMM (linear layers),1434288
+policy_encode,125,"attention matmul (QK^T, PV)",3481566
+policy_encode,126,attention softmax,1980601
+policy_encode,127,attention softmax,1980601
+policy_encode,128,attention softmax,3958891
+policy_encode,129,"attention matmul (QK^T, PV)",1845022
+policy_encode,130,"other vector (norms, RoPE, act., copies)",249356
+policy_encode,131,GEMM (linear layers),616016
+policy_encode,132,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,133,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,134,GEMM (linear layers),2457127
+policy_encode,135,"other vector (norms, RoPE, act., copies)",990491
+policy_encode,136,GEMM (linear layers),2149976
+policy_encode,137,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,138,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,139,GEMM (linear layers),1434288
+policy_encode,140,"attention matmul (QK^T, PV)",3481566
+policy_encode,141,attention softmax,1980601
+policy_encode,142,attention softmax,1980601
+policy_encode,143,attention softmax,3958891
+policy_encode,144,"attention matmul (QK^T, PV)",1845022
+policy_encode,145,"other vector (norms, RoPE, act., copies)",249356
+policy_encode,146,GEMM (linear layers),616016
+policy_encode,147,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,148,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,149,GEMM (linear layers),2457127
+policy_encode,150,"other vector (norms, RoPE, act., copies)",990491
+policy_encode,151,GEMM (linear layers),2149976
+policy_encode,152,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,153,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,154,GEMM (linear layers),1434288
+policy_encode,155,"attention matmul (QK^T, PV)",3481566
+policy_encode,156,attention softmax,1980601
+policy_encode,157,attention softmax,1980601
+policy_encode,158,attention softmax,3958891
+policy_encode,159,"attention matmul (QK^T, PV)",1845022
+policy_encode,160,"other vector (norms, RoPE, act., copies)",249356
+policy_encode,161,GEMM (linear layers),616016
+policy_encode,162,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,163,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,164,GEMM (linear layers),2457127
+policy_encode,165,"other vector (norms, RoPE, act., copies)",990491
+policy_encode,166,GEMM (linear layers),2149976
+policy_encode,167,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,168,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,169,GEMM (linear layers),1434288
+policy_encode,170,"attention matmul (QK^T, PV)",3481566
+policy_encode,171,attention softmax,1980601
+policy_encode,172,attention softmax,1980601
+policy_encode,173,attention softmax,3958891
+policy_encode,174,"attention matmul (QK^T, PV)",1845022
+policy_encode,175,"other vector (norms, RoPE, act., copies)",249356
+policy_encode,176,GEMM (linear layers),616016
+policy_encode,177,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,178,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,179,GEMM (linear layers),2457127
+policy_encode,180,"other vector (norms, RoPE, act., copies)",990491
+policy_encode,181,GEMM (linear layers),2149976
+policy_encode,182,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,183,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,184,GEMM (linear layers),1434288
+policy_encode,185,"attention matmul (QK^T, PV)",3481566
+policy_encode,186,attention softmax,1980601
+policy_encode,187,attention softmax,1980601
+policy_encode,188,attention softmax,3958891
+policy_encode,189,"attention matmul (QK^T, PV)",1845022
+policy_encode,190,"other vector (norms, RoPE, act., copies)",249356
+policy_encode,191,GEMM (linear layers),616016
+policy_encode,192,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,193,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,194,GEMM (linear layers),2457127
+policy_encode,195,"other vector (norms, RoPE, act., copies)",990491
+policy_encode,196,GEMM (linear layers),2149976
+policy_encode,197,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,198,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,199,GEMM (linear layers),1434288
+policy_encode,200,"attention matmul (QK^T, PV)",3481566
+policy_encode,201,attention softmax,1980601
+policy_encode,202,attention softmax,1980601
+policy_encode,203,attention softmax,3958891
+policy_encode,204,"attention matmul (QK^T, PV)",1845022
+policy_encode,205,"other vector (norms, RoPE, act., copies)",249356
+policy_encode,206,GEMM (linear layers),616016
+policy_encode,207,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,208,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,209,GEMM (linear layers),2457127
+policy_encode,210,"other vector (norms, RoPE, act., copies)",990491
+policy_encode,211,GEMM (linear layers),2149976
+policy_encode,212,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,213,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,214,GEMM (linear layers),1434288
+policy_encode,215,"attention matmul (QK^T, PV)",3481566
+policy_encode,216,attention softmax,1980601
+policy_encode,217,attention softmax,1980601
+policy_encode,218,attention softmax,3958891
+policy_encode,219,"attention matmul (QK^T, PV)",1845022
+policy_encode,220,"other vector (norms, RoPE, act., copies)",249356
+policy_encode,221,GEMM (linear layers),616016
+policy_encode,222,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,223,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,224,GEMM (linear layers),2457127
+policy_encode,225,"other vector (norms, RoPE, act., copies)",990491
+policy_encode,226,GEMM (linear layers),2149976
+policy_encode,227,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,228,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,229,GEMM (linear layers),1434288
+policy_encode,230,"attention matmul (QK^T, PV)",3481566
+policy_encode,231,attention softmax,1980601
+policy_encode,232,attention softmax,1980601
+policy_encode,233,attention softmax,3958891
+policy_encode,234,"attention matmul (QK^T, PV)",1845022
+policy_encode,235,"other vector (norms, RoPE, act., copies)",249356
+policy_encode,236,GEMM (linear layers),616016
+policy_encode,237,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,238,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,239,GEMM (linear layers),2457127
+policy_encode,240,"other vector (norms, RoPE, act., copies)",990491
+policy_encode,241,GEMM (linear layers),2149976
+policy_encode,242,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,243,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,244,GEMM (linear layers),1434288
+policy_encode,245,"attention matmul (QK^T, PV)",3481566
+policy_encode,246,attention softmax,1980601
+policy_encode,247,attention softmax,1980601
+policy_encode,248,attention softmax,3958891
+policy_encode,249,"attention matmul (QK^T, PV)",1845022
+policy_encode,250,"other vector (norms, RoPE, act., copies)",249356
+policy_encode,251,GEMM (linear layers),616016
+policy_encode,252,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,253,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,254,GEMM (linear layers),2457127
+policy_encode,255,"other vector (norms, RoPE, act., copies)",990491
+policy_encode,256,GEMM (linear layers),2149976
+policy_encode,257,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,258,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,259,GEMM (linear layers),1434288
+policy_encode,260,"attention matmul (QK^T, PV)",3481566
+policy_encode,261,attention softmax,1980601
+policy_encode,262,attention softmax,1980601
+policy_encode,263,attention softmax,3958891
+policy_encode,264,"attention matmul (QK^T, PV)",1845022
+policy_encode,265,"other vector (norms, RoPE, act., copies)",249356
+policy_encode,266,GEMM (linear layers),616016
+policy_encode,267,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,268,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,269,GEMM (linear layers),2457127
+policy_encode,270,"other vector (norms, RoPE, act., copies)",990491
+policy_encode,271,GEMM (linear layers),2149976
+policy_encode,272,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,273,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,274,GEMM (linear layers),1434288
+policy_encode,275,"attention matmul (QK^T, PV)",3481566
+policy_encode,276,attention softmax,1980601
+policy_encode,277,attention softmax,1980601
+policy_encode,278,attention softmax,3958891
+policy_encode,279,"attention matmul (QK^T, PV)",1845022
+policy_encode,280,"other vector (norms, RoPE, act., copies)",249356
+policy_encode,281,GEMM (linear layers),616016
+policy_encode,282,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,283,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,284,GEMM (linear layers),2457127
+policy_encode,285,"other vector (norms, RoPE, act., copies)",990491
+policy_encode,286,GEMM (linear layers),2149976
+policy_encode,287,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,288,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,289,GEMM (linear layers),1434288
+policy_encode,290,"attention matmul (QK^T, PV)",3481566
+policy_encode,291,attention softmax,1980601
+policy_encode,292,attention softmax,1980601
+policy_encode,293,attention softmax,3958891
+policy_encode,294,"attention matmul (QK^T, PV)",1845022
+policy_encode,295,"other vector (norms, RoPE, act., copies)",249356
+policy_encode,296,GEMM (linear layers),616016
+policy_encode,297,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,298,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,299,GEMM (linear layers),2457127
+policy_encode,300,"other vector (norms, RoPE, act., copies)",990491
+policy_encode,301,GEMM (linear layers),2149976
+policy_encode,302,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,303,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,304,GEMM (linear layers),1434288
+policy_encode,305,"attention matmul (QK^T, PV)",3481566
+policy_encode,306,attention softmax,1980601
+policy_encode,307,attention softmax,1980601
+policy_encode,308,attention softmax,3958891
+policy_encode,309,"attention matmul (QK^T, PV)",1845022
+policy_encode,310,"other vector (norms, RoPE, act., copies)",249356
+policy_encode,311,GEMM (linear layers),616016
+policy_encode,312,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,313,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,314,GEMM (linear layers),2457127
+policy_encode,315,"other vector (norms, RoPE, act., copies)",990491
+policy_encode,316,GEMM (linear layers),2149976
+policy_encode,317,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,318,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,319,GEMM (linear layers),1434288
+policy_encode,320,"attention matmul (QK^T, PV)",3481566
+policy_encode,321,attention softmax,1980601
+policy_encode,322,attention softmax,1980601
+policy_encode,323,attention softmax,3958891
+policy_encode,324,"attention matmul (QK^T, PV)",1845022
+policy_encode,325,"other vector (norms, RoPE, act., copies)",249356
+policy_encode,326,GEMM (linear layers),616016
+policy_encode,327,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,328,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,329,GEMM (linear layers),2457127
+policy_encode,330,"other vector (norms, RoPE, act., copies)",990491
+policy_encode,331,GEMM (linear layers),2149976
+policy_encode,332,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,333,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,334,GEMM (linear layers),1434288
+policy_encode,335,"attention matmul (QK^T, PV)",3481566
+policy_encode,336,attention softmax,1980601
+policy_encode,337,attention softmax,1980601
+policy_encode,338,attention softmax,3958891
+policy_encode,339,"attention matmul (QK^T, PV)",1845022
+policy_encode,340,"other vector (norms, RoPE, act., copies)",249356
+policy_encode,341,GEMM (linear layers),616016
+policy_encode,342,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,343,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,344,GEMM (linear layers),2457127
+policy_encode,345,"other vector (norms, RoPE, act., copies)",990491
+policy_encode,346,GEMM (linear layers),2149976
+policy_encode,347,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,348,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,349,GEMM (linear layers),1434288
+policy_encode,350,"attention matmul (QK^T, PV)",3481566
+policy_encode,351,attention softmax,1980601
+policy_encode,352,attention softmax,1980601
+policy_encode,353,attention softmax,3958891
+policy_encode,354,"attention matmul (QK^T, PV)",1845022
+policy_encode,355,"other vector (norms, RoPE, act., copies)",249356
+policy_encode,356,GEMM (linear layers),616016
+policy_encode,357,"other vector (norms, RoPE, act., copies)",249477
+policy_encode,358,"other vector (norms, RoPE, act., copies)",496763
+policy_encode,359,GEMM (linear layers),2457127
+policy_encode,360,"other vector (norms, RoPE, act., copies)",990491
+policy_encode,361,GEMM (linear layers),2149976
+policy_encode,362,"other vector (norms, RoPE, act., copies)",372999
+policy_encode,363,"other vector (norms, RoPE, act., copies)",249115
+policy_encode,364,"other vector (norms, RoPE, act., copies)",249115
+policy_encode,365,"other vector (norms, RoPE, act., copies)",125714
+policy_encode,366,"other vector (norms, RoPE, act., copies)",250080
+policy_encode,367,GEMM (linear layers),586765
+policy_encode,368,"other vector (norms, RoPE, act., copies)",56300
+policy_encode,369,GEMM (linear layers),360044
+policy,0,"other vector (norms, RoPE, act., copies)",49039
+policy,1,GEMM (linear layers),163521
+policy,2,GEMM (linear layers),82193
+policy,3,GEMM (linear layers),2700
+policy,4,"other vector (norms, RoPE, act., copies)",2673
+policy,5,GEMM (linear layers),15584
+policy,6,"other vector (norms, RoPE, act., copies)",3396
+policy,7,"other vector (norms, RoPE, act., copies)",220796
+policy,8,GEMM (linear layers),30901
+policy,9,GEMM (linear layers),480202
+policy,10,GEMM (linear layers),480202
+policy,11,"attention matmul (QK^T, PV)",136670
+policy,12,attention softmax,53519
+policy,13,attention softmax,53519
+policy,14,attention softmax,104726
+policy,15,"attention matmul (QK^T, PV)",136670
+policy,16,"other vector (norms, RoPE, act., copies)",5927
+policy,17,GEMM (linear layers),30901
+policy,18,"other vector (norms, RoPE, act., copies)",5927
+policy,19,"other vector (norms, RoPE, act., copies)",7855
+policy,20,GEMM (linear layers),112180
+policy,21,"other vector (norms, RoPE, act., copies)",16773
+policy,22,GEMM (linear layers),129992
+policy,23,"other vector (norms, RoPE, act., copies)",5927
+policy,24,"other vector (norms, RoPE, act., copies)",7855
+policy,25,GEMM (linear layers),30901
+policy,26,GEMM (linear layers),480202
+policy,27,GEMM (linear layers),480202
+policy,28,"attention matmul (QK^T, PV)",136670
+policy,29,attention softmax,53519
+policy,30,attention softmax,53519
+policy,31,attention softmax,104726
+policy,32,"attention matmul (QK^T, PV)",136670
+policy,33,"other vector (norms, RoPE, act., copies)",5927
+policy,34,GEMM (linear layers),30901
+policy,35,"other vector (norms, RoPE, act., copies)",5927
+policy,36,"other vector (norms, RoPE, act., copies)",7855
+policy,37,GEMM (linear layers),112180
+policy,38,"other vector (norms, RoPE, act., copies)",16773
+policy,39,GEMM (linear layers),129992
+policy,40,"other vector (norms, RoPE, act., copies)",5927
+policy,41,"other vector (norms, RoPE, act., copies)",7855
+policy,42,GEMM (linear layers),30901
+policy,43,GEMM (linear layers),480202
+policy,44,GEMM (linear layers),480202
+policy,45,"attention matmul (QK^T, PV)",136670
+policy,46,attention softmax,53519
+policy,47,attention softmax,53519
+policy,48,attention softmax,104726
+policy,49,"attention matmul (QK^T, PV)",136670
+policy,50,"other vector (norms, RoPE, act., copies)",5927
+policy,51,GEMM (linear layers),30901
+policy,52,"other vector (norms, RoPE, act., copies)",5927
+policy,53,"other vector (norms, RoPE, act., copies)",7855
+policy,54,GEMM (linear layers),112180
+policy,55,"other vector (norms, RoPE, act., copies)",16773
+policy,56,GEMM (linear layers),129992
+policy,57,"other vector (norms, RoPE, act., copies)",5927
+policy,58,"other vector (norms, RoPE, act., copies)",7855
+policy,59,GEMM (linear layers),17355
+policy,60,"other vector (norms, RoPE, act., copies)",4119
+policy,61,GEMM (linear layers),3116

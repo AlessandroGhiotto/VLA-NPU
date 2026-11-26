@@ -16,17 +16,19 @@ Energy and area (configs/p2/energy.json, stated assumptions): MACs, vector lane-
 V(f)^2 / V(1 GHz)^2, DRAM bytes at a fixed pJ/B, leakage per mm^2; area = PEs + lanes + SRAM + DRAM PHY.
 SRAM traffic is approximated as 2 x the DRAM bytes (fill and drain) + 2 x MACs x element / N (operand feeds).
 
-Systems: S2 = all System-2 stage instances of one inference (vision x cameras/frames, connector/adapter, prefix);
-S1 = all denoising steps of one inference. Designs (constraints from src/p2_dse/realtime.py):
-  one NPU                   S2 then S1 at every replan:                      T_S2 + T_S1 <= min(s, H-s, d_max) dt
+Systems: S2 = all System-2 stage instances of one S2 run (vision x cameras/frames, connector/adapter, prefix, and for
+RoboDual and TIC-VLA the autoregressive decode and, for TIC-VLA, the kv_forward pass);
+S1 = all System-1 stages of one S1 run (all denoising steps; for RoboDual and TIC-VLA also the encoders and the policy). S1 runs every P1 and must finish within D1 (realtime.s1_period,
+s1_deadline); S2 runs once every k S1 runs, k in realtime.k_values (K_SWEEP and the trained k) (k = 1: S2 then S1 at every replan). Designs
+(constraints from src/p2_dse/realtime.py):
+  one NPU, k = 1            S2 then S1 at every replan: T_S2 + T_S1 <= D1
                             (same hardware for both; the clock may differ per system, as with DVFS)
-  two engines, pipelined    an S2 engine and an S1 engine, each with its own knobs; S2 starts on the next
-                            observation while S1 denoises:   T_S2 <= s dt, T_S1 <= s dt, T_S2 + T_S1 <= min(H-s, d_max) dt
-  dual-rate (what-if)       S2 refreshed every 1 s, S1 replans every s dt from the latest S2 output; only T_S1 counts
-                            as delay. No released model runs like this (realtime.py). One shared NPU (S1 has
-                            priority: T_S1 <= budget, T_S2 / 1 s + T_S1 / (s dt) <= 1) or two engines (T_S2 <= 1 s).
-Objective: least area, then least average power. For the one-NPU design the power with a single clock for both
-systems is also reported.
+  one NPU, S2 every k       k >= 2; S1 has priority: T_S1 <= D1 and T_S2 / (k P1) + T_S1 / P1 <= 1
+  two NPUs, S2 every k      k >= 2; an S2 engine and an S1 engine, each with its own knobs: T_S2 <= k P1, T_S1 <= D1.
+                            Not offered at k = 1. The S2 -> S1 link traffic (MB/s) is reported (realtime.link_mb_s).
+Power: S1 energy per P1 plus S2 energy per k P1, plus leakage.
+Objective: least area, then least average power. For the one-NPU designs the power with a single clock for both
+systems is also reported. A design with no feasible hardware point is written with feasible = False.
 
   python3 src/p2_dse/dse.py
   -> results/p2_dse/space.csv     every (model, system, knobs): time, energy, area
@@ -57,7 +59,6 @@ BWS = [12.8, 25.6, 51.2, 102.4, 204.8, 409.6]
 CLOCKS = [0.5, 0.75, 1.0, 1.5]
 PRECISION = {"fp32": 4, "bf16": 2, "int8": 1}
 POLICIES = ["heuristic", "min_traffic"]
-DUAL_RATE_PERIOD = 1.0                      # s, System-2 refresh period of the dual-rate what-if
 HW = ("N", "spad_kb", "precision", "tiling", "bw_gbs")
 PRECISION_SETS = {"int8 allowed": ("fp32", "bf16", "int8"), "bf16 at least": ("fp32", "bf16")}
 
@@ -99,10 +100,9 @@ def kernel_arrays(key, system, N, spad_kb, prec, policy):
     comp, byts, eta, w, lat = [], [], [], [], []
     ev = {"macs": 0.0, "lane_ops": 0.0, "sram": 0.0, "dram": 0.0, "kernels": 0}
     for st, (ks, mult) in RT.stage_kernels(key).items():
-        in_s2 = st in RT.S2_STAGES
-        if in_s2 != (system == "S2"):
+        if RT.stage_systems(key)[st] != system:
             continue
-        reps = mult if in_s2 else m["steps"]
+        reps = mult
         for k in ks:
             c = CM.kernel_cost(k, hw, prm)
             comp.append(c["compute"])
@@ -176,12 +176,14 @@ def best_designs(space):
         space = [{**r, "time_ms": r["time_ms"] * margin} for r in space]
     out = []
     for pset, allowed in PRECISION_SETS.items():
-        out += [{"precisions": pset, **d} for d in _best([r for r in space if r["precision"] in allowed])]
+        out += [{**d, "precisions": pset} for d in _best([r for r in space if r["precision"] in allowed])]
     return out
 
 
 def operating_points(m):
     """The nominal execution horizon and, if the vendor states a latency target, the horizon that meets it."""
+    if "H" not in m:                                # no RTC chunk: the S1 period is the operating point
+        return [(f"P1 = {1e3 * m['P1']:g} ms", m)]
     pts = [(f"s = {m['s']}", m)]
     if m.get("target"):
         s = round(m["target"] / m["dt"])
@@ -201,10 +203,11 @@ def _best(space):
         flat1 = [r for d in s1.values() for r in d.values()]
         col = lambda rs, k: np.array([r[k] for r in rs])
         for point, m in operating_points(m0):
-            budget, replan = RT.budget(m), m["s"] * m["dt"]
+            P1, D1 = RT.s1_period(m), RT.s1_deadline(m)
 
             def power(r2, r1, p2, a):
-                return r2["energy_mj"] * 1e-3 / p2 + r1["energy_mj"] * 1e-3 / replan + leak * a
+                """Average power: S2 energy per p2, S1 energy per P1, leakage of area a."""
+                return r2["energy_mj"] * 1e-3 / p2 + r1["energy_mj"] * 1e-3 / P1 + leak * a
 
             def one_npu(ok, p2):
                 """Least-area hardware and clock pair; also the least power on that hardware with one clock."""
@@ -227,7 +230,7 @@ def _best(space):
                     return None
                 t = col(r2s, "time_ms")[:, None] / 1e3 + col(r1s, "time_ms")[None, :] / 1e3
                 a = col(r2s, "area_mm2")[:, None] + col(r1s, "area_mm2")[None, :]
-                pw = (col(r2s, "energy_mj")[:, None] * 1e-3 / p2 + col(r1s, "energy_mj")[None, :] * 1e-3 / replan
+                pw = (col(r2s, "energy_mj")[:, None] * 1e-3 / p2 + col(r1s, "energy_mj")[None, :] * 1e-3 / P1
                       + leak * a)
                 ok = ok_sum(t)
                 if not ok.any():
@@ -239,27 +242,29 @@ def _best(space):
                         "s2_engine": label(r2s[i], clock=False), "s1_engine": label(r1s[j], clock=False),
                         "power_one_clock_w": ""}
 
-            lim = min(m["H"] - m["s"], m["d_max"] or m["H"]) * m["dt"]
-            P2 = DUAL_RATE_PERIOD
-            designs = {
-                "one NPU": one_npu(lambda t2, t1: t2 + t1 <= budget, replan),
-                "two engines, pipelined": two_engines(lambda t2: t2 <= replan, lambda t1: t1 <= replan,
-                                                      lambda t: t <= lim, replan),
-                "dual-rate: one NPU": one_npu(lambda t2, t1: t1 <= budget and t2 / P2 + t1 / replan <= 1, P2),
-                "dual-rate: two engines": two_engines(lambda t2: t2 <= P2, lambda t1: t1 <= budget,
-                                                      lambda t: t < np.inf, P2),
-            }
-            for design, d in designs.items():
-                row = {"model": m["name"], "point": point, "budget_ms": round(1e3 * budget), "design": design}
-                if d is None:
-                    out.append({**row, "feasible": False})
-                    continue
-                r2, r1 = d.pop("r2"), d.pop("r1")
-                out.append({**row, "feasible": True, "area_mm2": round(d["area_mm2"], 2),
-                            "power_w": round(d["power_w"], 2), "power_one_clock_w": d["power_one_clock_w"],
-                            "s2_ms": r2["time_ms"], "s1_ms": r1["time_ms"], "s2_clock_ghz": r2["clock_ghz"],
-                            "s1_clock_ghz": r1["clock_ghz"], "s2_engine": d["s2_engine"],
-                            "s1_engine": d["s1_engine"], "s2_mj": r2["energy_mj"], "s1_mj": r1["energy_mj"]})
+            for k in RT.k_values(m):
+                designs = {}
+                if k == 1:
+                    designs["one NPU, k = 1"] = one_npu(lambda t2, t1: RT.one_npu_ok(m, t2, t1, 1), P1)
+                else:
+                    designs["one NPU, S2 every k"] = one_npu(lambda t2, t1, k=k: RT.one_npu_ok(m, t2, t1, k),
+                                                             k * P1)
+                    designs["two NPUs, S2 every k"] = two_engines(lambda t2, k=k: t2 <= k * P1,
+                                                                  lambda t1: t1 <= D1, lambda t: t < np.inf, k * P1)
+                for design, d in designs.items():
+                    row = {"precisions": None, "model": m["name"], "point": point, "k": k, "reuse": m["reuse"],
+                           "design": design, "budget_ms": round(1e3 * D1)}
+                    if d is None:
+                        out.append({**row, "feasible": False})
+                        continue
+                    r2, r1 = d.pop("r2"), d.pop("r1")
+                    link = RT.link_mb_s(m, k, PRECISION[r2["precision"]])
+                    out.append({**row, "feasible": True, "area_mm2": round(d["area_mm2"], 2),
+                                "power_w": round(d["power_w"], 2), "power_one_clock_w": d["power_one_clock_w"],
+                                "s2_ms": r2["time_ms"], "s1_ms": r1["time_ms"], "s2_clock_ghz": r2["clock_ghz"],
+                                "s1_clock_ghz": r1["clock_ghz"], "s2_engine": d["s2_engine"],
+                                "s1_engine": d["s1_engine"], "s2_mj": r2["energy_mj"], "s1_mj": r1["energy_mj"],
+                                "link_mb_s": round(link, 3)})
     return out
 
 
@@ -273,8 +278,6 @@ def knob_table():
     rows = []
     for key in RT.MODELS:
         for st, (ks, _) in RT.stage_kernels(key).items():
-            if key == "pi07_min" and st != "prefix":                # same vision encoder and expert as π0.7 full
-                continue
 
             def run(cfg):
                 hw = CM.Hardware(cfg["N"], cfg["spad_kb"] << 10, 1.0, 1.0, PRECISION[cfg["precision"]],
@@ -321,10 +324,13 @@ def main():
     write("designs.csv", designs)
     knobs = knob_table()
     write("knobs.csv", knobs)
-    print(f"\n{'precisions':13s} {'model':17s} {'point':13s} {'design':23s} {'area':>7s} {'W':>6s} {'1-clk W':>7s} "
-          f"{'S2 ms':>8s} {'S1 ms':>7s} {'f2':>4s} {'f1':>4s}  engines")
+    print(f"\n{'precisions':13s} {'model':17s} {'point':13s} {'k':>2s} {'design':21s} {'area':>7s} {'W':>6s} "
+          f"{'1-clk W':>7s} {'S2 ms':>8s} {'S1 ms':>7s} {'f2':>4s} {'f1':>4s}  engines")
+    shown = {m["k_trained"] for m in RT.MODELS.values()} | {8}
     for d in designs:
-        head = f"{d['precisions']:13s} {d['model']:17s} {d['point']:13s} {d['design']:23s}"
+        if d["k"] not in shown:
+            continue
+        head = f"{d['precisions']:13s} {d['model']:17s} {d['point']:13s} {d['k']:2d} {d['design']:21s}"
         if not d["feasible"]:
             print(f"{head}  infeasible")
             continue

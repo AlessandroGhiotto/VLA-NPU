@@ -82,8 +82,8 @@ def systems():
                 hw = CM.Hardware(lanes, 64 << 10, bw, 1.0, 2, dataflow=df)
                 tot = {"S2": [0.0, 0.0], "S1": [0.0, 0.0]}                  # [array cycles, total cycles]
                 for st, (ks, mult) in RT.stage_kernels(key).items():
-                    system = "S2" if st in RT.S2_STAGES else "S1"
-                    reps = mult if system == "S2" else m["steps"]
+                    system = RT.stage_systems(key)[st]
+                    reps = mult
                     for k in ks:
                         c = CM.kernel_cost(k, hw, prm)
                         tot[system][1] += reps * c["cycles"]
