@@ -62,3 +62,7 @@ __pycache__/
 .superpowers/
 research_notes/
 reports/
+
+# agent skills installed with npx skills (local only)
+.agents/
+skills-lock.json
