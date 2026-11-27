@@ -3,58 +3,74 @@
 \section{Real-Time Constraints}
 \label{sec:realtime}
 
-A robot that has no action left to execute stops. This section turns that into a limit on the execution time of one inference, per model, and discusses how the two systems can be run to meet it (\texttt{src/p2\_dse/realtime.py}, \texttt{results/p2\_realtime/}).
+A robot that has no action left to execute stops. This section turns that into a limit on the execution time of each system, per model, for two ways of running the systems: both at every inference, or System~2 once every $k$ runs of System~1 (\texttt{src/p2\_dse/realtime.py}, \texttt{results/p2\_realtime/}).
 
 \subsection{The latency budget}
 \label{subsec:rt-budget}
 
-The controller executes one action every period $\Delta t$; a chunk holds $H$ actions, of which the first $s$, the \emph{execution horizon}, are executed. With synchronous inference the robot stops while the next chunk is computed: for an inference latency $\delta$ it is stopped for a fraction $\delta/(s\Delta t + \delta)$ of the time. Real-Time Chunking (RTC)~\cite{black2025rtc} computes the next chunk while the current one executes (\cref{subsec:rtc}). The delay $d = \lceil \delta/\Delta t\rceil$ is counted from the observation to the moment the new chunk is available; the $d$ actions executed in the meantime are fixed in the new chunk. RTC requires $d \le H - s$ (the new chunk arrives before the current one ends) and $d \le s$ (one inference ends before the next starts); $\pi_{0.7}$ was also trained only for $d\le 12$. The budget is therefore
+The controller executes one action every period $\Delta t$; a chunk holds $H$ actions, of which the first $s$, the \emph{execution horizon}, are executed. With synchronous inference the robot stops while the next chunk is computed: for an inference latency $\delta$ it is stopped for a fraction $\delta/(s\Delta t + \delta)$ of the time. Real-Time Chunking (RTC)~\cite{black2025rtc} computes the next chunk while the current one executes (\cref{subsec:rtc}). The delay $d = \lceil \delta/\Delta t\rceil$ is counted from the observation to the moment the new chunk is available; the $d$ actions executed in the meantime are fixed in the new chunk. RTC requires $d \le H - s$ (the new chunk arrives before the current one ends) and $d \le s$ (one inference ends before the next starts); a model trained with RTC may also accept only delays up to a trained limit $d_{\max}$. The budget is therefore
 \begin{equation}
   \delta \;\le\; \min(s,\; H - s,\; d_{\max})\,\Delta t ,
   \label{eq:budget}
 \end{equation}
 at most $\lfloor H/2\rfloor\,\Delta t$. The execution horizon is a knob: a small $s$ replans often and reacts quickly, but leaves little time per inference. If the latency exceeds $s\Delta t$, RTC replans less often (the horizon grows to $d$): the robot keeps moving but reacts later. Above $\lfloor H/2\rfloor\Delta t$, or above $d_{\max}$, the robot has to stop.
 
-The operating points come from the papers and the vendors' documentation:
+The operating points come from the papers and the released code:
 \begin{dashlist}
     \item \textbf{SmolVLA}: 30~fps, $H=50$, $s=15$: 500~ms.
     \item \textbf{GR00T N1.7}: 30~fps, $H=40$, $s=8$ (NVIDIA's value for real-time deployment): 267~ms. NVIDIA also recommends an inference rate of at least 10~Hz, i.e.\ 100~ms ($s=3$); we report this target as a second operating point.
-    \item \textbf{$\pi_{0.7}$}: 50~Hz, $H=50$, $s=15$, $d_{\max}=12$: 240~ms.
+    \item \textbf{$\pi_{0.5}$}: 50~Hz, $H=50$, $s=25$ (the execution horizon of the RTC paper on the real robots): 500~ms.
+    \item \textbf{RoboDual}: the specialist runs at 20~Hz, so each System-1 output is due every $P_1 = 50$~ms, with a deadline $D_1 = 50$~ms. The generalist runs once every $k = 8$ specialist runs.
+    \item \textbf{TIC-VLA}: the policy runs at 10~Hz, $P_1 = D_1 = 100$~ms; the VLM at 0.5~Hz, $k = 20$.
 \end{dashlist}
-We assume that asynchronous execution adds no inference cost. This holds for $\pi_{0.7}$ (RTC is learned during training), for the variant in GR00T's code, and for SmolVLA's own asynchronous stack (\cref{subsec:rt-smolvla}). Test-time RTC, which could be applied to any of them, adds a backward pass through the expert at every denoising step ($2.5\times$ per step for $\pi_{0.5}$ in~\cite{black2025rtc}); it is not modelled.
+RoboDual and TIC-VLA do not use action chunks with RTC: System~1 outputs actions at a fixed rate, and the deadline is its period. For the RTC models the System-1 period is the replan period $P_1 = s\Delta t$ and the deadline $D_1$ is the budget of \cref{eq:budget}.
+
+We assume that asynchronous execution adds no inference cost. This holds for a model trained with RTC, for the variant in GR00T's code and for SmolVLA's own asynchronous stack (\cref{subsec:rt-smolvla}). Test-time RTC, the variant the RTC paper applies to $\pi_{0.5}$, adds a backward pass through the expert at every denoising step (on an RTX~4090 the whole inference goes from 76 to 97~ms~\cite{black2025rtc}); it is not modelled.
 
 \paragraph{SmolVLA's asynchronous inference.}
 \label{subsec:rt-smolvla}
 SmolVLA~\cite{smolvla2025} has its own asynchronous stack, which differs from RTC in four ways. (1) A new inference starts when fewer than $g\,n$ actions remain in the queue ($g = 0.7$, $n = 50$: after 15 actions, hence $s = 15$), and observations too close to the previous one in joint space are skipped. (2) The new chunk is joined to the old one by aggregating the actions of the overlapping time steps; the new chunk is computed without knowing which actions were executed meanwhile, whereas RTC fixes those $d$ actions in the new chunk so that the motion continues from them. The aggregation costs nothing. (3) The policy may run on a remote server, so the latency includes the network; we assume an NPU on the robot. (4) The paper requires only that the queue never empties, $d \le g\,n = H - s$ (1.17~s). We also require $d \le s$, so that the robot replans every 15 actions as configured: the 500~ms budget is stricter than SmolVLA's own condition. With inferences back to back, both schemes stop the robot above $H/2$ (833~ms).
 
-\subsection{One inference: System 2, then System 1}
+\subsection{Both systems at every inference ($k = 1$)}
 \label{subsec:rt-systems}
 
 \begin{figure}[tp]
 \centering
 \includegraphics[width=\textwidth]{p2/realtime_latency.pdf}
-\caption{Latency of one inference (System~2 then System~1) on three reference NPUs at 1~GHz, against the budget of \cref{eq:budget}. Edge: $64\times64$, 51~GB/s; mid: $128\times128$, 102~GB/s; large: $256\times256$, 205~GB/s; 64~KB of scratchpad per lane.}
+\caption{Latency of System~2 followed by one run of System~1 on three reference NPUs at 1~GHz, against the System-1 deadline. Edge: $64\times64$, 51~GB/s; mid: $128\times128$, 102~GB/s; large: $256\times256$, 205~GB/s; 64~KB of scratchpad per lane.}
 \label{fig:rt-latency}
 \end{figure}
 
-Every released model runs System~2 and then System~1 at each inference, so the constraint is on the \emph{total} execution time $T_{S2} + T_{S1}$ (\cref{fig:rt-latency}).
+When System~2 runs at every inference, as in the released code of SmolVLA, GR00T and $\pi_{0.5}$, each chunk is computed from one observation, and the constraint is on the \emph{total} execution time $T_{S2} + T_{S1} \le D_1$ (\cref{fig:rt-latency}).
 \begin{dashlist}
     \item \textbf{SmolVLA} meets its budget on every reference NPU except the edge one in fp32.
-    \item \textbf{GR00T} meets 267~ms on the mid NPU in bf16 and on the large one. The 10~Hz target is missed by 19\% even on the large NPU in bf16.
-    \item \textbf{$\pi_{0.7}$} misses its budget on all three NPUs: by $1.8\times$ on the large bf16 NPU with the minimal context, by $6.6\times$ with the full one.
+    \item \textbf{GR00T} meets 267~ms on the mid NPU in bf16 and on the large one. The 10~Hz target is missed by 18\% even on the large NPU in bf16.
+    \item \textbf{$\pi_{0.5}$} meets 500~ms only on the large NPU in bf16 (254~ms).
+    \item \textbf{RoboDual and TIC-VLA} are far from their deadlines at $k = 1$: on the large bf16 NPU System~2 alone takes 5.8~s and 2.3~s against 50 and 100~ms. Both are trained to run with $k > 1$.
 \end{dashlist}
-Without asynchronous execution the robot would be stopped 13\%, 31\%, 60\% and 84\% of the time (SmolVLA, GR00T, $\pi_{0.7}$ minimal and full) on the large bf16 NPU. For reference, NVIDIA measures 77~ms on a Jetson AGX Thor and 149~ms on a Jetson Orin for a whole policy call in the same GR00T configuration (TensorRT); our large bf16 NPU takes 118~ms for the model alone.
+Without asynchronous execution the robot would be stopped 13\%, 31\% and 34\% of the time (SmolVLA, GR00T, $\pi_{0.5}$) on the large bf16 NPU. For reference, NVIDIA measures 77~ms on a Jetson AGX Thor and 149~ms on a Jetson Orin for a whole policy call in the same GR00T configuration (TensorRT); our large bf16 NPU takes 118~ms for the model alone.
 
-\subsection{Running the two systems at different rates}
-\label{subsec:rt-rates}
+\subsection{System~2 once every \texorpdfstring{$k$}{k} runs of System~1}
+\label{subsec:rt-k}
 
-The two systems have different costs, so they may be run at different rates. There are two ways, with different requirements.
+System~2 costs much more than System~1 in every model (\cref{sec:models}), so a model can run System~2 once, keep its output, and run System~1 $k$ times on that output and on newer inputs of its own. RoboDual and TIC-VLA are trained this way (\cref{subsec:bg-slowfast}). Only System~1 then has to meet the deadline of every period, and System~2 has $k$ periods to finish. We sweep $k = 1, 2, 4, 8, 16, 24, 32$ and each model's trained value, on two hardware organisations:
+\begin{dashlist}
+    \item \textbf{One NPU.} The two systems share the hardware. System~1 has priority, and System~2 runs in the time that System~1 leaves free. The design is feasible if
+    \begin{equation}
+      T_{S1} \le D_1 \quad\text{and}\quad \frac{T_{S1}}{P_1} + \frac{T_{S2}}{k\,P_1} \le 1 .
+      \label{eq:one-npu}
+    \end{equation}
+    This assumes that System~1 can interrupt System~2 between two kernels, and that the clock can change at every switch; the time System~1 waits for the running System-2 kernel to end is not counted.
+    \item \textbf{Two NPUs.} System~2 and System~1 each have their own NPU, with their own knobs. The design is feasible if $T_{S1} \le D_1$ and $T_{S2} \le k\,P_1$. The output of System~2 is sent to the System-1 NPU over a link. It is small: from 0.4~MB (TIC-VLA) to 18~MB ($\pi_{0.5}$, the prefix keys and values) per output in bf16, which at $k = 8$ is at most 4.5~MB/s on average.
+\end{dashlist}
+At $k = 1$ only one NPU is considered. Two NPUs at $k = 1$ would run System~2 on the next observation while System~1 finishes the previous one, as a two-stage pipeline. This does not shorten the delay from an observation to its chunk, which is still $T_{S2} + T_{S1}$, and the two stages have very different times, so one NPU waits most of the time.
 
-\paragraph{Pipelined, on two engines.} A System~2 engine starts on the next observation while a System~1 engine denoises the previous one. Each chunk is still computed from one observation, so the delay is still $T_{S2} + T_{S1}$ and must satisfy $d \le H-s$ and $d \le d_{\max}$. The condition $d \le s$ now holds per engine: $T_{S2} \le s\Delta t$ and $T_{S1} \le s\Delta t$. This needs no change to the model. It helps when $s$ is small: at GR00T's 10~Hz target each system gets 100~ms instead of sharing them. It does not help $\pi_{0.7}$, whose limit is the trained delay of 240~ms on the total.
-
-\paragraph{Dual-rate.} In every released model, each inference takes one observation (the camera images and the robot state), System~2 encodes it, and System~1 turns that encoding into a chunk. Both systems run once per replan period $s\Delta t$, and the delay is $T_{S2} + T_{S1}$. In a dual-rate model, System~2 runs less often, for example once per second, and its output is stored; System~1 runs every $s\Delta t$ and uses the stored output. Only $T_{S1}$ then counts as delay, and System~2 has a whole second to finish. For GR00T at $s = 8$, the NPU would run System~2 once per second instead of 3.75 times, and only System~1 would have to finish within 267~ms.
-
-The difficulty is the input of System~1. If it receives only the stored output of System~2, it plans from an observation up to one second old, and the chunk does not reflect what changed in the meantime. A dual-rate model therefore gives System~1 fresh inputs of its own, and must be trained that way: Figure's Helix~\cite{helix2025} gives its System~1 the robot state and its own small vision encoder. None of the three models is built like this. GR00T's expert receives the robot state directly but sees the images only through the VLM; SmolVLA and $\pi_{0.7}$ pass even the state through the VLM. The ``10~Hz and 120~Hz'' of the GR00T N1 paper are the measured rate of the VLM on one GPU and the rate at which actions are output, not two inference rates: the released code always runs both systems together. In \cref{sec:dse} we evaluate this mode only as a what-if: how much smaller the NPU could be if the models were trained for it.
+\paragraph{Which models are trained for it.} Reusing the output of System~2 is safe only if System~1 receives fresh inputs of its own; otherwise it plans from an old observation. The models fall in three groups:
+\begin{dashlist}
+    \item \textbf{trained}: RoboDual and TIC-VLA, at their own $k$ (8 and 20). Their System~1 receives the current images and the robot state.
+    \item \textbf{what-if, state fresh}: SmolVLA and GR00T N1.7. GR00T's DiT receives the robot state directly and sees the images only through the VLM, so the paper's description (``System~2 at 10~Hz, System~1 at 120~Hz'') fits this mode, although the released code runs both systems at every call. SmolVLA reuses the prefix keys and values; the state token would have to be refreshed (one token through the 16 prefix layers, about 5\% of System~1, not costed). For these models the results are what the hardware would gain if they were run this way.
+    \item \textbf{what-if, state stale}: $\pi_{0.5}$, whose state is part of the text prefix. Reusing the prefix also reuses an old state. This is likely harmful: prefix reuse across denoising steps failed on $\pi_{0.5}$ in CrossVLA~\cite{liu2026crossvla}, and $\pi_{0.5}$ given inputs only 5 control steps old succeeded in 45\% of the tasks instead of 98\% in SR-VLA~\cite{zhang2026srvla}. The $\pi_{0.5}$ results for $k > 1$ are a hardware what-if; the model would need retraining.
+\end{dashlist}
 
 \subsection{A clock for each system}
 \label{subsec:rt-clock}
@@ -66,4 +82,4 @@ The difficulty is the input of System~1. If it receives only the stored output o
 \label{fig:rt-clock}
 \end{figure}
 
-The clock changes compute time, not DRAM time, so a memory-bound stage stops improving early (\cref{fig:rt-clock}). GR00T's System~1 on the large bf16 NPU takes 88, 74 and 67~ms at 0.5, 1 and 2~GHz: doubling the clock above 1~GHz saves 9\%, while running at 0.5~GHz costs 19\% of latency and saves about a third of the dynamic compute energy (assuming a linear voltage--frequency curve, 0.6~V at 0.5~GHz and 0.73~V at 1~GHz). On these NPUs System~2 behaves in the same way: with PyTorchSim's tiling its re-read traffic makes it memory-bound as well. A higher clock is therefore an expensive way to meet a deadline, for both systems. The exploration of \cref{sec:dse} lets each system have its own clock, on one NPU or on two engines, and measures what this saves.
+The clock changes compute time, not DRAM time, so a memory-bound stage stops improving early (\cref{fig:rt-clock}). GR00T's System~1 on the large bf16 NPU takes 88, 74 and 67~ms at 0.5, 1 and 2~GHz: doubling the clock above 1~GHz saves 9\%, while running at 0.5~GHz costs 19\% of latency and saves about a third of the dynamic compute energy (assuming a linear voltage--frequency curve, 0.6~V at 0.5~GHz and 0.73~V at 1~GHz). On these NPUs System~2 behaves in the same way: with PyTorchSim's tiling its re-read traffic makes it memory-bound as well. A higher clock is therefore an expensive way to meet a deadline, for both systems. The exploration of \cref{sec:dse} lets each system have its own clock, on one NPU or on two NPUs, and measures what this saves.

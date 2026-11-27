@@ -1,72 +1,85 @@
 % !TEX root = ../main.tex
 
-\section{Three VLAs as Workloads}
+\section{Five VLAs as Workloads}
 \label{sec:models}
 
-Recent VLAs share a two-system structure: a heavy \emph{System~2} (vision encoder and VLM) that interprets the scene once per action chunk, and a lighter \emph{System~1} (the action expert) that produces the actions through several denoising steps. We add to SmolVLA~\cite{smolvla2025} two much larger models: NVIDIA's GR00T~N1.7~\cite{gr00tn1,isaacgr00t} and Physical Intelligence's $\pi_{0.7}$~\cite{pi07}. Both are recorded operation by operation on meta tensors (\cref{subsec:al-cost}); \texttt{src/p2\_workloads/} holds the recorders and \texttt{results/p2\_workloads/} the data.
+Recent VLAs share a two-system structure: a heavy \emph{System~2} (vision encoder and VLM) that interprets the scene, and a lighter \emph{System~1} (the action head) that produces the actions. We add four models to SmolVLA~\cite{smolvla2025}. Two run both systems at every inference in their released code: NVIDIA's GR00T~N1.7~\cite{gr00tn1,isaacgr00t} and Physical Intelligence's $\pi_{0.5}$~\cite{pi05}. Two are trained to run System~2 less often than System~1: RoboDual~\cite{bu2024robodual} and TIC-VLA~\cite{huang2026ticvla} (\cref{subsec:bg-slowfast}). All are recorded operation by operation on meta tensors from their released code (\cref{subsec:al-cost}); \texttt{src/p2\_workloads/} holds the recorders and \texttt{results/p2\_workloads/} the data.
 
 \subsection{The models}
 \label{subsec:models-arch}
 
-\paragraph{GR00T N1.7} (3B parameters) runs NVIDIA's released code with the configuration of the released checkpoint. The VLM, Cosmos-Reason2-2B, has the architecture of Qwen3-VL-2B~\cite{qwen3vl}: a 24-layer ViT (width 1024) encodes each $256\times256$ camera image into 256 patches, merged $2\times2$ into 64 tokens, and only the first 16 of the 28 LLM layers (width 2048) run, over 149 tokens (two cameras and a 21-token prompt, counted with the real processor). Four self-attention layers adapt the VLM output, and a 32-layer DiT (width 1536) denoises 40 actions in 4 steps, alternating cross-attention to the VLM tokens and self-attention (\cref{fig:groot-workload}). The LM head that the reference code evaluates and discards is left out, as in NVIDIA's deployment pipeline. The inputs are those of NVIDIA's own latency benchmark (two $256\times256$ cameras, one frame each). This is the least expensive documented configuration: other robots of the base model use two frames per camera and up to three cameras, up to about $3\times$ the FLOPs per chunk.
+\paragraph{GR00T N1.7} (3B parameters) runs NVIDIA's released code with the configuration of the released checkpoint. The VLM, Cosmos-Reason2-2B, has the architecture of Qwen3-VL-2B~\cite{qwen3vl}: a 24-layer ViT (width 1024) encodes each $256\times256$ camera image into 256 patches, merged $2\times2$ into 64 tokens, and only the first 16 of the 28 LLM layers (width 2048) run, over 149 tokens (two cameras and a 21-token prompt, counted with the real processor). Four self-attention layers adapt the VLM output, and a 32-layer DiT (width 1536) denoises 40 actions in 4 steps, alternating cross-attention to the VLM tokens and self-attention (\cref{fig:groot-workload}). The robot state enters only the DiT. The LM head that the reference code evaluates and discards is left out, as in NVIDIA's deployment pipeline. The inputs are those of NVIDIA's own latency benchmark (two $256\times256$ cameras, one frame each). This is the least expensive documented configuration: other robots of the base model use two frames per camera and up to three cameras, up to about $3\times$ the FLOPs per chunk.
 
-\paragraph{$\pi_{0.7}$} (5B) is not released, and is assembled from the paper, the public configuration of Gemma~3~4B~\cite{gemma3} and the open $\pi_0$/$\pi_{0.5}$ code~\cite{black2024pi0,pi05}. Its SigLIP encoder (27 layers, width 1152) takes $448\times448$ frames, and the 34-layer VLM has width 2560. The paper reports latencies for two contexts, and we record both:
-\begin{dashlist}
-    \item \textbf{minimal}: three cameras, the current frame only, no subgoal images. 3 frames per inference and 833 VLM tokens;
-    \item \textbf{full}: three cameras with six frames each (five past and the current one), which the video encoder compresses to one frame's tokens, plus three subgoal images. 21 frames per inference and 1606 VLM tokens.
-\end{dashlist} The paper gives only the expert's size, 860M parameters; $\pi_0$'s recipe (width 1024, MLP 4096, one expert layer per VLM layer) with $\pi_{0.5}$'s adaptive normalisation at 34 layers gives 861M, which we adopt (\cref{fig:pi07-workload}). Three assumptions matter for the cost of the full context, and each is a parameter of the recorder. (i) Every frame is processed by the whole vision encoder at every inference. This is an upper bound: the video encoder drops the tokens of past frames part of the way through, at a depth that is not published, and the features of the subgoal images could be reused until the subgoals change. (ii) An image gives 256 tokens (Gemma~3's projector at this resolution); the paper states only the resolution. (iii) Classifier-free guidance, which the paper uses on some tasks and which doubles the action tokens of a denoising step, is not modelled. The high-level policy and the world model are separate models that run asynchronously and are not part of the workload.
+\paragraph{$\pi_{0.5}$} (3.3B) is recorded from the PyTorch code of openpi. Each of three $224\times224$ images goes through SigLIP-So400m (27 layers, width 1152, 256 tokens) and a linear projector. The Gemma-2B VLM (18 layers, width 2048) processes a prefix of 968 tokens: 768 image tokens and 200 text tokens, padded, which also carry the robot state as discretised text. The prefix attention is bidirectional. The action expert, Gemma-300M with adaptive RMSNorm for the flow-matching time, processes 50 action tokens that attend to the prefix keys and values, for 10 denoising steps. Because the state is part of the prefix, System~1 sees only the state that System~2 saw.
+
+\paragraph{RoboDual} uses OpenVLA-7B as its \emph{generalist} (System~2). A fused DINOv2 and SigLIP encoder turns one $224\times224$ image into 256 tokens, and Llama-2-7B (32 layers, width 4096) first processes a prefix of 281 tokens (\emph{prefill}) and then generates 63 more tokens one at a time (\emph{decode}): each decode step runs all 32 layers for a single token and attends to the cached keys and values. The hidden states of the prompt and generated tokens are passed to the \emph{specialist} (System~1): a small encoder for the current images and depth (a DINO ViT-S and a depth ViT) and a 6-layer DiT of width 256, run 20 times per action chunk (10 DDIM steps, each twice for classifier-free guidance). The generalist runs once every 8 specialist runs; the specialist runs at 20~Hz.
+
+\paragraph{TIC-VLA} uses InternVL3-1B as its System~2: InternViT-300M (24 layers, width 1024) encodes four $448\times448$ frames into 256 tokens each, and the Qwen2 LLM (24 layers, width 896, two key/value heads) processes a 1421-token prefix and then generates a reasoning text of up to 200 tokens, one at a time. The released code then runs the VLM a second time over prompt and answer (1621 positions) only to obtain the keys and values, although the generation pass already holds them; we record this second pass as its own stage (\emph{K/V pass}). System~1 is a 3-layer cross-attention policy with 30 queries that reads the values of the last layer of System~2, the robot state and the current frame. It encodes the current frame again with the same InternViT at every run. System~1 runs at 10~Hz and System~2 at 0.5~Hz, so one System-2 output serves 20 System-1 runs. The default recording is an upper bound: 200 tokens is the generation limit, while the reasoning annotations are about 130 tokens long. A variant with 130 tokens and no second pass (\emph{TIC-VLA lean}) gives a lower estimate.
 
 \begin{figure}[tp]
 \centering
 \resizebox{\textwidth}{!}{\input{sections/fig_groot_workload}}
 \caption{GR00T N1.7 as a workload; block height proportional to the tokens of each stage ($4\times$ the scale of \cref{fig:smolvla-workload}).}
 \label{fig:groot-workload}
-\vspace{1.2em}
-\resizebox{\textwidth}{!}{\input{sections/fig_pi07_workload}}
-\caption{$\pi_{0.7}$ with the full context as a workload (about half the scale of \cref{fig:smolvla-workload}); the expert width is our estimate.}
-\label{fig:pi07-workload}
 \end{figure}
 
-The recorder reproduces SmolVLA's part-1 workload exactly, and the parameter counts match the published sizes (GR00T: 407M vision, 805M for 16 VLM layers, 1.09B DiT; $\pi_{0.7}$: 416M vision, 3.2B VLM without its token-embedding table, 861M expert). Attention follows PyTorchSim's compiler: without a mask it is one fused flash-attention kernel, with a mask it becomes two batched matmuls and a softmax.
+The recorder reproduces SmolVLA's part-1 workload exactly, and the parameter counts match the published sizes (GR00T: 407M vision, 805M for 16 VLM layers, 1.09B DiT; $\pi_{0.5}$: 2.83B without the token-embedding table, 3.35B with it; RoboDual: 6.6B for the generalist's LLM and projector, 0.8B for its vision encoders). Attention follows PyTorchSim's compiler: without a mask it is one fused flash-attention kernel, with a mask it becomes two batched matmuls and a softmax. A decode step is recorded at the mean length of its key/value cache.
 
 \begin{table}[tp]
 \centering
 \small
-\begin{tabular}{l l r r r r}
+\begin{tabular}{l l l r r r r}
 \toprule
-Model & Stage & Runs/chunk & GFLOP & Weights MB & FLOP/B \\
+Model & Stage & System & Runs & GFLOP & Weights MB & FLOP/B \\
 \midrule
-SmolVLA & vision & 3 & 214 & 346 & 607 \\
- & VLM prefix & 1 & 79 & 629 & 124 \\
- & action expert & 10 & 11.4 & 399 & 28 \\
+SmolVLA & vision & S2 & 3 & 214 & 346 & 607 \\
+ & VLM prefix & S2 & 1 & 79 & 629 & 124 \\
+ & action expert & S1 & 10 & 11.4 & 399 & 28 \\
 \midrule
-GR00T N1.7 & vision & 2 & 175 & 1618 & 108 \\
- & VLM prefix & 1 & 243 & 3222 & 75 \\
- & adapter & 1 & 61 & 813 & 75 \\
- & action expert & 4 & 100 & 4407 & 23 \\
+GR00T N1.7 & vision & S2 & 2 & 175 & 1618 & 108 \\
+ & VLM prefix & S2 & 1 & 243 & 3222 & 75 \\
+ & adapter & S2 & 1 & 61 & 813 & 75 \\
+ & action expert & S1 & 4 & 100 & 4407 & 23 \\
 \midrule
-$\pi_{0.7}$ & vision & 3 / 21 & 975 & 1665 & 584 \\
- & VLM prefix, minimal & 1 & 5539 & 12836 & 423 \\
- & VLM prefix, full & 1 & 11025 & 12836 & 828 \\
- & action expert & 5 & 88 & 3445 & 23 \\
+$\pi_{0.5}$ & vision & S2 & 3 & 220 & 1659 & 133 \\
+ & VLM prefix & S2 & 1 & 3975 & 7928 & 498 \\
+ & action expert & S1 & 10 & 38.9 & 1720 & 22 \\
+\midrule
+RoboDual & generalist vision & S2 & 1 & 420 & 3148 & 133 \\
+ & generalist prefill & S2 & 1 & 3681 & 26430 & 138 \\
+ & generalist decode & S2 & 63 & 13.4 & 26430 & 0.5 \\
+ & specialist encoder & S1 & 1 & 33.6 & 112 & 290 \\
+ & specialist denoise & S1 & 20 & 0.99 & 56 & 17 \\
+\midrule
+TIC-VLA & vision & S2 & 4 & 726 & 1234 & 587 \\
+ & VLM prefix & S2 & 1 & 1191 & 1975 & 588 \\
+ & VLM decode & S2 & 199 (129) & 1.12 & 1975 & 0.5 \\
+ & K/V pass & S2 & 1 (0) & 4730 & 3209 & 1112 \\
+ & policy encoder & S1 & 1 & 726 & 1234 & 587 \\
+ & policy & S1 & 1 & 7.2 & 41 & 168 \\
 \bottomrule
 \end{tabular}
-\caption{Workload per stage instance, fp32. FLOP/B uses the compulsory traffic. $\pi_{0.7}$ encodes 3 frames with the minimal context and 21 with the full one.}
+\caption{Workload per stage instance, fp32. Runs: per System-2 output for System~2, per System-1 output for System~1; in brackets, TIC-VLA lean. FLOP/B uses the compulsory traffic.}
 \label{tab:models}
 \end{table}
 
 \subsection{What the workloads have in common}
 \label{subsec:models-common}
 
-\Cref{tab:models} shows one regularity and one difference. The action expert is memory-bound in all three models, at 21--28~FLOP/B: few tokens pass through large weights, and the weights are read again at every step. System~1 costs about the same per chunk in GR00T and $\pi_{0.7}$ (about 400~GFLOP and 18--19~GB in fp32). System~2 instead varies by $50\times$: 0.65~TFLOP per chunk in GR00T (two small images, 16 VLM layers), 0.73 in SmolVLA, 8.5 in $\pi_{0.7}$ with the minimal context and 31.5 with the full one. Its cost is set by how much context the model uses.
+\Cref{tab:models} shows two kinds of stage that read many weights for few tokens.
+\begin{dashlist}
+    \item \textbf{The action expert is memory-bound in the three models that denoise with a large expert}, at 22--28~FLOP/B: about 50 tokens pass through large weights, and the weights are read again at every step. System~1 costs about the same per chunk in GR00T and $\pi_{0.5}$ (about 400~GFLOP and 17--18~GB in fp32).
+    \item \textbf{A decode step has the fewest FLOPs per byte}: one token passes through all the weights of the LLM, at 0.5~FLOP/B. RoboDual's System~2 reads its 26~GB of fp32 weights 64 times per output (once for the prefill and once per decode step), TIC-VLA's reads 2~GB about 200 times.
+\end{dashlist}
+The cost of System~2 varies by more than $10\times$: 0.65~TFLOP per output in GR00T, 0.73 in SmolVLA, 4.6 in $\pi_{0.5}$, 4.9 in RoboDual and 8.8 in TIC-VLA (4.2 in the lean variant). RoboDual and TIC-VLA, the two models trained to run System~2 less often, have the largest System~2. TIC-VLA is also the only model whose System~1 contains a vision encoder (0.73~TFLOP per run).
 
-\subsection{The part-1 analysis for the three models}
+\subsection{The part-1 analysis for the five models}
 \label{subsec:models-views}
 
 \begin{figure}[tp]
 \centering
 \includegraphics[width=0.9\textwidth]{p2/models_classes.pdf}
-\caption{Time of one action chunk on the reference edge NPU ($64\times64$, 4~MB, 51.2~GB/s, fp32, PyTorchSim's tiling), per stage and kernel class (cost model). For $\pi_{0.7}$, the thick bars are the full context (21 images) and the thin bars the minimal context (3 images, 833 tokens).}
+\caption{Time of one System-2 output and one System-1 output on the reference edge NPU ($64\times64$, 4~MB, 51.2~GB/s, fp32, PyTorchSim's tiling), per stage and kernel class (cost model).}
 \label{fig:models-classes}
 \end{figure}
 
@@ -81,10 +94,10 @@ $\pi_{0.7}$ & vision & 3 / 21 & 975 & 1665 & 584 \\
 \label{fig:models-traffic}
 \end{figure}
 
-The views of \cref{sec:workload_analysis} are recomputed with the cost model on the part-1 edge NPU, with PyTorchSim's tiling and fusion: the same compiler and hardware, three models ($\pi_{0.7}$ with both contexts; \cref{fig:models-classes} shows the minimal one as thin bars). A chunk takes 0.70~s for SmolVLA, 0.87~s for GR00T and 19.5~s for $\pi_{0.7}$ (\cref{fig:models-classes}).
+The views of \cref{sec:workload_analysis} are recomputed with the cost model on the part-1 edge NPU, with PyTorchSim's tiling and fusion: the same compiler and hardware, five models (\cref{fig:models-classes}). One System-2 output and one System-1 output take 0.70~s for SmolVLA, 0.87~s for GR00T, 2.9~s for $\pi_{0.5}$, 44.6~s for RoboDual and 18.7~s for TIC-VLA (10.8~s lean).
 \begin{dashlist}
-    \item In \textbf{GR00T the action expert dominates} (59\% of the chunk): its 1.1B-parameter DiT is read four times per chunk, while its System~2 is small. The cost of the expert is therefore not specific to SmolVLA.
-    \item \textbf{In $\pi_{0.7}$ vision takes most of the time} (78\%), then the VLM (17\%). The chunk needs 4.2~s even at its roofline: this model needs a much larger NPU, which \cref{sec:dse} sizes. With the minimal context the chunk takes 7.9~s: vision falls from 15.3~s to 2.2~s (3 images instead of 21), but the VLM prefix rises from 3.4~s to 5.0~s although it has fewer tokens (833 instead of 1606). The cause is PyTorchSim's tiling: it fills the scratchpad with wide $N$ and $K$ tiles, and for $M = 833$ this leaves row tiles of 64, so the weights of the large GEMMs are read 14 times; for $M = 1606$ it chooses row tiles of 832 and reads them twice. The traffic-minimising tiling used in \cref{sec:dse} does not have this problem.
-    \item \textbf{At this setting the array never limits the time} (\cref{fig:models-time}): every stage spends most of its time waiting on DRAM, as in part 1. This depends on fp32 and on PyTorchSim's tiling; in int8 with the traffic-minimising tiling, System~2 is limited by the array (\cref{subsec:dse-bounds}).
-    \item \textbf{The extra traffic grows with the number of tokens} (\cref{fig:models-traffic}): stages with many tokens need tiles that do not fit 4~MB, so weights and attention K/V are re-read (SmolVLA vision $15.5\times$ its compulsory traffic, $\pi_{0.7}$ vision $17.5\times$); stages with few tokens, all of GR00T and every expert, stay within $1.2$--$2.1\times$.
+    \item \textbf{In GR00T the action expert dominates} (59\%): its 1.1B-parameter DiT is read four times per chunk, while its System~2 is small. In $\pi_{0.5}$ the VLM prefix takes half the time and the expert a third.
+    \item \textbf{In RoboDual and TIC-VLA the decode dominates}: 95\% of RoboDual's time and 56\% of TIC-VLA's (63\% lean). Each decode step is limited by reading the weights from DRAM. TIC-VLA's second pass over the VLM takes another 23\%.
+    \item \textbf{At this setting the array never limits the time} (\cref{fig:models-time}): every stage spends most of its time waiting on DRAM, as in part 1. This depends on fp32 and on PyTorchSim's tiling; in int8 with the traffic-minimising tiling, the prefill and vision stages are limited by the array (\cref{subsec:dse-bounds}). The decode stages stay limited by the weights.
+    \item \textbf{The extra traffic grows with the number of tokens} (\cref{fig:models-traffic}): stages with many tokens need tiles that do not fit 4~MB, so weights and attention keys and values are read again (SmolVLA vision $15\times$ its compulsory traffic, TIC-VLA vision and prefix $17$--$18\times$, its K/V pass $32\times$). Stages with one token or a few tens of tokens, every decode step and every expert, stay within $1.0$--$2.0\times$.
 \end{dashlist}
