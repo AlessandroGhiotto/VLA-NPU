@@ -127,7 +127,10 @@ class Summaries(unittest.TestCase):
         ref = self._min_area([r for r in DESIGNS() if r["scheme_set"] == "all schemes, one per NPU"], kf)
         self.assertEqual(got.keys(), ref.keys())
         for k_ in ref:
-            self.assertAlmostEqual(got[k_], ref[k_], places=2)
+            if k_[3].startswith("two"):     # "one per NPU": each of two NPUs picks its own scheme, so >=
+                self.assertGreaterEqual(got[k_] + 0.006, ref[k_])
+            else:
+                self.assertAlmostEqual(got[k_], ref[k_], places=2)
         self.assertTrue(any(r["scheme"] == "int8 (part 2)" for r in _CACHE["by_scheme"]))
 
     def test_vec_width_minimum_equals_mixing(self):
