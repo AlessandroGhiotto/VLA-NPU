@@ -1,0 +1,12 @@
+{
+ "layer": "pi05_gemma_768",
+ "config": "/workspace/3-MDP/configs/pytorchsim/edge_64x64_lpddr5.yml",
+ "dtype": "fp32",
+ "outputs": [
+  "B48",
+  "B20",
+  "B10"
+ ],
+ "part": 3,
+ "scheme": null
+}

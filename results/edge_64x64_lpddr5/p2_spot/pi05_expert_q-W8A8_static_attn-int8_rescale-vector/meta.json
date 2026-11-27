@@ -1,0 +1,10 @@
+{
+ "layer": "pi05_expert",
+ "config": "/workspace/3-MDP/configs/pytorchsim/edge_64x64_lpddr5.yml",
+ "dtype": "fp32",
+ "outputs": [
+  "B110"
+ ],
+ "part": 3,
+ "scheme": "W8A8 static attn-int8 rescale-vector"
+}

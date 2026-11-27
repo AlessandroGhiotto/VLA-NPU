@@ -1,0 +1,12 @@
+{
+ "layer": "robodual_llama_decode",
+ "config": "/workspace/3-MDP/configs/pytorchsim/edge_64x64_lpddr5.yml",
+ "dtype": "fp32",
+ "outputs": [
+  "B90",
+  "B35",
+  "B36"
+ ],
+ "part": 3,
+ "scheme": "W8A8 static attn-int8 rescale-vector"
+}

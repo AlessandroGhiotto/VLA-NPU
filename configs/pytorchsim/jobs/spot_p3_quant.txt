@@ -1,0 +1,8 @@
+# part 3a fake-quant spot checks (src/p2_alignment/spot_layers.py, src/p3_quant/fakequant.py) on the part-1 edge NPU; run with parallelism 1
+pi05_expert /workspace/3-MDP/configs/pytorchsim/edge_64x64_lpddr5.yml
+pi05_expert:q=W8A8_static_attn-int8_rescale-vector /workspace/3-MDP/configs/pytorchsim/edge_64x64_lpddr5.yml
+pi05_expert:q=W8A8_static_attn-bf16_rescale-vector /workspace/3-MDP/configs/pytorchsim/edge_64x64_lpddr5.yml
+pi05_gemma_768 /workspace/3-MDP/configs/pytorchsim/edge_64x64_lpddr5.yml
+pi05_gemma_768:q=W8A8_static_attn-int8_rescale-vector /workspace/3-MDP/configs/pytorchsim/edge_64x64_lpddr5.yml
+pi05_gemma_768:q=W8A8_static_attn-bf16_rescale-vector /workspace/3-MDP/configs/pytorchsim/edge_64x64_lpddr5.yml
+robodual_llama_decode:q=W8A8_static_attn-int8_rescale-vector /workspace/3-MDP/configs/pytorchsim/edge_64x64_lpddr5.yml

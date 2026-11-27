@@ -36,6 +36,19 @@ Layers (built from the same modules as src/p2_workloads/record_{groot,pi07}.py):
   ticvla_qwen_decode     the same layer in one decode step (K/V cache of 1520 positions, mean context 1521)
   ticvla_vit             one InternViT-300M block (1024 tokens of a 448x448 frame; the model has 1025 with the class token, which fails in PyTorchSim's MLIR lowering; width 1024,
                          16 heads of 64, layer scale)
+  Part 3a (quantization; src/p2_workloads/record_pi05.py's modules):
+  pi05_expert            one π0.5 action-expert layer (record_pi05.ExpertLayer: adaRMS norms, width 1024, 8/1 heads
+                         of 256, MLP 4096; 50 action tokens attending to 968 prefix K/V + their own, padding mask)
+  pi05_gemma_768         one Gemma-2B layer of π0.5's prefix (record_pi05.Prefix with one layer: width 2048, 8/1
+                         heads of 256, MLP 16384) at 768 tokens (the prefix has 968; as for pi07_vlm_768, PyTorchSim's
+                         cat template fails at row counts that are not a multiple of the array), bidirectional
+                         additive float mask
+  <layer>:q=<scheme>     the layer wrapped by src/p3_quant/fakequant.wrap (W8A8 static schemes, spaces written as
+                         "_", e.g. pi05_expert:q=W8A8_static_attn-int8_rescale-vector): its conversions run as fp32
+                         mul / round / clamp / add ops; ops.csv gets a column `fq` marking them. Output dir: the spec
+                         with ":" -> "_" and "=" -> "-". These runs and the two pi05 layers are part 3 (meta "part":
+                         3): spot_runs() leaves them out of the part-2 comparison and fit (validate_all.py), compare()
+                         reports them in results/p3_quant/spot_conversions.csv.
   *_attn      the attention block of a layer without its norms (q/k/v/o projections, RoPE, softmax attention), and
   *_mlp       the MLP block without its norm: these have no norm, so they also run in fp16 (--dtype fp16; norms
               fail in PyTorchSim's fp16 lowering, docs/progress.md section 6). Ops are recorded in fp32 (the cost
@@ -46,6 +59,7 @@ comparison groups the ops into kernels (src/p2_dse/kernels.py) and costs them wi
 the config's hardware with PyTorchSim's heuristic tiling and free preload, exactly as validate_stages.py does.
 """
 import argparse
+import contextlib
 import csv
 import json
 import sys
@@ -58,7 +72,8 @@ sys.path[:0] = [str(HERE), str(REPO / "src" / "common"), str(REPO / "src" / "p2_
 LAYERS = ["groot_dit", "pi07_expert", "pi07_expert_fold", "groot_vit", "pi07_vlm", "pi07_vlm_768", "pi07_vit", "groot_vlm",
           "pi07_vlm_attn", "pi07_vlm_mlp", "pi07_vit_mlp", "groot_vlm_attn", "groot_vlm_mlp",
           "robodual_llama", "robodual_llama_decode", "robodual_denoise", "ticvla_qwen", "ticvla_qwen_decode",
-          "ticvla_vit", "robodual_dit", "robodual_llama_256"]
+          "ticvla_vit", "robodual_dit", "robodual_llama_256", "pi05_expert", "pi05_gemma_768"]
+PART3 = {"pi05_expert", "pi05_gemma_768"}
 FUSED = {"groot_vit": True}   # the others (also pi07_vit: the flash template needs head_dim 72 to be a multiple of the array) decompose attention into bmm + softmax: PyTorchSim's
 # flash template fails on head_dim 48 (DiT) in llc and the GQA query fold hits an unsupported view; masked
 # attention is decomposed by Inductor anyway
@@ -198,6 +213,54 @@ def _build_part2b(layer, r):
     raise SystemExit(f"unknown layer {layer}")
 
 
+def _import_pi05():
+    argv, sys.argv = sys.argv, [sys.argv[0]]     # record_pi05 parses its flags at import
+    try:
+        import record_pi05 as P
+    finally:
+        sys.argv = argv
+    return P
+
+
+def _build_pi05(layer, r):
+    import torch
+    P = _import_pi05()
+    E, G = P.E, P.G
+    if layer == "pi05_expert":
+        hd, w = E["head_dim"], E["width"]
+        return P.ExpertLayer(), (r(1, P.H, w), r(1, w), r(1, G["num_kv_heads"], P.L, hd),
+                                 r(1, G["num_kv_heads"], P.L, hd), r(1, 1, P.H, hd), r(1, 1, P.H, hd),
+                                 torch.zeros(1, 1, P.H, P.L + P.H))      # padding mask, nothing padded
+    if layer == "pi05_gemma_768":
+        from transformers import GemmaConfig
+        from transformers.models.gemma.modeling_gemma import GemmaModel
+        gc = GemmaConfig(hidden_size=G["width"], intermediate_size=G["mlp_dim"], num_hidden_layers=1,
+                         num_attention_heads=G["num_heads"], num_key_value_heads=G["num_kv_heads"],
+                         head_dim=G["head_dim"], hidden_activation=G["hidden_activation"], vocab_size=8,
+                         rope_theta=G["rope_theta"])
+        lm = GemmaModel._from_config(gc, attn_implementation="sdpa", dtype=torch.float32)
+        lm.embed_tokens = None
+        L, hd = 768, G["head_dim"]
+        return P.Prefix(lm), (r(1, L, G["width"]), r(1, 1, L, hd), r(1, 1, L, hd), _block_mask(L, L))
+    raise SystemExit(f"unknown layer {layer}")
+
+
+def parse_spec(spec):
+    """<layer>[:fp16][:q=<scheme with spaces as _>] -> (layer, dtype, scheme name or None, output dir name)."""
+    layer, *parts = spec.split(":")
+    dtype, scheme = "fp32", None
+    for p in parts:
+        if p == "fp16":
+            dtype = p
+        elif p.startswith("q="):
+            scheme = p[2:].replace("_", " ")
+        else:
+            raise SystemExit(f"unknown suffix {p} in {spec}")
+    if layer not in LAYERS:
+        raise SystemExit(f"unknown layer {layer}")
+    return layer, dtype, scheme, spec.replace(":", "_").replace("=", "-")
+
+
 def _block_mask(L, n_obs):
     """Additive float mask: the first n_obs tokens attend bidirectionally among themselves, the rest causally."""
     import torch
@@ -214,6 +277,8 @@ def build(layer):
     part = "attn" if layer.endswith("_attn") else "mlp" if layer.endswith("_mlp") else ""
     if layer.startswith(("robodual", "ticvla")):
         return _build_part2b(layer, r)
+    if layer.startswith("pi05"):
+        return _build_pi05(layer, r)
     if layer.startswith("pi07_vlm"):
         P = _import_pi07()
         from transformers import Gemma3Config
@@ -373,9 +438,12 @@ def build(layer):
     raise SystemExit(f"unknown layer {layer}")
 
 
-def run(layer, config, dtype="fp32"):
+def run(spec, config, dtype="fp32"):
     import torchsim_common as C
-    out = C.RESULTS / Path(config).stem / "p2_spot" / (layer if dtype == "fp32" else f"{layer}_{dtype}")
+    if dtype != "fp32" and f":{dtype}" not in spec:      # --dtype fp16 is the spec suffix :fp16
+        spec = f"{spec}:{dtype}"
+    layer, dtype, scheme, name = parse_spec(spec)
+    out = C.RESULTS / Path(config).stem / "p2_spot" / name
     out.mkdir(parents=True, exist_ok=True)
     C.tee_output(out / "stdout.log")
     C.setup(out, config)
@@ -391,14 +459,24 @@ def run(layer, config, dtype="fp32"):
         fa._sfdp_init = lambda: None
     mod, args = build(layer)
     mod = mod.eval()
-    with torch.no_grad(), RC.sdpa_policy(fused, layer in FOLD), sdpa_kernel([SDPBackend.FLASH_ATTENTION]):
-        rows, outs = record_ops.record(mod, args)           # always recorded in fp32 (bytes scale with dtype)
+    fq = None
+    if scheme:
+        sys.path.insert(0, str(REPO / "src" / "p3_quant"))
+        import fakequant as fq
+        import formats
+        mod = fq.wrap(mod, formats.SCHEMES[scheme]).eval()
+    qctx = (lambda: fq.attention(mod)) if fq else contextlib.nullcontext
+    rec = fq.record if fq else record_ops.record
+    with torch.no_grad(), RC.sdpa_policy(fused, layer in FOLD), qctx(), sdpa_kernel([SDPBackend.FLASH_ATTENTION]):
+        rows, outs = rec(mod, args)           # always recorded in fp32 (bytes scale with dtype)
     with (out / "ops.csv").open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
-    (out / "meta.json").write_text(json.dumps({"layer": layer, "config": str(config), "dtype": dtype,
-                                               "outputs": outs}, indent=1))
+    meta = {"layer": layer, "config": str(config), "dtype": dtype, "outputs": outs}
+    if scheme or layer in PART3:
+        meta.update(part=3, scheme=scheme)
+    (out / "meta.json").write_text(json.dumps(meta, indent=1))
     print(f"[{layer}] recorded {len(rows)} ops", flush=True)
 
     dev = torch.device("npu:0")
@@ -406,7 +484,7 @@ def run(layer, config, dtype="fp32"):
     mod = mod.to(dev, dt)
     args = tuple(x.to(dev, dt) for x in args)
     opt = torch.compile(dynamic=False)(mod)
-    with torch.no_grad(), RC.sdpa_policy(fused, layer in FOLD), sdpa_kernel([SDPBackend.FLASH_ATTENTION]):
+    with torch.no_grad(), RC.sdpa_policy(fused, layer in FOLD), qctx(), sdpa_kernel([SDPBackend.FLASH_ATTENTION]):
         with TOGSimulator(config_path=str(config)):
             torch.npu.launch_model(opt, *args, stream_index=0, timestamp=0)
             torch.npu.synchronize()
@@ -414,12 +492,15 @@ def run(layer, config, dtype="fp32"):
     print(f"[{layer}] timing run done, logs in {out}", flush=True)
 
 
-def spot_runs():
-    """Every finished spot run: (run dir, meta)."""
+def spot_runs(part3=False):
+    """Every finished spot run: (run dir, meta). Part-3 runs (meta "part": 3) only with part3=True, and then only
+    those."""
     for d in sorted(REPO.glob("results/*/p2_spot/*")):
         log = (d / "stdout.log").read_text(errors="replace") if (d / "stdout.log").exists() else ""
         if "timing run done" in log and "Backend compiler exception" not in log and (d / "meta.json").exists():
-            yield d, json.loads((d / "meta.json").read_text())
+            meta = json.loads((d / "meta.json").read_text())
+            if (meta.get("part") == 3) == part3:
+                yield d, meta
 
 
 def tiles(config, n_extra=2):
@@ -517,9 +598,71 @@ def compare(prm=None, quiet=False):
     return rows
 
 
+def _is_quantize_kernel_name(op):
+    """A PyTorchSim kernel (Inductor name = its fused FX nodes) holding a fake-quant round or clamp: only the
+    quantize ops use them in the part-3 layers."""
+    return any(t in ("round", "clamp") for t in op.split("_"))
+
+
+def compare_p3(prm=None, quiet=False):
+    """Part-3 runs (pi05 layers, fake-quant layers): model / PyTorchSim for the whole layer, for the kernels holding a
+    quantize (model: tagged ops of ops.csv; PyTorchSim: kernels whose name has round or clamp), and for the
+    conversion overhead (fake-quant run minus the plain run of the same layer and config). The model runs on the
+    wrapped layer's graph with every buffer at 4 B (uniform fp32, PyTorchSim's heuristic tiling, free preload), as
+    for the part-2 spot runs. Kernels holding any conversion (also a rescale, whose mul / add have no name of their
+    own in PyTorchSim) are given for the model only. -> results/p3_quant/spot_conversions.csv"""
+    import cost_model as CM
+    import kernels as KM
+    import parse_togsim
+    prm = prm or CM.load_params()
+
+    def cost(d, meta):
+        """(kernels, model cycles per kernel, PyTorchSim total cycles) of a run."""
+        ks = KM.group(KM.load_ops(d / "ops.csv"), meta["outputs"])
+        return ks, [CM.kernel_cost(k, spot_hardware(d, meta), prm)["cycles"] for k in ks], \
+            parse_togsim.parse_log(d / "stdout.log")["cycles"]
+    runs = {d: (meta, *cost(d, meta)) for d, meta in spot_runs(part3=True)}
+    rows = []
+    for d, (meta, ks, cyc, sim) in runs.items():
+        if not meta.get("scheme"):
+            continue
+        tag = {int(r["idx"]): r["fq"] for r in csv.DictReader(open(d / "ops.csv")) if r.get("fq")}
+        quant = [c for k, c in zip(ks, cyc) if any(tag.get(o.idx) == "quantize" for o in k.ops)]
+        conv = [c for k, c in zip(ks, cyc) if any(o.idx in tag for o in k.ops)]
+        sq = []
+        if (d / "inst_kernels.csv").exists():
+            sq = [int(r["cycles"]) for r in csv.DictReader(open(d / "inst_kernels.csv"))
+                  if _is_quantize_kernel_name(r["operation"])]
+        base = dict(layer=meta["layer"], scheme=meta["scheme"], config=d.parent.parent.name, run=d.name)
+        pd = d.parent / meta["layer"]           # the plain run (a part-2 run for a part-2 layer)
+        plain = runs[pd][2:] if pd in runs else next((cost(p, m)[1:] for p, m in spot_runs() if p == pd), None)
+        items = [("whole layer", len(ks), "", sum(cyc), sim),
+                 ("kernels with a quantize", len(quant), len(sq) if sq else "", sum(quant), sum(sq) if sq else ""),
+                 ("kernels with a conversion (model only)", len(conv), "", sum(conv), "")]
+        if plain:
+            items.append(("plain layer", len(plain[0]), "", sum(plain[0]), plain[1]))
+            items.append(("conversion overhead (q run - plain run)", "", "", sum(cyc) - sum(plain[0]),
+                          sim - plain[1]))
+        for what, km, ksim, cm, cs in items:
+            rows.append({**base, "what": what, "kernels_model": km, "kernels_sim": ksim, "cycles_model": round(cm),
+                         "cycles_sim": cs, "ratio": round(cm / cs, 3) if cs else ""})
+            if not quiet:
+                print(f"{d.name:58s} {what:40s} model {cm / 1e6:8.3f} M  PyTorchSim "
+                      f"{(cs / 1e6 if cs != '' else float('nan')):8.3f} M  ratio {rows[-1]['ratio']}")
+    if rows and not quiet:
+        out = REPO / "results" / "p3_quant" / "spot_conversions.csv"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with out.open("w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=list(rows[0]))
+            w.writeheader()
+            w.writerows(rows)
+        print(f"wrote {out.relative_to(REPO)}")
+    return rows
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("layer", choices=LAYERS + ["compare", "tiles"])
+    ap.add_argument("layer", help="a layer spec (see the docstring), compare or tiles")
     ap.add_argument("--config", default=str(DEFAULT))
     ap.add_argument("--dtype", default="fp32", choices=["fp32", "fp16"])
     ap.add_argument("--n-extra", type=int, default=2, help="tiles: output-sized buffers reserved (DSE rule: 0)")
@@ -527,6 +670,7 @@ def main():
     config = Path(a.config).resolve()
     if a.layer == "compare":
         compare()
+        compare_p3()
     elif a.layer == "tiles":
         tiles(config, a.n_extra)
     else:

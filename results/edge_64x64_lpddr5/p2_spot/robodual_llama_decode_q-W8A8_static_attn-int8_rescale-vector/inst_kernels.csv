@@ -1,0 +1,40 @@
+kernel,operation,class,start,cycles,array,vector,exposed_mem,other,sa_busy,vu_busy,dma_busy,dma_hidden,rd_requests,rd_compulsory,rd_intermediate,rd_cross_kernel,rd_partial_sum,rd_tiling_external,rd_tiling_produced,rd_misaligned,wr_requests,wr_intermediate,wr_output,wr_rewrites,wr_misaligned
+0,pow_1_mean,"other vector (norms, RoPE, act., copies)",1,4834,0,4736,92,6,0,4736,2234,2142,528,512,0,0,0,0,0,16,0,0,0,0,0
+1,round_1_mul_1_mul_clamp_min_mean_clamp_max_mul_2_add_pow_1_rsqrt,"other vector (norms, RoPE, act., copies)",4835,897,0,829,68,0,0,829,896,828,1040,512,0,512,1,15,0,0,481,481,0,0,0
+2,mm,GEMM (linear layers),5732,2320083,21888,241,2297948,6,21888,241,2319680,21732,2294320,2097152,480,0,32,0,0,196656,4128,1056,3072,0,0
+3,neg,"other vector (norms, RoPE, act., copies)",2325815,2,0,0,2,0,0,0,2,0,256,0,256,0,0,0,0,0,0,0,0,0,0
+4,add_1_mul_3,"other vector (norms, RoPE, act., copies)",2325817,5152,0,457,4695,0,0,457,5152,457,2048,1024,512,0,0,512,0,0,736,736,0,0,0
+5,cat,"other vector (norms, RoPE, act., copies)",2330969,77,0,28,49,0,0,28,77,28,256,0,256,0,0,0,0,0,32,32,0,0,0
+6,cat,"other vector (norms, RoPE, act., copies)",2331046,1736,0,63,1665,8,0,63,1728,63,512,0,256,0,256,0,0,0,768,512,0,256,0
+7,round_1_mul_1_mul_clamp_min_mean_clamp_max_mul_2_add_pow_1_rsqrt,"other vector (norms, RoPE, act., copies)",2332782,936,0,790,145,1,0,790,935,790,1040,0,1,1024,0,0,15,0,480,480,0,0,0
+8,mm,GEMM (linear layers),2333718,2322865,21888,241,2300730,6,21888,241,2322461,21731,2294320,2097152,512,0,0,0,0,196656,4128,1056,3072,0,0
+9,neg,"other vector (norms, RoPE, act., copies)",4656583,2,0,0,2,0,0,0,2,0,256,0,256,0,0,0,0,0,0,0,0,0,0
+10,add_1_mul_3,"other vector (norms, RoPE, act., copies)",4656585,4979,0,457,4522,0,0,457,4979,457,2048,1024,512,0,0,512,0,0,736,736,0,0,0
+11,cat,"other vector (norms, RoPE, act., copies)",4661564,75,0,29,46,0,0,29,75,29,256,0,256,0,0,0,0,0,32,32,0,0,0
+12,cat,"other vector (norms, RoPE, act., copies)",4661639,1597,0,62,1530,5,0,62,1592,62,512,0,512,0,0,0,0,0,768,512,0,256,0
+13,mul_10_mul_11_add_5,"other vector (norms, RoPE, act., copies)",4663236,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+14,cat_2,"other vector (norms, RoPE, act., copies)",4663237,275356,0,114,275234,8,0,114,275348,114,202720,145440,1024,1024,512,0,0,54720,201152,145920,0,512,54720
+15,clamp_max_3_mul_9_clamp_min_3_add_4_mul_8_mul_12_round_4,"other vector (norms, RoPE, act., copies)",4938593,2,0,0,1,1,0,0,1,0,512,0,512,0,0,0,0,0,0,0,0,0,0
+16,mul_13_round_5_clamp_min_4_clamp_max_4,"other vector (norms, RoPE, act., copies)",4938595,283533,0,264537,18996,0,0,264537,283460,264464,147488,512,145920,1056,0,0,0,0,146432,146432,0,0,0
+17,bmm,"attention matmul (QK^T, PV)",5222128,135582,6496,548,128532,6,6496,548,135328,6796,164368,17920,146432,0,0,0,0,16,10240,2928,7312,0,0
+18,add_6_amax_default_mul_tensor_mul_15,attention softmax,5357710,1533,0,774,755,4,0,774,1271,516,1472,0,1392,0,0,0,48,32,0,0,0,0,0
+19,add_6_mul_tensor_1_mul_tensor_sum_1_exp_sub_tensor_mul_15,attention softmax,5359243,1925,0,1324,598,3,0,1324,1281,683,1476,0,1392,0,4,0,48,32,8,8,0,0,0
+20,round_1_mul_1_mul_clamp_min_mean_clamp_max_mul_2_add_pow_1_rsqrt,"other vector (norms, RoPE, act., copies)",5361168,908,0,827,81,0,0,827,907,826,1040,0,1,1024,0,0,15,0,480,480,0,0,0
+21,mm,GEMM (linear layers),5362076,2319719,21888,241,2297584,6,21888,241,2319303,21719,2294320,2097152,512,0,0,0,0,196656,4128,544,3584,0,0
+22,add_1_mul_3,"other vector (norms, RoPE, act., copies)",7681795,4978,0,364,4614,0,0,364,4978,364,1536,1024,512,0,0,0,0,0,480,480,0,0,0
+23,cat_3,"other vector (norms, RoPE, act., copies)",7686773,1159,0,175,984,0,0,175,1159,175,512,0,512,0,0,0,0,0,512,512,0,0,0
+24,cat_2,"other vector (norms, RoPE, act., copies)",7687932,272738,0,21,272712,5,0,21,272733,21,200640,145408,512,0,0,0,0,54720,200672,145440,0,512,54720
+25,add_6_round_7_mul_tensor_clamp_max_6_clamp_min_6_sub_tensor_mul_15_mul_17_mul_tensor_1_div_exp,attention softmax,7960670,3,0,0,2,1,0,0,2,0,484,0,484,0,0,0,0,0,0,0,0,0,0
+26,mul_13_round_5_clamp_min_4_clamp_max_4,"other vector (norms, RoPE, act., copies)",7960673,283427,0,265060,18367,0,0,265060,283341,264974,146932,0,146872,0,0,0,28,32,147360,147168,112,48,32
+27,bmm_1,"attention matmul (QK^T, PV)",8244100,129525,6496,548,122475,6,6496,548,129310,6835,165144,17920,147168,0,32,0,0,24,4128,512,3616,0,0
+28,clamp_min_7_mul_19_clamp_max_7_round_8,"other vector (norms, RoPE, act., copies)",8373625,1048,0,791,257,0,0,791,1048,791,512,0,512,0,0,0,0,0,512,512,0,0,0
+29,mm,GEMM (linear layers),8374673,2319314,21888,240,2297180,6,21888,240,2318855,21675,2294320,2097152,512,0,0,0,0,196656,4096,512,3584,0,0
+30,pow_2_mean_1_add_9_mul_20_add_8,"other vector (norms, RoPE, act., copies)",10693987,10923,0,7489,3431,3,0,7489,6935,3504,2112,1024,512,512,0,0,0,64,1,1,0,0,0
+31,rsqrt_1_pow_2_mul_21_add_10_mul_20_mean_1_mul_22_add_9_add_8,"other vector (norms, RoPE, act., copies)",10704910,2190,0,475,1715,0,0,475,2189,474,2576,512,513,1536,0,0,15,0,480,480,0,0,0
+32,clamp_min_8_clamp_max_8_mul_23_round_9,"other vector (norms, RoPE, act., copies)",10707100,1352,0,866,486,0,0,866,1352,866,512,0,512,0,0,0,0,0,512,512,0,0,0
+33,mm_4,GEMM (linear layers),10708452,6242084,51840,390,6189845,9,51840,390,6241576,51731,6165600,5636096,512,0,0,0,512,528480,11048,3952,7056,32,8
+34,clamp_min_8_clamp_max_8_mul_23_round_9,"other vector (norms, RoPE, act., copies)",16950536,5540,0,764,4776,0,0,764,5540,764,512,0,512,0,0,0,0,0,480,480,0,0,0
+35,mm_4,GEMM (linear layers),16956076,6238228,51840,390,6185989,9,51840,390,6237707,51718,6165600,5636096,512,0,0,0,512,528480,11048,5104,5936,0,8
+36,mul_29_mul_24_mul_25_clamp_min_10_round_11_mul_28_clamp_max_10_mul_27_sigmoid_add_12_add_11,"other vector (norms, RoPE, act., copies)",23194304,10134,0,2880,7254,0,0,2880,10134,2880,8256,5504,2752,0,0,0,0,0,1344,1344,0,0,0
+37,mm_6,GEMM (linear layers),23204438,4787689,50048,600,4737018,23,50048,600,4787275,50257,5728320,5636096,1344,0,32,2016,84672,4160,4512,1024,3104,0,384
+38,add_13_add_9_add_8_mul_30_mul_20_add_14,"other vector (norms, RoPE, act., copies)",27992127,2791,0,496,2215,80,0,496,2680,465,3584,1024,1024,1536,0,0,0,0,512,512,0,0,0

@@ -1,0 +1,26 @@
+layer,scheme,config,run,what,kernels_model,kernels_sim,cycles_model,cycles_sim,ratio
+pi05_expert,W8A8 static attn-bf16 rescale-vector,edge_64x64_lpddr5,pi05_expert_q-W8A8_static_attn-bf16_rescale-vector,whole layer,34,,4161779,3903200,1.066
+pi05_expert,W8A8 static attn-bf16 rescale-vector,edge_64x64_lpddr5,pi05_expert_q-W8A8_static_attn-bf16_rescale-vector,kernels with a quantize,9,9,307207,198767,1.546
+pi05_expert,W8A8 static attn-bf16 rescale-vector,edge_64x64_lpddr5,pi05_expert_q-W8A8_static_attn-bf16_rescale-vector,kernels with a conversion (model only),12,,379705,,
+pi05_expert,W8A8 static attn-bf16 rescale-vector,edge_64x64_lpddr5,pi05_expert_q-W8A8_static_attn-bf16_rescale-vector,plain layer,31,,4046024,3820663,1.059
+pi05_expert,W8A8 static attn-bf16 rescale-vector,edge_64x64_lpddr5,pi05_expert_q-W8A8_static_attn-bf16_rescale-vector,conversion overhead (q run - plain run),,,115755,82537,1.402
+pi05_expert,W8A8 static attn-int8 rescale-vector,edge_64x64_lpddr5,pi05_expert_q-W8A8_static_attn-int8_rescale-vector,whole layer,36,,4337285,4026653,1.077
+pi05_expert,W8A8 static attn-int8 rescale-vector,edge_64x64_lpddr5,pi05_expert_q-W8A8_static_attn-int8_rescale-vector,kernels with a quantize,11,13,560445,462288,1.212
+pi05_expert,W8A8 static attn-int8 rescale-vector,edge_64x64_lpddr5,pi05_expert_q-W8A8_static_attn-int8_rescale-vector,kernels with a conversion (model only),17,,771803,,
+pi05_expert,W8A8 static attn-int8 rescale-vector,edge_64x64_lpddr5,pi05_expert_q-W8A8_static_attn-int8_rescale-vector,plain layer,31,,4046024,3820663,1.059
+pi05_expert,W8A8 static attn-int8 rescale-vector,edge_64x64_lpddr5,pi05_expert_q-W8A8_static_attn-int8_rescale-vector,conversion overhead (q run - plain run),,,291261,205990,1.414
+pi05_gemma_768,W8A8 static attn-bf16 rescale-vector,edge_64x64_lpddr5,pi05_gemma_768_q-W8A8_static_attn-bf16_rescale-vector,whole layer,29,,72826100,92973205,0.783
+pi05_gemma_768,W8A8 static attn-bf16 rescale-vector,edge_64x64_lpddr5,pi05_gemma_768_q-W8A8_static_attn-bf16_rescale-vector,kernels with a quantize,7,7,10807826,14877593,0.726
+pi05_gemma_768,W8A8 static attn-bf16 rescale-vector,edge_64x64_lpddr5,pi05_gemma_768_q-W8A8_static_attn-bf16_rescale-vector,kernels with a conversion (model only),11,,12646982,,
+pi05_gemma_768,W8A8 static attn-bf16 rescale-vector,edge_64x64_lpddr5,pi05_gemma_768_q-W8A8_static_attn-bf16_rescale-vector,plain layer,26,,70495136,84586488,0.833
+pi05_gemma_768,W8A8 static attn-bf16 rescale-vector,edge_64x64_lpddr5,pi05_gemma_768_q-W8A8_static_attn-bf16_rescale-vector,conversion overhead (q run - plain run),,,2330964,8386717,0.278
+pi05_gemma_768,W8A8 static attn-int8 rescale-vector,edge_64x64_lpddr5,pi05_gemma_768_q-W8A8_static_attn-int8_rescale-vector,whole layer,30,,73638237,93137356,0.791
+pi05_gemma_768,W8A8 static attn-int8 rescale-vector,edge_64x64_lpddr5,pi05_gemma_768_q-W8A8_static_attn-int8_rescale-vector,kernels with a quantize,9,11,12524651,16756960,0.747
+pi05_gemma_768,W8A8 static attn-int8 rescale-vector,edge_64x64_lpddr5,pi05_gemma_768_q-W8A8_static_attn-int8_rescale-vector,kernels with a conversion (model only),16,,15990393,,
+pi05_gemma_768,W8A8 static attn-int8 rescale-vector,edge_64x64_lpddr5,pi05_gemma_768_q-W8A8_static_attn-int8_rescale-vector,plain layer,26,,70495136,84586488,0.833
+pi05_gemma_768,W8A8 static attn-int8 rescale-vector,edge_64x64_lpddr5,pi05_gemma_768_q-W8A8_static_attn-int8_rescale-vector,conversion overhead (q run - plain run),,,3143101,8550868,0.368
+robodual_llama_decode,W8A8 static attn-int8 rescale-vector,edge_64x64_lpddr5,robodual_llama_decode_q-W8A8_static_attn-int8_rescale-vector,whole layer,30,,21240487,27994918,0.759
+robodual_llama_decode,W8A8 static attn-int8 rescale-vector,edge_64x64_lpddr5,robodual_llama_decode_q-W8A8_static_attn-int8_rescale-vector,kernels with a quantize,9,11,598596,587780,1.018
+robodual_llama_decode,W8A8 static attn-int8 rescale-vector,edge_64x64_lpddr5,robodual_llama_decode_q-W8A8_static_attn-int8_rescale-vector,kernels with a conversion (model only),14,,619788,,
+robodual_llama_decode,W8A8 static attn-int8 rescale-vector,edge_64x64_lpddr5,robodual_llama_decode_q-W8A8_static_attn-int8_rescale-vector,plain layer,26,,20739011,27512347,0.754
+robodual_llama_decode,W8A8 static attn-int8 rescale-vector,edge_64x64_lpddr5,robodual_llama_decode_q-W8A8_static_attn-int8_rescale-vector,conversion overhead (q run - plain run),,,501476,482571,1.039

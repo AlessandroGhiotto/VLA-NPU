@@ -2,7 +2,8 @@
 # Run PyTorchSim spot-check jobs (src/p2_alignment/spot_layers.py) in parallel inside the torchsim container, each
 # followed by its instruction-level replay (src/p1_profiling/replay_trace.py, per-class attribution).
 #   bash src/p2_alignment/run_spot_jobs.sh <jobs.txt> <status.log> [parallelism=2]
-# Each line of jobs.txt: <layer>[:fp16] <config.yml>. Output: results/<config stem>/p2_spot/<layer>[_fp16]/.
+# Each line of jobs.txt: <layer>[:fp16][:q=<scheme, spaces as _>] <config.yml>. Output:
+# results/<config stem>/p2_spot/<spec with ":" -> "_", "=" -> "-">/ (e.g. <layer>_fp16).
 # Same host-memory watchdog as src/p1_profiling/run_jobs.sh (kills the queue below $MIN_AVAIL_MB, default 1500).
 set -u
 jobs=$1; status=$2; par=${3:-2}
@@ -18,12 +19,11 @@ cd /workspace/3-MDP
 wd=$!
 run() {
   spec=$1; config=$2; status=$3
-  layer=${spec%%:*}; dtype=fp32; [ "$spec" != "$layer" ] && dtype=${spec#*:}
-  name=$layer; [ "$dtype" != fp32 ] && name=${layer}_$dtype
+  name=${spec//:/_}; name=${name//=/-}
   dir=results/$(basename "$config" .yml)/p2_spot/$name
   start=$(date +%s)
   rm -rf "$dir"
-  timeout 3h python src/p2_alignment/spot_layers.py "$layer" --config "$config" --dtype "$dtype" > /dev/null 2>&1
+  timeout 3h python src/p2_alignment/spot_layers.py "$spec" --config "$config" > /dev/null 2>&1
   rc=$?
   if [ $rc = 0 ]; then
     timeout 3h python src/p1_profiling/replay_trace.py "$dir" > "$dir/replay_summary.txt" 2>&1
