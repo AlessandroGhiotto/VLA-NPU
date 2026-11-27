@@ -77,8 +77,11 @@ class RealtimeTest(unittest.TestCase):
             self.assertEqual(RT.stage_kernels(key)["denoise"][1], RT.MODELS[key]["steps"])
 
     def test_interface_elems_from_workloads(self):
-        self.assertEqual(RT.MODELS["robodual"]["interface_elems"], 360448)
-        self.assertEqual(RT.MODELS["ticvla"]["interface_elems"], 207488)
+        """The link size in realtime.MODELS must equal what the recorder wrote in stages.json."""
+        import json
+        for key in ("robodual", "ticvla", "ticvla_lean"):
+            meta = json.load(open(RT.WORK / RT.MODELS[key]["work"] / "stages.json"))
+            self.assertEqual(RT.MODELS[key]["interface_elems"], meta["_model"]["interface_elems"], key)
 
 
 if __name__ == "__main__":

@@ -72,7 +72,7 @@ MODELS = {
     "robodual": {"name": "RoboDual", "work": "robodual", "dt": 0.05, "P1": 0.05, "D1": 0.05, "k_trained": 8,
                  "reuse": "trained", "reuse_note": "",
                  # generalist hidden states of the prompt and the generated tokens (stages.json _model.interface_elems)
-                 "interface_elems": 360448,
+                 "interface_elems": 131072,          # 32 positions x 4096 (one action: 24 + 1 + 7)
                  "source": "RoboDual §4.4 and Fig. 1 (20 Hz specialist), evaluate_calvin.py (generalist every 8 steps, "
                            "10 DDIM steps, CFG)"},
     "ticvla": {"name": "TIC-VLA", "work": "ticvla", "dt": 0.1, "P1": 0.1, "D1": 0.1, "k_trained": 20,
