@@ -1,0 +1,478 @@
+\documentclass[light]{theme-beamer}
+
+\usepackage[english]{babel}
+\usepackage{amsmath, amssymb, bm}
+\usepackage{booktabs, tabularx, array}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, decorations.pathreplacing}
+% colours of the two systems in the diagrams (same as the plots)
+\definecolor{sysii}{HTML}{2A78D6}
+\definecolor{sysi}{HTML}{EDA100}
+
+% Outline
+\AtBeginSection[]
+{
+\begin{frame}[plain,noframenumbering]
+\frametitle{Outline}
+\begin{columns}[T]
+    \begin{column}{0.01\textwidth}
+    \end{column}
+    \begin{column}{0.95\textwidth}
+        \tableofcontents[currentsection, hideothersubsections]
+    \end{column}
+\end{columns}
+\end{frame}
+}
+
+\graphicspath{{../figures/}{../figures/plots/}{../figures/polimi/}{../figures/papers/}{shared/}{./}}
+
+% Project Metadata
+\title[Edge NPU for VLAs]{Workload-Driven Exploration of Edge NPU Architectures for Vision-Language-Action Models}
+\subtitle{02b: System 2 Once Every $k$ Runs of System 1}
+\author{Alessandro Ghiotto}
+\institute{Politecnico di Milano, MSc in High Performance Computing Engineering}
+\date{November 2026}
+\setdepartment{}
+
+\begin{document}
+
+\begin{frame}[plain]
+    \titlepage
+\end{frame}
+
+% =================================================
+\section{Overview}
+% =================================================
+\begin{frame}{Feedback on Part 2 and What Part 2b Did}
+    \small
+    \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+        \toprule
+        Feedback & What part 2b did \\
+        \midrule
+        Pipelining the two systems is not a good option & Removed \\
+        New models reuse the output of System 2 for several action chunks & This is now the main mode: System 2 runs once every $k$ runs of System 1 \\
+        Use $\pi_{0.5}$, which is released, instead of $\pi_{0.7}$ & Recorded from its code \\
+        Look for models and papers beyond the first three & Added RoboDual and TIC-VLA, two models trained for this mode \\
+        One NPU per system, and a way to pass data between them & Compared one NPU with two NPUs for every $k$ \\
+        Model quantization explicitly; mapping & Next step (part 3) \\
+        \bottomrule
+    \end{tabularx}
+\end{frame}
+
+% =================================================
+\section{Running System 2 Less Often}
+% =================================================
+\begin{frame}{The Idea}
+    \begin{itemize}
+        \item System 2 runs once. Its output is kept.
+        \item System 1 then runs $k$ times on that output, each time with new inputs of its own (the robot state, sometimes the current image).
+    \end{itemize}
+    \vspace{1em}
+    \begin{center}
+    \begin{tikzpicture}[x=1.1cm, y=1cm, font=\small]
+        \foreach \i in {0,...,7} {
+            \draw[fill=sysi!70, draw=sysi!80!black] (\i*1.25, 0) rectangle ++(0.5, 0.5);
+        }
+        \draw[fill=sysii!70, draw=sysii!80!black] (0, 1) rectangle ++(9.5, 0.5);
+        \node[anchor=east] at (-0.1, 1.25) {System 2};
+        \node[anchor=east] at (-0.1, 0.25) {System 1};
+        \foreach \i in {0,...,7} { \draw[-{Stealth}, gray] (\i*1.25+0.25, 0.95) -- (\i*1.25+0.25, 0.55); }
+        \draw[decorate, decoration={brace, mirror, amplitude=4pt}] (0, -0.15) -- (9.5, -0.15)
+            node[midway, below=5pt] {$k = 8$ periods: System 2 has all of them to compute its next output};
+    \end{tikzpicture}
+    \end{center}
+    \vspace{0.5em}
+    \begin{itemize}
+        \item Only System 1 has to meet the deadline of each period.
+        \item $k = 1$ is the old mode: both systems at every inference.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Which Models Are Trained for It}
+    \begin{itemize}
+        \item Reusing System 2 is safe only if System 1 has fresh inputs and was trained with an old System-2 output.
+    \end{itemize}
+    \vspace{0.5em}
+    \small
+    \begin{tabularx}{\textwidth}{l l >{\raggedright\arraybackslash}X}
+        \toprule
+        Group & Models & What System 1 sees \\
+        \midrule
+        Trained & RoboDual, TIC-VLA & Current image and state; trained with delays \\
+        What-if, state fresh & SmolVLA, GR00T N1.7 & State directly; images only through System 2 \\
+        What-if, state stale & $\pi_{0.5}$ & State is inside System 2's input, so it would be old too \\
+        \bottomrule
+    \end{tabularx}
+    \vspace{0.5em}
+    \begin{itemize}
+        \item For the what-if models the results show what the hardware would gain, not what the released models do.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Why Not a Pipeline}
+    \begin{itemize}
+        \item Pipeline: System 2 starts on the next observation while System 1 finishes the previous one.
+        \item Each chunk still waits for System 2 and System 1 on its own observation: the delay does not change.
+        \item The two stages take very different times, so one of the two engines waits most of the time.
+        \vspace{0.8em}
+        \item Reusing System 2 removes it from the delay instead. That needs a model trained for it.
+    \end{itemize}
+\end{frame}
+
+% =================================================
+\section{The Models}
+% =================================================
+\begin{frame}{$\pi_{0.5}$ Replaces $\pi_{0.7}$}
+    \begin{itemize}
+        \item $\pi_{0.5}$ is released (openpi), so every shape comes from its code.
+        \item System 2: three camera images and a text prompt through a 2B-parameter VLM.
+        \item System 1: a 300M-parameter action expert, 10 denoising steps.
+        \vspace{0.8em}
+        \item The robot state is written as text inside the prompt.
+        \item So System 1 sees only the state that System 2 saw. Reusing System 2 would give System 1 an old state.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{RoboDual}
+    \begin{itemize}
+        \item System 2 (\emph{generalist}): OpenVLA-7B.
+        \begin{itemize}
+            \item It reads the prompt in one pass (prefill), then generates 63 tokens one at a time (decode).
+        \end{itemize}
+        \item System 1 (\emph{specialist}): a small diffusion transformer that also encodes the current images.
+        \item The generalist runs once every 8 specialist runs. The specialist must finish every 50~ms.
+        \vspace{0.8em}
+        \item Trained so that the specialist's inputs are ahead of the generalist's output.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{TIC-VLA}
+    \begin{itemize}
+        \item A navigation model.
+        \item System 2: InternVL3-1B. It reads four frames and writes a short reasoning text, one token at a time.
+        \begin{itemize}
+            \item The released code then runs the VLM a second time, only to get the keys and values it already had.
+        \end{itemize}
+        \item System 1: a small cross-attention policy. It encodes the current frame again with the same vision encoder.
+        \item System 2 runs once every 20 System-1 runs. System 1 must finish every 100~ms.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A New Kind of Stage: Decode}
+    \begin{itemize}
+        \item A decode step processes one token, so it reads every weight of the LLM to do very little work.
+        \item On a weight-stationary array, each block of weights is loaded and then used for one cycle.
+    \end{itemize}
+    \vspace{0.5em}
+    \begin{center}
+    \small
+    \begin{tabular}{l r}
+        \toprule
+        Share of the time on the part-1 NPU & decode \\
+        \midrule
+        RoboDual & 95\% \\
+        TIC-VLA & 56\% \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \vspace{0.5em}
+    \begin{itemize}
+        \item Its time is set by the weight bytes and the bandwidth, like the action experts, but more so.
+    \end{itemize}
+\end{frame}
+
+% =================================================
+\section{Real-Time Constraints}
+% =================================================
+\begin{frame}{One NPU: System 1 First}
+    \begin{itemize}
+        \item System 1 has priority. System 2 uses the time that System 1 leaves free.
+    \end{itemize}
+    \begin{center}
+    \begin{tikzpicture}[x=1.1cm, y=1cm, font=\small]
+        \foreach \i in {0,...,3} {
+            \draw[fill=sysi!70, draw=sysi!80!black] (\i*2.5, 0) rectangle ++(0.9, 0.5);
+            \draw[fill=sysii!70, draw=sysii!80!black] (\i*2.5+0.9, 0) rectangle ++(1.6, 0.5);
+            \draw[gray] (\i*2.5, -0.1) -- (\i*2.5, 0.6);
+        }
+        \draw[gray] (10, -0.1) -- (10, 0.6);
+        \node[anchor=east] at (-0.1, 0.25) {NPU};
+        \node[below] at (1.25, -0.1) {$P_1$};
+        \node[fill=sysi!70, minimum width=0.4cm, minimum height=0.3cm] at (2.5, 1.1) {};
+        \node[anchor=west] at (2.75, 1.1) {System 1};
+        \node[fill=sysii!70, minimum width=0.4cm, minimum height=0.3cm] at (5.5, 1.1) {};
+        \node[anchor=west] at (5.75, 1.1) {System 2};
+    \end{tikzpicture}
+    \end{center}
+    \begin{itemize}
+        \item Feasible if System 1 meets its deadline and the two fit together:
+        \[
+            T_{S1} \le D_1 \qquad \frac{T_{S1}}{P_1} + \frac{T_{S2}}{k\,P_1} \le 1
+        \]
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Two NPUs: One per System}
+    \begin{center}
+    \begin{tikzpicture}[x=1.1cm, y=1cm, font=\small]
+        \foreach \i in {0,...,3} {
+            \draw[fill=sysi!70, draw=sysi!80!black] (\i*2.5, 0) rectangle ++(1.6, 0.5);
+            \draw[gray] (\i*2.5, -0.1) -- (\i*2.5, 0.6);
+        }
+        \draw[gray] (10, -0.1) -- (10, 0.6);
+        \draw[fill=sysii!70, draw=sysii!80!black] (0, 1) rectangle ++(9.6, 0.5);
+        \node[anchor=east] at (-0.1, 1.25) {NPU 2};
+        \node[anchor=east] at (-0.1, 0.25) {NPU 1};
+        \draw[-{Stealth}, thick] (9.7, 1.25) -- (10.4, 1.25) node[right] {link};
+    \end{tikzpicture}
+    \end{center}
+    \begin{itemize}
+        \item Feasible if System 1 meets its deadline and System 2 fits in $k$ periods:
+        \[
+            T_{S1} \le D_1 \qquad T_{S2} \le k\,P_1
+        \]
+        \item Each NPU has its own array, scratchpad, bandwidth and clock.
+        \item The link carries little data: at most 18~MB per System-2 output, a few MB/s on average.
+    \end{itemize}
+\end{frame}
+
+% =================================================
+\section{Design-Space Exploration}
+% =================================================
+\begin{frame}{Reuse Makes the NPU Smaller}
+    \begin{itemize}
+        \item Least area of one NPU, int8 allowed (mm$^2$):
+    \end{itemize}
+    \begin{center}
+    \small
+    \begin{tabular}{l r r}
+        \toprule
+        & $k = 1$ & $k = 8$ \\
+        \midrule
+        SmolVLA & 2.6 & 1.5 \\
+        GR00T N1.7 & 4.4 & 3.3 \\
+        $\pi_{0.5}$ & 7.5 & 4.4 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item System 2 no longer has to finish inside one deadline, so a slower NPU is enough.
+        \item These three models are not trained for $k > 1$: this is what the hardware would gain.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{One NPU or Two?}
+    \begin{itemize}
+        \item Usually one NPU is cheaper.
+        \begin{itemize}
+            \item A second NPU adds its own array, scratchpad and DRAM interface.
+            \item The System-2 NPU is idle most of the time.
+        \end{itemize}
+        \vspace{0.5em}
+        \item Two NPUs are cheaper when sharing would force one NPU to be faster than either system needs alone.
+        \begin{itemize}
+            \item $\pi_{0.5}$ at $k = 4$ and 8: both systems are large compared with the period.
+        \end{itemize}
+        \vspace{0.5em}
+        \item The System-1 NPU is small for every model except TIC-VLA, whose System 1 contains a vision encoder.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{RoboDual Does Not Fit}
+    \begin{itemize}
+        \item At $k = 8$ System 2 has $8 \times 50 = 400$~ms.
+        \item Each of the 63 decode steps reads all 6.6~GB of int8 weights.
+        \item Reading them 63 times in 400~ms needs more than 1~TB/s, $2.5\times$ the largest bandwidth we search.
+        \vspace{0.8em}
+        \item The only feasible design is at $k = 32$, on two NPUs, at the largest point of the grid.
+        \item An edge NPU with LPDDR memory cannot decode a 7B model this often.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{TIC-VLA Fits at Its Own $k$}
+    \begin{itemize}
+        \item At $k = 20$ it fits on one NPU. It is the largest design of the models that fit.
+        \item Two NPUs are not cheaper there.
+        \vspace{0.8em}
+        \item Without the second VLM pass, and with the real length of the reasoning text, the area falls by 38\%.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Checking the Cost Model on the New Layers}
+    \begin{itemize}
+        \item One layer of each part of RoboDual and TIC-VLA, run on PyTorchSim (part-1 NPU, fp32).
+        \item TIC-VLA: within 13\%.
+        \item RoboDual's decode: the model is 25\% too fast.
+        \vspace{0.5em}
+        \item Same bytes; the difference is how the weights are laid out in DRAM.
+        \begin{itemize}
+            \item PyTorch's layout makes PyTorchSim read small pieces far apart: 62\% of the bandwidth.
+            \item With the weights stored in the order the tiles read them: 83\%.
+        \end{itemize}
+        \item An NPU can reorder its weights once, offline. The cost model assumes this.
+        \item Without it, RoboDual has no feasible design at all.
+    \end{itemize}
+\end{frame}
+
+% =================================================
+\section{Takeaways}
+% =================================================
+\begin{frame}{Takeaways and Next Steps}
+    \begin{itemize}
+        \item Running System 2 less often makes the NPU smaller, but only models trained for it can do it safely.
+        \item One NPU for both systems is usually cheaper than two.
+        \item The two trained models have the largest System 2. They generate text one token at a time, and that sets their cost.
+        \vspace{0.8em}
+        \item Next (part 3)
+        \begin{itemize}
+            \item Model quantization explicitly: int8 GEMMs, the conversions on the vector unit, 16-bit softmax and norms.
+            \item Mapping and memory hierarchy for each system's NPU, and the link between two NPUs.
+            \item Hardware for decoding.
+        \end{itemize}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[plain, noframenumbering]
+    \vfill
+    \begin{center}
+        {\Huge \textbf{Thank you for your attention!}}
+
+        \vspace{1.5em}
+
+        {\Large Questions \& Discussion}
+    \end{center}
+    \vfill
+\end{frame}
+
+\appendix
+% =================================================
+\section{Notes}
+% =================================================
+% Details and plots kept as a record of the project; the report (sections 6-8) has the full text.
+
+\begin{frame}{Note: Operating Points}
+    \small
+    \begin{tabularx}{\textwidth}{l l l >{\raggedright\arraybackslash}X}
+        \toprule
+        Model & $P_1$ & $D_1$ & Source \\
+        \midrule
+        SmolVLA & 500~ms & 500~ms & 30 fps, $H = 50$, $s = 15$ \\
+        GR00T N1.7 & 267~ms & 267~ms & 30 fps, $H = 40$, $s = 8$ (also 100~ms: NVIDIA's 10~Hz) \\
+        $\pi_{0.5}$ & 500~ms & 500~ms & 50~Hz, $H = 50$, $s = 25$ (RTC paper) \\
+        RoboDual & 50~ms & 50~ms & specialist at 20~Hz, $k = 8$ (released code) \\
+        TIC-VLA & 100~ms & 100~ms & policy at 10~Hz, VLM at 0.5~Hz, $k = 20$ (paper) \\
+        \bottomrule
+    \end{tabularx}
+    \vspace{0.5em}
+    \begin{itemize}
+        \item RTC models: $P_1 = s\,\Delta t$ and $D_1 = \min(s, H - s)\,\Delta t$.
+        \item Sweep: $k = 1, 2, 4, 8, 16, 24, 32$, plus each model's trained $k$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Note: Assumptions of the One-NPU Condition}
+    \begin{itemize}
+        \item System 1 can interrupt System 2 between two kernels.
+        \item The time System 1 waits for the running System-2 kernel to end is not counted.
+        \item The clock can change at every switch between the systems.
+        \item Refreshing the state for System 1 is not costed (SmolVLA: one token through the prefix, about 5\% of System 1).
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Note: Why $\pi_{0.5}$ Would Need Retraining}
+    \begin{itemize}
+        \item Its state is digitised and written into the text prompt, which System 2 processes.
+        \item The attention over the prompt is bidirectional, so a new state changes the keys and values of almost every token.
+        \item CrossVLA: reusing the prefix across denoising steps failed on $\pi_{0.5}$.
+        \item SR-VLA: $\pi_{0.5}$ given inputs 5 control steps old succeeded in 45\% of the tasks instead of 98\%.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Note: RoboDual's Lower Bound}
+    \begin{itemize}
+        \item Generalist weights in int8: 6.6~GB (one byte per parameter).
+        \item Decode steps per System-2 output: 63 (the first of the 64 tokens comes from the prefill).
+        \item Lower bound at bandwidth $B$: $T_{S2} \ge 63 \times 6.6~\text{GB} / B$.
+        \begin{itemize}
+            \item At 409.6~GB/s (largest in the grid): 1016~ms, before any compute.
+            \item To fit 400~ms ($k = 8$): $B \ge 1.04$~TB/s.
+        \end{itemize}
+        \item On the part-1 NPU in int8, its System 2 spends 56\% of the time waiting for weights to load into the array, 34\% on DRAM and 8\% computing.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Note: the Weight Layout}
+    \begin{itemize}
+        \item PyTorch stores a linear layer's weight as [output, input].
+        \item PyTorchSim's tile reads 64 inputs for many outputs: each row of the tile is 256 bytes, and the next row is 16~KB away (4096 inputs $\times$ 4 bytes).
+        \item Many small reads far apart: the DRAM reaches 62\% of its peak.
+        \item A lone GEMM of the same shape with the weight stored as [input, output]: 83\%.
+        \vspace{0.5em}
+        \item With PyTorchSim's efficiency, RoboDual's System 2 takes $1.34\times$ longer and no design is feasible.
+        \item TIC-VLA's GEMMs reach 83--92\% with the same layout: its results do not depend on this.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Note: Cost Model on the New Layers}
+    \begin{center}
+    \small
+    \begin{tabular}{l l r}
+        \toprule
+        Model & Layer & Model / PyTorchSim \\
+        \midrule
+        TIC-VLA & decode step & 1.05 \\
+         & prefill layer, 1421 tokens & 0.97 \\
+         & vision block, 1024 tokens & 1.13 \\
+        RoboDual & decode step & 0.75 \\
+         & prefill layer, 256 tokens & 1.02 \\
+         & specialist DiT block & 1.42 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item Below 1: the model is too fast. The DiT block is tiny, so the fixed start-up cost of each kernel dominates.
+        \item PyTorchSim workarounds: RoboDual's prefill at 256 tokens instead of 281; the vision block at 1024 tokens with separate Q, K, V; the DiT with a row maximum instead of a global one.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Note: How Sure Are the Designs?}
+    \begin{itemize}
+        \item 95 int8 design points (every model, $k$ and kind of design).
+        \item Cost-model parameters refitted on all PyTorchSim comparisons: 88 unchanged.
+        \item 10\% margin on every predicted time: 73 unchanged; the others become larger. RoboDual's only design becomes infeasible.
+        \item One NPU vs two NPUs changes at two points in each check, where the two were close.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Note: Least Area Against $k$}
+    \begin{figure}
+        \centering
+        \includegraphics[width=\textwidth,height=0.6\textheight,keepaspectratio]{p2/dse_k.pdf}
+    \end{figure}
+    \small
+    \begin{itemize}
+        \item SmolVLA is flat from $k = 2$: it reaches the smallest point of the grid.
+        \item TIC-VLA lean: 130 reasoning tokens and no second VLM pass.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Note: Least-Area Designs at $k = 1$ and $k = 8$}
+    \begin{figure}
+        \centering
+        \includegraphics[width=\textwidth,height=0.6\textheight,keepaspectratio]{p2/dse_designs.pdf}
+    \end{figure}
+    \small
+    \begin{itemize}
+        \item Labels: average power. Crosses: no feasible design. Restricted to bf16, the area grows $1.3$--$2.5\times$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Note: Time per Stage on the Part-1 NPU}
+    \begin{figure}
+        \centering
+        \includegraphics[width=\textwidth,height=0.7\textheight,keepaspectratio]{p2/models_classes.pdf}
+    \end{figure}
+\end{frame}
+
+\end{document}
