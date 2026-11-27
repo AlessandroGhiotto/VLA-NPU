@@ -1,0 +1,39 @@
+% Real-Time Chunking, drawn for H = 10, s = 5, d = 2 (one cell = one controller step of length Delta t).
+\begin{tikzpicture}[x=0.62cm, y=1cm, font=\small]
+    \definecolor{chA}{HTML}{EDA100}
+    \definecolor{chB}{HTML}{1BAF7A}
+    % inference: starts every s steps from a new observation, lasts d steps
+    \node[anchor=east] at (-0.3, 3.65) {Inference};
+    \foreach \t/\n in {0/0, 5/1, 10/2} {
+        \draw[fill=gray!25, draw=gray!70!black] (\t, 3.4) rectangle ++(2, 0.5) node[midway] {chunk \n};
+        \draw[-{Stealth}] (\t, 4.4) -- (\t, 3.95);
+    }
+    \node[above] at (0, 4.4) {observation};
+    \draw[decorate, decoration={brace, amplitude=3pt}] (5.05, 4.0) -- (6.95, 4.0) node[midway, above=3pt] {$d$};
+    % chunk 0: H actions; the first d are late, the next s are executed, the rest are replaced
+    \node[anchor=east] at (-0.3, 2.55) {Chunk 0};
+    \foreach \i in {0,1} { \draw[draw=chA!70, fill=white] (\i+0.05, 2.3) rectangle ++(0.9, 0.5); }
+    \foreach \i in {2,...,6} { \draw[fill=chA!80, draw=chA!80!black] (\i+0.05, 2.3) rectangle ++(0.9, 0.5); }
+    \foreach \i in {7,8,9} { \draw[fill=chA!12, draw=chA!60] (\i+0.05, 2.3) rectangle ++(0.9, 0.5); }
+    % chunk 1: its first d actions are fixed to chunk 0's (executed while chunk 1 was computed)
+    \node[anchor=east] at (-0.3, 1.25) {Chunk 1};
+    \foreach \i in {5,6} { \draw[fill=chA!80, draw=chB!80!black, thick] (\i+0.05, 1) rectangle ++(0.9, 0.5); }
+    \foreach \i in {7,...,11} { \draw[fill=chB!70, draw=chB!80!black] (\i+0.05, 1) rectangle ++(0.9, 0.5); }
+    \foreach \i in {12,13,14} { \draw[fill=chB!12, draw=chB!60] (\i+0.05, 1) rectangle ++(0.9, 0.5); }
+    \draw[decorate, decoration={brace, amplitude=3pt}] (5.05, 1.55) -- (6.95, 1.55) node[midway, above=2pt] {fixed};
+    \draw[decorate, decoration={brace, mirror, amplitude=3pt}] (5.05, 0.95) -- (14.95, 0.95) node[midway, below=2pt] {$H$ actions};
+    % what the robot executes
+    \node[anchor=east] at (-0.3, -0.15) {Robot};
+    \draw[fill=gray!15, draw=gray!60] (0, -0.4) rectangle (2, 0.1) node[midway, font=\scriptsize] {previous};
+    \draw[fill=chA!80, draw=chA!80!black] (2, -0.4) rectangle (7, 0.1) node[midway] {chunk 0};
+    \draw[fill=chB!70, draw=chB!80!black] (7, -0.4) rectangle (12, 0.1) node[midway] {chunk 1};
+    \draw[fill=gray!15, draw=gray!60] (12, -0.4) rectangle (15, 0.1) node[midway] {chunk 2};
+    % time axis in controller steps
+    \draw[gray] (0, -0.6) -- (15, -0.6);
+    \foreach \i in {0,...,15} { \draw[gray] (\i, -0.66) -- (\i, -0.54); }
+    \node[below] at (0, -0.62) {$0$};
+    \node[below] at (5, -0.62) {$s$};
+    \node[below] at (10, -0.62) {$2s$};
+    \node[below] at (15, -0.62) {$3s$};
+    \node[anchor=west, gray] at (15.2, -0.6) {steps of $\Delta t$};
+\end{tikzpicture}

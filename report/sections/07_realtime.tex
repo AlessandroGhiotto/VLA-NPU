@@ -13,7 +13,14 @@ The controller executes one action every period $\Delta t$; a chunk holds $H$ ac
   \delta \;\le\; \min(s,\; H - s,\; d_{\max})\,\Delta t ,
   \label{eq:budget}
 \end{equation}
-at most $\lfloor H/2\rfloor\,\Delta t$. The execution horizon is a knob: a small $s$ replans often and reacts quickly, but leaves little time per inference. If the latency exceeds $s\Delta t$, RTC replans less often (the horizon grows to $d$): the robot keeps moving but reacts later. Above $\lfloor H/2\rfloor\Delta t$, or above $d_{\max}$, the robot has to stop.
+at most $\lfloor H/2\rfloor\,\Delta t$. \Cref{fig:rt-rtc} shows the schedule: an inference starts every $s$ steps from a new observation, its chunk arrives $d$ steps later, the first $d$ actions of the new chunk are fixed to those the robot executed meanwhile, and the robot executes the next $s$ actions of the new chunk. \begin{figure}[tp]
+\centering
+\resizebox{0.95\textwidth}{!}{\input{sections/fig_rtc_timing}}
+\caption{Real-Time Chunking, drawn for $H = 10$, $s = 5$, $d = 2$. Each cell is one action, executed during one controller period $\Delta t$. Dark cells are executed; light cells are replaced by the next chunk; the first $d$ actions of chunk~1 are fixed to the actions of chunk~0 executed while chunk~1 was computed. In our model the inference is System~1 alone when System~2's output is reused ($k > 1$, \cref{fig:rt-reuse}), and System~2 followed by System~1 at $k = 1$.}
+\label{fig:rt-rtc}
+\end{figure}
+
+The execution horizon is a knob: a small $s$ replans often and reacts quickly, but leaves little time per inference. If the latency exceeds $s\Delta t$, RTC replans less often (the horizon grows to $d$): the robot keeps moving but reacts later. Above $\lfloor H/2\rfloor\Delta t$, or above $d_{\max}$, the robot has to stop.
 
 The operating points come from the papers and the released code:
 \begin{dashlist}

@@ -186,6 +186,19 @@
 % =================================================
 \section{Real-Time Constraints}
 % =================================================
+\begin{frame}{How a Chunk Is Executed (RTC)}
+    \begin{itemize}
+        \item Every $s$ steps a new inference starts. Its chunk arrives $d$ steps later.
+    \end{itemize}
+    \begin{center}
+    \resizebox{!}{0.5\textheight}{\input{../report/sections/fig_rtc_timing}}
+    \end{center}
+    \begin{itemize}
+        \item The first $d$ actions of the new chunk are fixed to what the robot already executed.
+        \item The inference is System 1 alone when System 2's output is reused, both systems at $k = 1$.
+    \end{itemize}
+\end{frame}
+
 \begin{frame}{One NPU: System 1 First}
     \begin{itemize}
         \item System 1 has priority. System 2 uses the time that System 1 leaves free.
