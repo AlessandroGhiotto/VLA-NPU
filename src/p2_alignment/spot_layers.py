@@ -610,7 +610,20 @@ def compare_p3(prm=None, quiet=False):
     conversion overhead (fake-quant run minus the plain run of the same layer and config). The model runs on the
     wrapped layer's graph with every buffer at 4 B (uniform fp32, PyTorchSim's heuristic tiling, free preload), as
     for the part-2 spot runs. Kernels holding any conversion (also a rescale, whose mul / add have no name of their
-    own in PyTorchSim) are given for the model only. -> results/p3_quant/spot_conversions.csv"""
+    own in PyTorchSim) are given for the model only. -> results/p3_quant/spot_conversions.csv
+
+    Inductor fuses these runs differently from kernels.group, so the class rows compare different kernel sets:
+      - a rescale is often fused into its GEMM as an epilogue (e.g. mul_3_mm_add_2, mm_1_add_3_mul_5); the model
+        always runs it as a separate vector kernel after the GEMM;
+      - in the Gemma layer each per-Linear quantize kernel recomputes the whole RMSNorm of its input (kernels named
+        pow_1_mul_2_mul_1_clamp_max_round_1_add_mean_rsqrt_mul_clamp_min_add_1, about 273 k cycles, three times); in
+        the expert the norm output is stored and each of the q / k / v quantizes is a small kernel of its own;
+      - quantizes join the softmax kernel (probabilities) and the GELU * up kernel (input of the down projection);
+    so PyTorchSim's "kernels with a quantize" also hold norm, softmax and GELU work (e.g. Gemma attn-int8: the 1.1 M
+    cycle softmax kernel and the 12.8 M cycle GELU * up kernel). Kernels quantizing the whole KV cache after the cat
+    (fakequant quantizes there; quantize.py stores the cache in int8 and has no such op) are included too: in
+    robodual_llama_decode they are 567 k of the 588 k PyTorchSim cycles of the class, in pi05_expert about 139 k of
+    462 k."""
     import cost_model as CM
     import kernels as KM
     import parse_togsim

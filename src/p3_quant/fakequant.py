@@ -85,6 +85,8 @@ class FakeQuantLinear(nn.Module):
             self.bias = None if lin.bias is None else nn.Parameter(torch.round(lin.bias / (ACT_SCALE * s_w)),
                                                                    requires_grad=False)
             self.register_buffer("m", ACT_SCALE * s_w)
+            # z stays a buffer (a graph input, value unknown to Inductor): a constant 0 would be removed by
+            # Inductor's no-op pass and the rescale's add would disappear from the PyTorchSim run
             self.register_buffer("z", torch.zeros_like(s_w))
 
     def forward(self, x):
