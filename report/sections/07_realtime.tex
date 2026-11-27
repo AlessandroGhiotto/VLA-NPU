@@ -68,7 +68,7 @@ System~2 costs much more than System~1 in every model (\cref{sec:models}), so a 
       \label{eq:one-npu}
     \end{equation}
     This assumes that System~1 can interrupt System~2 between two kernels, and that the clock can change at every switch; the time System~1 waits for the running System-2 kernel to end is not counted.
-    \item \textbf{Two NPUs.} System~2 and System~1 each have their own NPU, with their own knobs. The design is feasible if $T_{S1} \le D_1$ and $T_{S2} \le k\,P_1$. The output of System~2 is sent to the System-1 NPU over a link. It is small: from 0.4~MB (TIC-VLA) to 18~MB ($\pi_{0.5}$, the prefix keys and values) per output in bf16, which at $k = 8$ is at most 4.5~MB/s on average.
+    \item \textbf{Two NPUs.} System~2 and System~1 each have their own NPU, with their own knobs. The design is feasible if $T_{S1} \le D_1$ and $T_{S2} \le k\,P_1$. The output of System~2 is sent to the System-1 NPU over a link. It is small: from 0.26~MB (RoboDual) to 18~MB ($\pi_{0.5}$, the prefix keys and values) per output in bf16, which at $k = 8$ is at most 4.5~MB/s on average.
 \end{dashlist}
 At $k = 1$ only one NPU is considered. Two NPUs at $k = 1$ would run System~2 on the next observation while System~1 finishes the previous one, as a two-stage pipeline. This does not shorten the delay from an observation to its chunk, which is still $T_{S2} + T_{S1}$, and the two stages have very different times, so one NPU waits most of the time.
 
