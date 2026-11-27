@@ -210,6 +210,77 @@ class QuantizeBlockTest(unittest.TestCase):
         self.assertFalse(Op(0, "x", "vector", 1, [], []).epilogue)
 
 
+class BoundaryTest(unittest.TestCase):
+    S = F.SCHEMES["W8A8 static attn-int8 rescale-vector"]
+
+    def test_output_from_mm(self):
+        ops = [o for o in block_ops() if o.idx <= 12]          # stage output B12, written by mm down
+        for bnd in ("bf16", "int8"):
+            out, fmts = Q.quantize_stage(ops, ["B12"], self.S, boundary=bnd)
+            self.assertEqual(fmts["B12"], bnd)
+            p = producer(out, "B12")
+            self.assertEqual(p.op, "rescale")
+            self.assertEqual(out[out.index(p) - 1].outs[0][0], "B12.acc")
+            self.assertEqual(all_bufs(out), set(fmts))
+
+    def test_output_from_vector(self):
+        out, fmts = Q.quantize_stage(block_ops(), ["B13"], self.S, boundary="int8")
+        self.assertEqual(fmts["B13"], "int8")
+        self.assertEqual(producer(out, "B13").op, "quantize")
+        self.assertEqual(producer(out, "B13").ins[0][0], "B13.pre")
+        self.assertEqual(fmts["B13.pre"], "bf16")
+        out, fmts = Q.quantize_stage(block_ops(), ["B13"], self.S, boundary="bf16")
+        self.assertEqual(out, Q.quantize_stage(block_ops(), ["B13"], self.S)[0])
+
+    def test_output_read_inside_stage(self):
+        # B8 (residual add) is a stage output and is read later by the norm and the last add: they read B8.pre
+        out, fmts = Q.quantize_stage(block_ops(), ["B8", "B13"], self.S, boundary="int8")
+        self.assertEqual(fmts["B8"], "int8")
+        later = [o for o in out if o.idx in (9, 13) and o.kind == "vector" and o.op != "quantize"]
+        for o in later:
+            self.assertIn("B8.pre", [x for x, _ in o.ins])
+        self.assertEqual(names(out, "dequantize"), [])
+
+    def test_raw_inputs_false(self):
+        ops = [Op(0, "mm.default", "gemm", 32, [b("I0", 32), b("W0", 64)], [b("B0", 32)], {"M": 4, "N": 8, "K": 8})]
+        out, fmts = Q.quantize_stage(ops, ["B0"], self.S, boundary="bf16")
+        self.assertEqual(fmts["I0"], "int8")                 # raw_inputs True: consumer rule
+        out, fmts = Q.quantize_stage(ops, ["B0"], self.S, boundary="bf16", raw_inputs=False)
+        self.assertEqual(fmts["I0"], "bf16")
+        self.assertEqual([o.ins[0][0] for o in names(out, "quantize")], ["I0"])
+        self.assertEqual(fmts["W0"], "int8")
+
+    def test_uniform_ignores_boundary(self):
+        for name in ("fp32", "bf16", "int8 (part 2)"):
+            ops = block_ops()
+            out, fmts = Q.quantize_stage(ops, ["B13"], F.SCHEMES[name], boundary="int8", raw_inputs=False)
+            self.assertIs(out, ops)
+            self.assertEqual(set(fmts.values()), {name if name != "int8 (part 2)" else "int8"})
+
+    def test_pi05_prefix_and_denoise(self):
+        d = REPO / "results" / "p2_workloads" / "pi05"
+        meta = json.loads((d / "stages.json").read_text())
+        bnd = F.interface_format(self.S)
+        self.assertEqual(bnd, "int8")
+        out, fmts = Q.quantize_stage(kernels.load_ops(d / "ops_prefix.csv"), meta["prefix"]["outputs"], self.S,
+                                     boundary=bnd)
+        for y in meta["prefix"]["outputs"]:
+            self.assertEqual(fmts[y], "int8", y)
+        self.assertEqual(all_bufs(out), set(fmts))
+        ops = kernels.load_ops(d / "ops_denoise.csv")
+        out, fmts = Q.quantize_stage(ops, meta["denoise"]["outputs"], self.S, boundary=bnd, raw_inputs=False)
+        inputs = {x for o in ops for x, _ in o.ins if x.startswith("I")}
+        self.assertGreater(len(inputs), 0)
+        for x in inputs:
+            self.assertEqual(fmts[x], "int8", x)
+        for y in meta["denoise"]["outputs"]:
+            self.assertEqual(fmts[y], "int8", y)
+        for o in out:
+            if o.kind in ("vector", "reduction") and o.base not in ("rescale", "quantize", "amax", "dequantize"):
+                for x, _ in o.ins:
+                    self.assertEqual(fmts[x], "bf16", (o.op, x))
+
+
 class QuantizeRealStageTest(unittest.TestCase):
     def test_pi05_denoise(self):
         d = REPO / "results" / "p2_workloads" / "pi05"

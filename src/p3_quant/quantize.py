@@ -19,7 +19,9 @@ Rules (spec 2026-11-27-part3-quantization-design.md, "The data path to model"):
     consumer wants int8, else bf16;
   - a consumer that wants a format other than the stored one reads a converted buffer, made once per buffer and
     format just before its first such consumer: `quantize` -> `<b>.q` (int8; with dynamic scales after an `amax`
-    reduction -> `<b>.amax`), `dequantize` -> `<b>.dq` (bf16).
+    reduction -> `<b>.amax`), `dequantize` -> `<b>.dq` (bf16);
+  - with `boundary` set, stage outputs (and with raw_inputs False stage inputs) are stored in that format (the
+    format the stages hand to each other: KV caches, the System-2 -> System-1 interface).
 """
 import sys
 from dataclasses import replace
@@ -66,8 +68,14 @@ def _wants(o, s):
     return {x: "bf16" for x, _ in o.ins}
 
 
-def quantize_stage(ops: list, outputs: list, scheme: Scheme) -> tuple:
-    """Rewritten op list and fmts (buffer name -> format) of one stage under `scheme`."""
+def quantize_stage(ops: list, outputs: list, scheme: Scheme, boundary: str | None = None,
+                   raw_inputs: bool = True) -> tuple:
+    """Rewritten op list and fmts (buffer name -> format) of one stage under `scheme`.
+
+    boundary (non-uniform schemes): every stage output is stored in this format; a producer writing another format
+    writes `<y>.pre` (a GEMM's rescale writes `<y>` directly) and a quantize / dequantize writes `<y>`; later ops of
+    the stage read `<y>.pre` (or a conversion of it). With raw_inputs False, every stage input `I*` is stored in
+    `boundary` too; with raw_inputs True stage inputs follow the consumer rule."""
     if scheme.uniform:
         return ops, {x: scheme.uniform for o in ops for x, _ in o.ins + o.outs}
     s = scheme
@@ -109,14 +117,16 @@ def quantize_stage(ops: list, outputs: list, scheme: Scheme) -> tuple:
 
     fmt, conv, out = dict(fixed), {}, []
     dyn = s.scales == "dynamic"
+    stage_out = set(outputs) if boundary else set()
+    alias = {}                                  # stage output -> the internal buffer its producer now writes
 
-    def convert(x, target, idx):
+    def convert(x, target, idx, name=None):
         if (x, target) in conv:
             return conv[(x, target)]
         n = size[x]
         src = fmt[x]
         if target == "int8" and src == "bf16":
-            name = f"{x}.q"
+            name = name or f"{x}.q"
             ins = [(x, n)]
             if dyn:
                 am = f"{x}.amax"
@@ -125,18 +135,21 @@ def quantize_stage(ops: list, outputs: list, scheme: Scheme) -> tuple:
                 ins.append((am, STATS_BYTES))
             out.append(Op(idx, "quantize", "vector", n // 4, ins, [(name, n)]))
         elif target == "bf16" and src in ("int8", "int4"):
-            name = f"{x}.dq"
+            name = name or f"{x}.dq"
             out.append(Op(idx, "dequantize", "vector", n // 4, [(x, n)], [(name, n)]))
         else:
             raise ValueError(f"no conversion {src} -> {target} for {x}")
+        size[name] = n
         fmt[name] = target
         conv[(x, target)] = name
         return name
 
     for o in ops:
+        if alias:
+            o = replace(o, ins=[(alias.get(x, x), n) for x, n in o.ins])
         for x, _ in o.ins:
             if x not in fmt and x not in produced:
-                fmt[x] = choose(x)
+                fmt[x] = boundary if (boundary and not raw_inputs and x.startswith("I")) else choose(x)
         w = _wants(o, s)
         if w is None:
             target = fmt[o.ins[0][0]]
@@ -150,15 +163,19 @@ def quantize_stage(ops: list, outputs: list, scheme: Scheme) -> tuple:
             out.append(Op(o.idx, "rescale_dyn" if dyn else "rescale", "vector", n // 4, [(acc, n)], [(y, n)],
                           epilogue=s.rescale_unit))
             fmt[acc] = "int32"
-            fmt[y] = choose(y)
+            fmt[y] = boundary if y in stage_out else choose(y)
             continue
+        made = fmt[o.ins[0][0]] if o.kind == "copy" else "bf16"
+        late = [y for y, _ in o.outs if y in stage_out and made != boundary]
+        if late:                                # the producer writes <y>.pre, a conversion writes the output <y>
+            new = replace(new, outs=[(f"{y}.pre" if y in late else y, n) for y, n in new.outs])
         out.append(new)
-        if o.kind == "copy":
-            for y, _ in o.outs:
-                fmt[y] = fmt[o.ins[0][0]]
-        else:
-            for y, _ in o.outs:
-                fmt[y] = "bf16"
+        for y, _ in new.outs:
+            fmt[y] = made
+        for y in late:
+            alias[y] = f"{y}.pre"
+            size[alias[y]] = size[y]
+            convert(alias[y], boundary, o.idx, name=y)
 
     bufs = {x for o in out for x, _ in o.ins + o.outs}
     return out, {x: fmt[x] for x in bufs}
