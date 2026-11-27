@@ -25,7 +25,10 @@ def DESIGNS():
     if not _CACHE:
         margin = os.environ.pop("DSE_TIME_MARGIN", None)
         try:
-            _CACHE["designs"] = DQ.best_designs(DQ.sweep())
+            space = DQ.sweep()
+            _CACHE["designs"] = DQ.best_designs(space)
+            _CACHE["by_scheme"] = DQ.best_by_scheme(space)
+            _CACHE["by_vec"] = DQ.best_by_vec(space)
         finally:
             if margin is not None:
                 os.environ["DSE_TIME_MARGIN"] = margin
@@ -103,6 +106,43 @@ class Sets(unittest.TestCase):
         for c in ("scheme_set", "s2_scheme", "s1_scheme", "vec_mult", "link_mb_s", "area_mm2", "power_w"):
             self.assertIn(c, r)
         self.assertNotIn("precisions", r)
+
+
+class Summaries(unittest.TestCase):
+    """by_scheme / vec_width are the same selection with one scheme / one vector width forced."""
+
+    @staticmethod
+    def _min_area(rows, kf):
+        out = {}
+        for r in rows:
+            a = float(r["area_mm2"]) if r["feasible"] else float("inf")
+            out[kf(r)] = min(a, out.get(kf(r), float("inf")))
+        return out
+
+    def test_by_scheme_minimum_equals_one_per_npu(self):
+        DESIGNS()
+        kf = lambda r: key(r) + (r["reuse"],)
+        rows = [r for r in _CACHE["by_scheme"] if r["scheme"] != "int8 (part 2)"]
+        got = self._min_area(rows, kf)
+        ref = self._min_area([r for r in DESIGNS() if r["scheme_set"] == "all schemes, one per NPU"], kf)
+        self.assertEqual(got.keys(), ref.keys())
+        for k_ in ref:
+            self.assertAlmostEqual(got[k_], ref[k_], places=2)
+        self.assertTrue(any(r["scheme"] == "int8 (part 2)" for r in _CACHE["by_scheme"]))
+
+    def test_vec_width_minimum_equals_mixing(self):
+        DESIGNS()
+        kf = lambda r: key(r) + (r["reuse"],)
+        got = self._min_area(_CACHE["by_vec"], kf)
+        mixing = [r for r in DESIGNS() if r["scheme_set"] == "all schemes, mixing"]
+        ref = self._min_area(mixing, kf)
+        self.assertEqual(got.keys(), ref.keys())
+        mixed = {kf(r) for r in mixing if r["feasible"] and "/" in str(r["vec_mult"])}
+        for k_ in ref:
+            if k_ in mixed:                 # S2 and S1 on different widths: a fixed width cannot be smaller
+                self.assertGreaterEqual(got[k_] + 0.006, ref[k_])
+            else:
+                self.assertAlmostEqual(got[k_], ref[k_], places=2)
 
 
 class Area(unittest.TestCase):

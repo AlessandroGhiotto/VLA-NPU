@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Part 3a figures from the committed CSVs in results/p3_quant/ (host matplotlib) -> figures/plots/p3/:
-  quant_area        least area per scheme set, per model and design (one NPU / two NPUs; k = 1, k = 8, trained k)
+  quant_area        least area per single scheme, per model and design kind (k = 1, 8, 20; one NPU / two NPUs)
   quant_time_split  time split of S1 and S2 (pi0.5, RoboDual) per scheme, with the conversion share (part-1 edge NPU)
-  quant_vec         area of the chosen one-NPU designs against the vector-unit width, relative to part 2 (no conversions)
+  quant_vec         least area against the vector-unit width 1 / 2 / 4, per model
   quant_spot        PyTorchSim check of the conversion kernels: model / simulator cycle ratio
-designs.csv holds only the chosen design of each scheme set (not every scheme), so (a) and (c) work per scheme set.
+quant_area reads by_scheme.csv (every NPU on one scheme), quant_vec reads vec_width.csv (vector width fixed), both
+written by src/p3_quant/dse_quant.py.
 """
 import csv
 import sys
@@ -40,44 +41,46 @@ def area(r):
 
 
 def fig_area():
-    rows = rd("designs.csv")
-    models = list(dict.fromkeys(r["model"] for r in rows))
-    cats = [("k = 1\none NPU", "one NPU, k = 1", "1"), ("k = 8\none NPU", "one NPU, S2 every k", "8"),
-            ("k = 8\ntwo NPUs", "two NPUs, S2 every k", "8"), ("k = 20\none NPU", "one NPU, S2 every k", "20"),
-            ("k = 20\ntwo NPUs", "two NPUs, S2 every k", "20")]
-    fig, axes = plt.subplots(len(models), 1, figsize=(7.2, 2.5 * len(models)), sharey=True)
-    for ax, m in zip(axes, models):
-        sub = [r for r in rows if r["model"] == m]
-        used = [c for c in cats if any(r["design"] == c[1] and r["k"] == c[2] for r in sub)]
-        w = 0.2
-        for i, c in enumerate(used):
-            for j, s in enumerate(SETS):
-                cand = [r for r in sub if r["scheme_set"] == s and r["design"] == c[1] and r["k"] == c[2]]
-                if not cand:
-                    continue
-                r = min(cand, key=lambda r: float(r["area_mm2"]) if r["feasible"] == "True" else 1e9)
-                x = i + (j - 1.5) * w
-                a = area(r)
-                if a is None:
-                    ax.plot(x, 1.12, marker="x", color=SET_COLOR[s], markersize=6, mew=1.8, clip_on=False,
-                            label="x: infeasible" if i == 0 and j == 0 else None, linestyle="none")
-                else:
-                    ax.bar(x, a, w * 0.9, color=SET_COLOR[s], label=s)
-        ax.set_xticks(range(len(used)), [c[0] for c in used])
-        ax.set_yscale("log")
-        ax.set_ylim(1, 300)
-        ax.set_ylabel("least area (mm²)")
-        ax.set_title(f"{m}, {sub[0]['point']}", loc="left")
-    h, l = axes[0].get_legend_handles_labels()
-    for a in axes[1:]:
-        for hh, ll in zip(*a.get_legend_handles_labels()):
-            if ll not in l:
-                h.append(hh); l.append(ll)
-    by = dict(zip(l, h))
-    names = [s for s in SETS if s in by] + ["x: infeasible"]
-    fig.legend([by[s] for s in names if s in by], [s for s in names if s in by], loc="upper center", ncol=3,
-               bbox_to_anchor=(0.5, 1.0))
-    fig.tight_layout(rect=(0, 0, 1, 0.965))
+    """Least area for every single scheme (all NPUs on that scheme), from by_scheme.csv. Colour: area relative to the
+    least area of the column; number: area in mm2. The part 2 int8 and bf16 rows are the references."""
+    rows = rd("by_scheme.csv")
+    order = ["int8 (part 2)", "bf16", "fp32", "W8A16", "W4A16"] + [s for s in dict.fromkeys(r["scheme"] for r in rows)
+                                                                    if s.startswith("W8A8")]
+    order = list(dict.fromkeys(order))
+    models = list(dict.fromkeys((r["model"], r["point"]) for r in rows))
+    short = lambda m, p: {"TIC-VLA (130 CoT tokens, no K/V pass)": "TIC-VLA lean"}.get(m, m) + "\n" + p.replace(" (10 Hz)", "")
+    panels = [("one NPU, k = 1", "1", "one NPU, k = 1"), ("one NPU, S2 every k", "8", "one NPU, k = 8"),
+              ("two NPUs, S2 every k", "8", "two NPUs, k = 8"), ("one NPU, S2 every k", "20", "one NPU, k = 20"),
+              ("two NPUs, S2 every k", "20", "two NPUs, k = 20")]
+    fig, axes = plt.subplots(3, 2, figsize=(11, 15))
+    axes = axes.flat
+    for ax, (dsn, k, title) in zip(axes, panels):
+        cols = [(m, p) for m, p in models if any(r["model"] == m and r["point"] == p and r["design"] == dsn
+                                                 and r["k"] == k for r in rows)]
+        A = np.full((len(order), len(cols)), np.nan)
+        for r in rows:
+            if r["design"] == dsn and r["k"] == k and (r["model"], r["point"]) in cols and r["feasible"] == "True":
+                A[order.index(r["scheme"]), cols.index((r["model"], r["point"]))] = float(r["area_mm2"])
+        rel = A / np.nanmin(np.where(np.isnan(A), np.inf, A), axis=0)
+        im = ax.imshow(np.log2(rel), cmap="YlOrRd", vmin=0, vmax=3, aspect="auto")
+        for i in range(len(order)):
+            for j in range(len(cols)):
+                t = "inf." if np.isnan(A[i, j]) else (f"{A[i, j]:.1f}" if A[i, j] < 100 else f"{A[i, j]:.0f}")
+                ax.text(j, i, t, ha="center", va="center", fontsize=7, color=S.MUTED if np.isnan(A[i, j]) else S.INK)
+        ax.set_xticks(range(len(cols)), [short(*c).replace("\n", ", ") for c in cols], fontsize=6.5, rotation=40, ha="right")
+        ax.set_yticks(range(len(order)), order, fontsize=7)
+        ax.axhline(0.5, color="white", lw=2)
+        ax.grid(False)
+        ax.set_title(title, loc="left")
+    ax = list(axes)[0] if False else None
+    last = fig.axes[5]
+    last.axis("off")
+    cb = fig.colorbar(im, ax=last, location="top", fraction=0.2, ticks=[0, 1, 2, 3])
+    cb.ax.set_xticklabels(["1x", "2x", "4x", "8x or more"])
+    cb.set_label("area relative to the least area of the model's column")
+    last.text(0, 0.3, "Numbers: least area in mm2 (all NPUs on the scheme in the row).\n'inf.': no feasible design.\n"
+              "Top row: part 2 int8, the no-conversion reference.", fontsize=8, transform=last.transAxes, va="top")
+    fig.tight_layout()
     save(fig, "quant_area")
 
 
@@ -109,27 +112,35 @@ def fig_split():
 
 
 def fig_vec():
-    rows = rd("designs.csv")
-    key = lambda r: (r["model"], r["point"], r["k"], r["design"], r["reuse"])
-    base = {key(r): r for r in rows if r["scheme_set"] == "part 2 (no conversions)" and r["feasible"] == "True"}
-    pts = {}
+    """Least area with the vector width fixed to 1, 2 or 4 on every NPU (vec_width.csv), relative to the least of
+    the three widths of the same design; one line per model, operating point and k."""
+    rows = rd("vec_width.csv")
+    kinds = [("one NPU, k = 1", "one NPU, S2 every k", "one NPU, S2 every k"), ("two NPUs, S2 every k",)]
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4.2), sharey=True)
+    models = list(dict.fromkeys(r["model"] for r in rows))
+    cols = dict(zip(models, ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#8a8984"]))
+    groups = {}
     for r in rows:
-        if (r["scheme_set"] != "all schemes, mixing" or r["feasible"] != "True" or key(r) not in base
-                or "/" in r["vec_mult"] or "W8A8" not in r["s2_scheme"] + r["s1_scheme"]):
-            continue
-        pts.setdefault(r["model"], []).append((int(r["vec_mult"]), float(r["area_mm2"]) / float(base[key(r)]["area_mm2"])))
-    fig, ax = plt.subplots(figsize=(6.4, 3.8))
-    rng = np.random.default_rng(1)
-    cols = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#8a8984"]
-    for (m, p), c in zip(pts.items(), cols):
-        xs = [np.log2(v) + rng.uniform(-0.12, 0.12) for v, _ in p]
-        ax.scatter(xs, [a for _, a in p], s=22, color=c, label=m, edgecolor="white", linewidth=0.5)
-    ax.axhline(1, color=S.INK2, lw=0.8, ls="--")
-    ax.set_xticks([0, 1, 2], ["x1", "x2", "x4"])
-    ax.set_xlabel("vector-unit width (multiple of the lane count)")
-    ax.set_ylabel("area / area of the part 2 design")
-    ax.legend(ncol=2, fontsize=7)
-    ax.set_title("Chosen one-NPU designs with a W8A8 scheme (two-NPU designs with two widths left out)", fontsize=8, loc="left")
+        if r["feasible"] == "True":
+            groups.setdefault((r["model"], r["point"], r["k"], r["design"], r["reuse"]), {})[int(r["vec_mult_fixed"])] = float(r["area_mm2"])
+    shown = {"1", "8", "20"}
+    for ax, one in zip(axes, (True, False)):
+        for (m, p, k, dsn, ru), v in groups.items():
+            if k not in shown or dsn.startswith("one") != one or len(v) < 2:
+                continue
+            lo = min(v.values())
+            xs = sorted(v)
+            ax.plot(range(len(xs)) if xs == [1, 2, 4] else [[1, 2, 4].index(x) for x in xs], [v[x] / lo for x in xs],
+                    marker="o", ms=4, lw=1.2, color=cols[m], alpha=0.85, label=m)
+        ax.set_xticks([0, 1, 2], ["x1", "x2", "x4"])
+        ax.set_xlabel("vector-unit width (multiple of the lane count, every NPU)")
+        ax.set_title("one NPU (k = 1, 8, trained k)" if one else "two NPUs (k = 8, trained k)", loc="left")
+    axes[0].set_ylabel("area / least area over the three widths")
+    h, l = axes[0].get_legend_handles_labels()
+    h2, l2 = axes[1].get_legend_handles_labels()
+    by = dict(zip(l + l2, h + h2))
+    axes[1].legend(by.values(), by.keys(), fontsize=7)
+    fig.tight_layout()
     save(fig, "quant_vec")
 
 

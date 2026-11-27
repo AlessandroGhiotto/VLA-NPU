@@ -244,11 +244,35 @@ def _row_label(r):
     return label(r["N"], r["spad_kb"], r["scheme"], r["vec_mult"], r["bw_gbs"], r["tiling"])
 
 
-def best_designs(space):
-    """Least-area designs per scheme set. DSE_TIME_MARGIN (environment, default 1) multiplies every time first."""
+def _margin(space):
+    """DSE_TIME_MARGIN (environment, default 1) multiplies every time."""
     margin = float(os.environ.get("DSE_TIME_MARGIN", 1))
-    if margin != 1:
-        space = [{**r, "time_ms": r["time_ms"] * margin} for r in space]
+    return space if margin == 1 else [{**r, "time_ms": r["time_ms"] * margin} for r in space]
+
+
+def best_by_scheme(space):
+    """Least-area designs with every NPU on one single scheme (the schemes of "all schemes, one per NPU" and the
+    part-2 int8 reference, which keeps the part-2 vector width of 1), through the same selection."""
+    space, out = _margin(space), []
+    for sch in SCHEMES:
+        vecs = {1} if sch == "int8 (part 2)" else set(VEC_MULTS)
+        rows = [r for r in space if r["scheme"] == sch and r["vec_mult"] in vecs]
+        out += [{"scheme": sch, **d} for d in _best(rows, False)]
+    return out
+
+
+def best_by_vec(space):
+    """Least-area designs under "all schemes, mixing" with the vector width fixed to 1, 2 or 4 on every NPU."""
+    space, out = _margin(space), []
+    for v in VEC_MULTS:
+        rows = [r for r in space if r["scheme"] in set(ALL) and r["vec_mult"] == v]
+        out += [{"vec_mult_fixed": v, **d} for d in _best(rows, True)]
+    return out
+
+
+def best_designs(space):
+    """Least-area designs per scheme set."""
+    space = _margin(space)
     out = []
     for name, (schemes, mixing) in SCHEME_SETS.items():
         allowed, vecs = set(schemes), set(SET_VECS.get(name, VEC_MULTS))
@@ -383,6 +407,8 @@ def main():
     write("space.csv", space)
     designs = best_designs(space)
     write("designs.csv", designs)
+    write("by_scheme.csv", best_by_scheme(space))
+    write("vec_width.csv", best_by_vec(space))
     shown = {m["k_trained"] for m in RT.MODELS.values()} | {1, 8}
     print(f"\n{'scheme set':25s} {'model':17s} {'point':13s} {'k':>2s} {'design':21s} {'area':>7s} {'W':>6s} "
           f"{'S2 ms':>8s} {'S1 ms':>7s}  engines")
