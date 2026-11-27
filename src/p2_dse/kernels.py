@@ -68,6 +68,7 @@ class Kernel:
     reads: dict = field(default_factory=dict)       # buffer -> bytes read from DRAM (vector / copy kernels)
     writes: dict = field(default_factory=dict)      # buffer -> bytes written to DRAM
     outputs: frozenset = frozenset()                # the stage's output buffers (compulsory writes)
+    fmts: dict = field(default_factory=dict)        # part 3a: buffer -> number format (empty: hw.elem_bytes)
 
     @property
     def dims(self):
@@ -112,8 +113,18 @@ def expand(ops):
     return out
 
 
-def group(ops, stage_outputs=()):
-    """Kernels of one stage, in program order, with vector-kernel traffic."""
+def _fmt(b, fmts):
+    """Format of a buffer; the statistics buffers `expand` adds (`<y>.stats`, `.max`, `.sum`) take their output's."""
+    while b not in fmts and "." in b:
+        b = b.rsplit(".", 1)[0]
+    return fmts.get(b, "fp32")
+
+
+def group(ops, stage_outputs=(), fmts=None):
+    """Kernels of one stage, in program order, with vector-kernel traffic.
+
+    fmts (part 3a, src/p3_quant/quantize.py): buffer -> number format, stored on each kernel for its buffers. An op
+    with `epilogue` set (a rescale at the array output) joins the GEMM / bmm kernel it follows."""
     kernels, cur, cur_reductions = [], [], set()
 
     def close():
@@ -124,6 +135,9 @@ def group(ops, stage_outputs=()):
             cur_reductions.clear()
 
     for o in expand(ops):
+        if o.epilogue and not cur and kernels and kernels[-1].kind in ("gemm", "bmm"):
+            kernels[-1].ops.append(o)
+            continue
         if o.kind in ("gemm", "attention", "copy"):
             close()
             if o.kind == "gemm":
@@ -172,6 +186,8 @@ def group(ops, stage_outputs=()):
         k.write_bytes = sum(w.values())
         k.writes = w
         k.outputs = frozenset(stage_outputs)
+        if fmts is not None:
+            k.fmts = {b: _fmt(b, fmts) for o in k.ops for b, _ in o.ins + o.outs}
         for o in k.ops:
             e, t = LANE_OPS.get(o.base, (0, 1) if o.base in TRANSCENDENTAL else (1, 0))
             k.elem += e * o.numel

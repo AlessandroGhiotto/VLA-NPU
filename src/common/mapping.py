@@ -61,10 +61,13 @@ def _divisors(n):
     return [d for d in range(1, n + 1) if n % d == 0]
 
 
-def candidates(M, N, K, lanes, spad_per_lane, elem_bytes=4, n_extra=0, n_prologue=0):
+def candidates(M, N, K, lanes, spad_per_lane, elem_bytes=4, n_extra=0, n_prologue=0, op_bytes=None):
     """Feasible tiles in gemm_combination_mapping's loop order (K, M, N), with the scratchpad bytes each uses.
 
-    n_extra: extra output-sized buffers of fused epilogues; n_prologue: extra input-sized buffers of prologues."""
+    n_extra: extra output-sized buffers of fused epilogues; n_prologue: extra input-sized buffers of prologues.
+    op_bytes: (X, W, output tile) bytes per element instead of elem_bytes for all three (part 3a: int8 X and W with
+    an int32 accumulator is (1, 1, 4))."""
+    xb, wb, yb = op_bytes or (elem_bytes,) * 3
     half_spad, half_lane = spad_per_lane * lanes // 2, spad_per_lane // 2
     K = max(K, 8)
     Mp, Np, Kp = pad(M, lanes), pad(N, lanes), pad(K, lanes)
@@ -74,38 +77,47 @@ def candidates(M, N, K, lanes, spad_per_lane, elem_bytes=4, n_extra=0, n_prologu
     for tk in rng(K, Kp):
         for tm in rng(M, Mp):
             for tn in rng(N, Np):
-                used = (tm * tk * (1 + n_prologue) + tk * tn + tm * tn * (1 + n_extra)) * elem_bytes
-                lane = (per_lane(tk, tn) + per_lane(tm * (1 + n_prologue), tk)
-                        + per_lane(tm * (1 + n_extra), tn)) * elem_bytes
+                used = tm * tk * (1 + n_prologue) * xb + tk * tn * wb + tm * tn * (1 + n_extra) * yb
+                lane = (per_lane(tk, tn) * wb + per_lane(tm * (1 + n_prologue), tk) * xb
+                        + per_lane(tm * (1 + n_extra), tn) * yb)
                 if used < half_spad and lane < half_lane:
                     out.append((used, Tile(tm, tn, tk)))
     return out
 
 
-def heuristic_tile(M, N, K, lanes, spad_per_lane, elem_bytes=4, n_extra=0, n_prologue=0):
+def heuristic_tile(M, N, K, lanes, spad_per_lane, elem_bytes=4, n_extra=0, n_prologue=0, op_bytes=None):
     """PyTorchSim's heuristic: most scratchpad used (stable sort, so the first tile in loop order wins ties)."""
-    c = candidates(M, N, K, lanes, spad_per_lane, elem_bytes, n_extra, n_prologue)
+    c = candidates(M, N, K, lanes, spad_per_lane, elem_bytes, n_extra, n_prologue, op_bytes)
     return max(c, key=lambda t: t[0])[1] if c else Tile(lanes, lanes, lanes)
 
 
-def dram_bytes(M, N, K, tile, elem_bytes=4):
-    """Modelled DRAM bytes per operand for one GEMM under `tile`."""
-    return {"W": elem_bytes * K * N * math.ceil(M / tile.m),
-            "X": elem_bytes * M * K * math.ceil(N / tile.n),
-            "Y": elem_bytes * M * N}
+def dram_bytes(M, N, K, tile, elem_bytes=4, op_bytes=None):
+    """Modelled DRAM bytes per operand for one GEMM under `tile`; op_bytes: (X, W, Y written) bytes per element
+    instead of elem_bytes for all three."""
+    xb, wb, yb = op_bytes or (elem_bytes,) * 3
+    return {"W": wb * K * N * math.ceil(M / tile.m),
+            "X": xb * M * K * math.ceil(N / tile.n),
+            "Y": yb * M * N}
 
 
 def compulsory_bytes(M, N, K, elem_bytes=4):
     return elem_bytes * (K * N + M * K + M * N)
 
 
-def min_traffic_tile(M, N, K, lanes, spad_per_lane, elem_bytes=4, n_extra=0, n_prologue=0):
-    """Least modelled DRAM traffic; ties broken by fewer K steps, then by the larger M x N tile."""
-    c = candidates(M, N, K, lanes, spad_per_lane, elem_bytes, n_extra, n_prologue)
+def min_traffic_tile(M, N, K, lanes, spad_per_lane, elem_bytes=4, n_extra=0, n_prologue=0, op_bytes=None,
+                     out_bytes=None):
+    """Least modelled DRAM traffic; ties broken by fewer K steps, then by the larger M x N tile.
+
+    op_bytes: (X, W, output tile in the scratchpad) bytes per element for the scratchpad check; out_bytes: bytes per
+    element of the output written to DRAM (default: the output tile's)."""
+    c = candidates(M, N, K, lanes, spad_per_lane, elem_bytes, n_extra, n_prologue, op_bytes)
     if not c:
         return Tile(lanes, lanes, lanes)
+    dram = None
+    if op_bytes:
+        dram = (op_bytes[0], op_bytes[1], op_bytes[2] if out_bytes is None else out_bytes)
     return min((t for _, t in c),
-               key=lambda t: (sum(dram_bytes(M, N, K, t, elem_bytes).values()), -t.k, -t.m * t.n))
+               key=lambda t: (sum(dram_bytes(M, N, K, t, elem_bytes, dram).values()), -t.k, -t.m * t.n))
 
 
 def streamed_rows(M, tile, lanes):
