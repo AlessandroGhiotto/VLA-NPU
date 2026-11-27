@@ -1,0 +1,74 @@
+% Kernel sequence of one pi0.5 action-expert layer (System 1, stage "denoise") under the scheme
+% "W8A8 static attn-int8 rescale-vector": src/p3_quant/stages.py stage_kernels_q("pi05", that scheme)["denoise"],
+% kernels 47 to 83 of the 680 kernels of one denoising step (one layer repeats every 37 kernels). Each column is an
+% array kernel (top) and the vector and copy kernels that follow it (bottom). Colours visc/conc/denc are the
+% report's; \providecolor keeps the file usable in a deck that does not define them.
+\begin{tikzpicture}[x=1cm, y=1cm, font=\footnotesize,
+        cell/.style={draw=#1!70!black, fill=#1!14, rounded corners=2pt, align=center, text width=3.3cm,
+                     inner sep=2pt},
+        gemm/.style={cell=visc, minimum height=1.6cm, anchor=north},
+        vec/.style={cell=denc, minimum height=2.2cm, anchor=north},
+        seq/.style={-{Stealth}, gray!70!black},
+        acc/.style={-{Stealth}, thick, conc!90!black}]
+    \providecolor{visc}{HTML}{2A78D6}
+    \providecolor{conc}{HTML}{EB6834}
+    \providecolor{denc}{HTML}{EDA100}
+    \def\fI{\textcolor{visc!85!black}{int8}}
+    \def\fB{\textcolor{denc!65!black}{bf16}}
+    \def\fA{\textcolor{conc!90!black}{int32}}
+    \def\fto{$\rightarrow$}
+    \def\sub{\scriptsize}
+    % one column: \dpcol{x}{top y}{name}{array kernel}{vector and copy kernels}
+    \def\dpcol#1#2#3#4#5{%
+        \node[gemm] (#3g) at (#1, #2) {#4};
+        \node[vec] (#3v) at ([yshift=-0.55cm]#3g.south) {#5};
+        \draw[acc] (#3g.south) -- (#3v.north);}
+
+    % row 1: attention
+    \node[anchor=west, font=\small] at (-1.7, 0.45) {Attention};
+    \dpcol{0}{0}{a}{adaRMS modulation\\{\sub 1 GEMM, $1{\times}3072{\times}1024$}\\\fI{} \fto{} \fA}
+        {rescale, modulate,\\quantize\\{\sub 1 vector}\\\fA, \fB{} \fto{} \fI}
+    \dpcol{3.9}{0}{b}{Q, K, V projections\\{\sub 3 GEMMs, $50{\times}N{\times}1024$,}\\{\sub $N$ = 2048, 256, 256}\\\fI{} \fto{} \fA}
+        {rescale\\{\sub 3 vector}\\Q, K: \fA{} \fto{} \fB\\V: \fA{} \fto{} \fI}
+    \node[cell=denc, minimum height=4.35cm, anchor=north] (cv) at (7.8, 0)
+        {RoPE on Q and K;\\K and V appended\\to the \fI{} cache\\of 968 prefix keys;\\Q and K scaled\\{\sub 4 vector, 6 copy}\\Q: \fB{} \fto{} \fI\\K: \fB{} \fto{} \fI{} \fto{}\\\fB{} \fto{} \fI};
+    \dpcol{11.7}{0}{d}{$QK^T$\\{\sub 1 GEMM over 8 heads,}\\{\sub $50{\times}1018{\times}256$ each}\\\fI{} \fto{} \fA}
+        {mask and softmax\\{\sub 3 vector (max, sum, normalize),}\\{\sub each reads the scores}\\\fA{} \fto{} \fB{} \fto{} \fI}
+    \dpcol{15.6}{0}{e}{$PV$\\{\sub 1 GEMM over 8 heads,}\\{\sub $50{\times}256{\times}1018$ each}\\\fI{} \fto{} \fA}
+        {rescale, clone\\{\sub 1 vector, 1 copy}\\\fA{} \fto{} \fI}
+
+    % row 2: output projection and MLP
+    \node[anchor=west, font=\small] at (-1.7, -5.05) {Output projection and MLP};
+    \dpcol{0}{-5.5}{f}{output projection\\{\sub 1 GEMM, $50{\times}1024{\times}2048$}\\\fI{} \fto{} \fA}
+        {rescale, gate,\\residual add, RMSNorm\\{\sub 2 vector}\\\fA{} \fto{} \fB}
+    \dpcol{3.9}{-5.5}{g}{adaRMS modulation\\{\sub 1 GEMM, $1{\times}3072{\times}1024$}\\\fI{} \fto{} \fA}
+        {rescale, modulate,\\quantize\\{\sub 1 vector}\\\fA, \fB{} \fto{} \fI}
+    \dpcol{7.8}{-5.5}{h}{gate projection\\{\sub 1 GEMM, $50{\times}4096{\times}1024$}\\\fI{} \fto{} \fA}
+        {rescale, GELU\\{\sub 1 vector}\\\fA{} \fto{} \fB}
+    \dpcol{11.7}{-5.5}{i}{up projection\\{\sub 1 GEMM, $50{\times}4096{\times}1024$}\\\fI{} \fto{} \fA}
+        {rescale, multiply,\\quantize\\{\sub 1 vector}\\\fA, \fB{} \fto{} \fI}
+    \dpcol{15.6}{-5.5}{j}{down projection\\{\sub 1 GEMM, $50{\times}1024{\times}4096$}\\\fI{} \fto{} \fA}
+        {rescale, gate,\\residual add, RMSNorm\\{\sub 2 vector, input of}\\{\sub the next layer}\\\fA{} \fto{} \fB}
+
+    % kernel order
+    \draw[seq] (av.east) -- (bg.west);
+    \draw[seq] (bv.east) -- (cv.west |- bv.east);
+    \draw[seq] (cv.east |- dg.west) -- (dg.west);
+    \draw[seq] (dv.east) -- (eg.west);
+    \draw[seq] (ev.south) -- ++(0, -0.3) -| ([xshift=-0.3cm]fg.west) -- (fg.west);
+    \draw[seq] (fv.east) -- (gg.west);
+    \draw[seq] (gv.east) -- (hg.west);
+    \draw[seq] (hv.east) -- (ig.west);
+    \draw[seq] (iv.east) -- (jg.west);
+
+    % legend
+    \begin{scope}[shift={(-1.7, -10.6)}]
+        \draw[draw=visc!70!black, fill=visc!14, rounded corners=1pt] (0, 0) rectangle ++(0.5, 0.3);
+        \node[anchor=west] at (0.6, 0.15) {array kernel};
+        \draw[draw=denc!70!black, fill=denc!14, rounded corners=1pt] (3.0, 0) rectangle ++(0.5, 0.3);
+        \node[anchor=west] at (3.6, 0.15) {vector and copy kernels};
+        \draw[acc] (7.9, 0.33) -- (7.9, -0.03);
+        \node[anchor=west] at (8.05, 0.15) {\fA{} GEMM output, 4 B per element, through DRAM};
+        \node[anchor=west] at (-0.1, -0.45) {One layer: 37 kernels (11 array, 19 vector, 7 copy).};
+    \end{scope}
+\end{tikzpicture}
