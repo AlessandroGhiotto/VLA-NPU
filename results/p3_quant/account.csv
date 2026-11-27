@@ -1,0 +1,157 @@
+model,stage,scheme,multiplier,category,lane_ops,dram_bytes
+π0.5,prefix,fp32,1,GEMM operands,0.0,35592708096.0
+π0.5,prefix,fp32,1,accumulator and rescale,0.0,0.0
+π0.5,prefix,fp32,1,quantize,0.0,0.0
+π0.5,prefix,fp32,1,dequantize,0.0,0.0
+π0.5,prefix,fp32,1,non-linear (bf16),4937845712.0,12253394960.0
+π0.5,prefix,fp32,1,attention,0.0,0.0
+π0.5,prefix,bf16,1,GEMM operands,0.0,13799116800.0
+π0.5,prefix,bf16,1,accumulator and rescale,0.0,0.0
+π0.5,prefix,bf16,1,quantize,0.0,0.0
+π0.5,prefix,bf16,1,dequantize,0.0,0.0
+π0.5,prefix,bf16,1,non-linear (bf16),4937845712.0,6126697480.0
+π0.5,prefix,bf16,1,attention,0.0,0.0
+π0.5,prefix,int8 (part 2),1,GEMM operands,0.0,5008287744.0
+π0.5,prefix,int8 (part 2),1,accumulator and rescale,0.0,0.0
+π0.5,prefix,int8 (part 2),1,quantize,0.0,0.0
+π0.5,prefix,int8 (part 2),1,dequantize,0.0,0.0
+π0.5,prefix,int8 (part 2),1,non-linear (bf16),4937845712.0,3063348740.0
+π0.5,prefix,int8 (part 2),1,attention,0.0,0.0
+π0.5,prefix,W8A8 static attn-int8 rescale-vector,1,GEMM operands,0.0,11476435968.0
+π0.5,prefix,W8A8 static attn-int8 rescale-vector,1,accumulator and rescale,5993856000.0,419291136.0
+π0.5,prefix,W8A8 static attn-int8 rescale-vector,1,quantize,1708760064.0,0.0
+π0.5,prefix,W8A8 static attn-int8 rescale-vector,1,dequantize,14543232.0,0.0
+π0.5,prefix,W8A8 static attn-int8 rescale-vector,1,non-linear (bf16),4937845712.0,7856079816.0
+π0.5,prefix,W8A8 static attn-int8 rescale-vector,1,attention,0.0,0.0
+π0.5,prefix,W8A8 static attn-int8 rescale-array,1,GEMM operands,0.0,9721211904.0
+π0.5,prefix,W8A8 static attn-int8 rescale-array,1,accumulator and rescale,4287697920.0,0.0
+π0.5,prefix,W8A8 static attn-int8 rescale-array,1,quantize,1708760064.0,0.0
+π0.5,prefix,W8A8 static attn-int8 rescale-array,1,dequantize,14543232.0,0.0
+π0.5,prefix,W8A8 static attn-int8 rescale-array,1,non-linear (bf16),4937845712.0,5596814280.0
+π0.5,prefix,W8A8 static attn-int8 rescale-array,1,attention,0.0,0.0
+π0.5,prefix,W8A8 static attn-bf16 rescale-vector,1,GEMM operands,0.0,11377188864.0
+π0.5,prefix,W8A8 static attn-bf16 rescale-vector,1,accumulator and rescale,3791462400.0,240869376.0
+π0.5,prefix,W8A8 static attn-bf16 rescale-vector,1,quantize,1177583616.0,107053056.0
+π0.5,prefix,W8A8 static attn-bf16 rescale-vector,1,dequantize,0.0,0.0
+π0.5,prefix,W8A8 static attn-bf16 rescale-vector,1,non-linear (bf16),4937845712.0,7223991304.0
+π0.5,prefix,W8A8 static attn-bf16 rescale-vector,1,attention,0.0,0.0
+π0.5,prefix,W8A8 static attn-bf16 rescale-array,1,GEMM operands,0.0,10003341312.0
+π0.5,prefix,W8A8 static attn-bf16 rescale-array,1,accumulator and rescale,3434618880.0,0.0
+π0.5,prefix,W8A8 static attn-bf16 rescale-array,1,quantize,1177583616.0,107053056.0
+π0.5,prefix,W8A8 static attn-bf16 rescale-array,1,dequantize,0.0,0.0
+π0.5,prefix,W8A8 static attn-bf16 rescale-array,1,non-linear (bf16),4937845712.0,5769853960.0
+π0.5,prefix,W8A8 static attn-bf16 rescale-array,1,attention,0.0,0.0
+π0.5,prefix,W8A8 dynamic attn-int8 rescale-vector,1,GEMM operands,0.0,11476435968.0
+π0.5,prefix,W8A8 dynamic attn-int8 rescale-vector,1,accumulator and rescale,10143277056.0,419291136.0
+π0.5,prefix,W8A8 dynamic attn-int8 rescale-vector,1,quantize,2385399808.0,0.0
+π0.5,prefix,W8A8 dynamic attn-int8 rescale-vector,1,dequantize,20382208.0,0.0
+π0.5,prefix,W8A8 dynamic attn-int8 rescale-vector,1,non-linear (bf16),6134905760.0,10884108648.0
+π0.5,prefix,W8A8 dynamic attn-int8 rescale-vector,1,attention,0.0,0.0
+π0.5,prefix,W8A8 dynamic attn-int8 rescale-array,1,GEMM operands,0.0,9721211904.0
+π0.5,prefix,W8A8 dynamic attn-int8 rescale-array,1,accumulator and rescale,5145237504.0,0.0
+π0.5,prefix,W8A8 dynamic attn-int8 rescale-array,1,quantize,2385399808.0,0.0
+π0.5,prefix,W8A8 dynamic attn-int8 rescale-array,1,dequantize,20382208.0,0.0
+π0.5,prefix,W8A8 dynamic attn-int8 rescale-array,1,non-linear (bf16),6134905760.0,7641293160.0
+π0.5,prefix,W8A8 dynamic attn-int8 rescale-array,1,attention,0.0,0.0
+π0.5,prefix,W8A8 dynamic attn-bf16 rescale-vector,1,GEMM operands,0.0,11377188864.0
+π0.5,prefix,W8A8 dynamic attn-bf16 rescale-vector,1,accumulator and rescale,6678921216.0,240869376.0
+π0.5,prefix,W8A8 dynamic attn-bf16 rescale-vector,1,quantize,1570111488.0,178422048.0
+π0.5,prefix,W8A8 dynamic attn-bf16 rescale-vector,1,dequantize,0.0,0.0
+π0.5,prefix,W8A8 dynamic attn-bf16 rescale-vector,1,non-linear (bf16),5506956304.0,9357340584.0
+π0.5,prefix,W8A8 dynamic attn-bf16 rescale-vector,1,attention,0.0,0.0
+π0.5,prefix,W8A8 dynamic attn-bf16 rescale-array,1,GEMM operands,0.0,10003341312.0
+π0.5,prefix,W8A8 dynamic attn-bf16 rescale-array,1,accumulator and rescale,4121542656.0,0.0
+π0.5,prefix,W8A8 dynamic attn-bf16 rescale-array,1,quantize,1570111488.0,178422048.0
+π0.5,prefix,W8A8 dynamic attn-bf16 rescale-array,1,dequantize,0.0,0.0
+π0.5,prefix,W8A8 dynamic attn-bf16 rescale-array,1,non-linear (bf16),5506956304.0,7193481128.0
+π0.5,prefix,W8A8 dynamic attn-bf16 rescale-array,1,attention,0.0,0.0
+π0.5,prefix,W8A16,1,GEMM operands,0.0,10074710016.0
+π0.5,prefix,W8A16,1,accumulator and rescale,0.0,0.0
+π0.5,prefix,W8A16,1,quantize,0.0,0.0
+π0.5,prefix,W8A16,1,dequantize,0.0,0.0
+π0.5,prefix,W8A16,1,non-linear (bf16),4937845712.0,6126697480.0
+π0.5,prefix,W8A16,1,attention,0.0,0.0
+π0.5,prefix,W4A16,1,GEMM operands,0.0,8158334976.0
+π0.5,prefix,W4A16,1,accumulator and rescale,0.0,0.0
+π0.5,prefix,W4A16,1,quantize,0.0,0.0
+π0.5,prefix,W4A16,1,dequantize,0.0,0.0
+π0.5,prefix,W4A16,1,non-linear (bf16),4937845712.0,6126697480.0
+π0.5,prefix,W4A16,1,attention,0.0,0.0
+π0.5,denoise,fp32,10,GEMM operands,0.0,2181672064.0
+π0.5,denoise,fp32,10,accumulator and rescale,0.0,0.0
+π0.5,denoise,fp32,10,quantize,0.0,0.0
+π0.5,denoise,fp32,10,dequantize,0.0,0.0
+π0.5,denoise,fp32,10,non-linear (bf16),256605748.0,1070720644.0
+π0.5,denoise,fp32,10,attention,0.0,0.0
+π0.5,denoise,bf16,10,GEMM operands,0.0,1090836032.0
+π0.5,denoise,bf16,10,accumulator and rescale,0.0,0.0
+π0.5,denoise,bf16,10,quantize,0.0,0.0
+π0.5,denoise,bf16,10,dequantize,0.0,0.0
+π0.5,denoise,bf16,10,non-linear (bf16),256605748.0,535360322.0
+π0.5,denoise,bf16,10,attention,0.0,0.0
+π0.5,denoise,int8 (part 2),10,GEMM operands,0.0,545418016.0
+π0.5,denoise,int8 (part 2),10,accumulator and rescale,0.0,0.0
+π0.5,denoise,int8 (part 2),10,quantize,0.0,0.0
+π0.5,denoise,int8 (part 2),10,dequantize,0.0,0.0
+π0.5,denoise,int8 (part 2),10,non-linear (bf16),256605748.0,267680161.0
+π0.5,denoise,int8 (part 2),10,attention,0.0,0.0
+π0.5,denoise,W8A8 static attn-int8 rescale-vector,10,GEMM operands,0.0,609740928.0
+π0.5,denoise,W8A8 static attn-int8 rescale-vector,10,accumulator and rescale,187074560.0,21657600.0
+π0.5,denoise,W8A8 static attn-int8 rescale-vector,10,quantize,157548672.0,3072.0
+π0.5,denoise,W8A8 static attn-int8 rescale-vector,10,dequantize,75414906.0,0.0
+π0.5,denoise,W8A8 static attn-int8 rescale-vector,10,non-linear (bf16),256605748.0,413942957.0
+π0.5,denoise,W8A8 static attn-int8 rescale-vector,10,attention,0.0,0.0
+π0.5,denoise,W8A8 static attn-int8 rescale-array,10,GEMM operands,0.0,565944704.0
+π0.5,denoise,W8A8 static attn-int8 rescale-array,10,accumulator and rescale,104306560.0,0.0
+π0.5,denoise,W8A8 static attn-int8 rescale-array,10,quantize,157548672.0,3072.0
+π0.5,denoise,W8A8 static attn-int8 rescale-array,10,dequantize,75414906.0,0.0
+π0.5,denoise,W8A8 static attn-int8 rescale-array,10,non-linear (bf16),256605748.0,345780397.0
+π0.5,denoise,W8A8 static attn-int8 rescale-array,10,attention,0.0,0.0
+π0.5,denoise,W8A8 static attn-bf16 rescale-vector,10,GEMM operands,0.0,675623232.0
+π0.5,denoise,W8A8 static attn-bf16 rescale-vector,10,accumulator and rescale,67914560.0,12441600.0
+π0.5,denoise,W8A8 static attn-bf16 rescale-vector,10,quantize,22286016.0,5532672.0
+π0.5,denoise,W8A8 static attn-bf16 rescale-vector,10,dequantize,0.0,0.0
+π0.5,denoise,W8A8 static attn-bf16 rescale-vector,10,non-linear (bf16),256605748.0,554201730.0
+π0.5,denoise,W8A8 static attn-bf16 rescale-vector,10,attention,0.0,0.0
+π0.5,denoise,W8A8 static attn-bf16 rescale-array,10,GEMM operands,0.0,652246208.0
+π0.5,denoise,W8A8 static attn-bf16 rescale-array,10,accumulator and rescale,58442560.0,0.0
+π0.5,denoise,W8A8 static attn-bf16 rescale-array,10,quantize,22286016.0,5532672.0
+π0.5,denoise,W8A8 static attn-bf16 rescale-array,10,dequantize,0.0,0.0
+π0.5,denoise,W8A8 static attn-bf16 rescale-array,10,non-linear (bf16),256605748.0,529786370.0
+π0.5,denoise,W8A8 static attn-bf16 rescale-array,10,attention,0.0,0.0
+π0.5,denoise,W8A8 dynamic attn-int8 rescale-vector,10,GEMM operands,0.0,609740928.0
+π0.5,denoise,W8A8 dynamic attn-int8 rescale-vector,10,accumulator and rescale,291590400.0,21657600.0
+π0.5,denoise,W8A8 dynamic attn-int8 rescale-vector,10,quantize,215594496.0,5136.0
+π0.5,denoise,W8A8 dynamic attn-int8 rescale-vector,10,dequantize,225630114.0,0.0
+π0.5,denoise,W8A8 dynamic attn-int8 rescale-vector,10,non-linear (bf16),369060888.0,555436429.0
+π0.5,denoise,W8A8 dynamic attn-int8 rescale-vector,10,attention,0.0,0.0
+π0.5,denoise,W8A8 dynamic attn-int8 rescale-array,10,GEMM operands,0.0,565944704.0
+π0.5,denoise,W8A8 dynamic attn-int8 rescale-array,10,accumulator and rescale,125167872.0,0.0
+π0.5,denoise,W8A8 dynamic attn-int8 rescale-array,10,quantize,215594496.0,5136.0
+π0.5,denoise,W8A8 dynamic attn-int8 rescale-array,10,dequantize,225630114.0,0.0
+π0.5,denoise,W8A8 dynamic attn-int8 rescale-array,10,non-linear (bf16),369060888.0,464755341.0
+π0.5,denoise,W8A8 dynamic attn-int8 rescale-array,10,attention,0.0,0.0
+π0.5,denoise,W8A8 dynamic attn-bf16 rescale-vector,10,GEMM operands,0.0,675623232.0
+π0.5,denoise,W8A8 dynamic attn-bf16 rescale-vector,10,accumulator and rescale,104617344.0,12441600.0
+π0.5,denoise,W8A8 dynamic attn-bf16 rescale-vector,10,quantize,29714688.0,9221424.0
+π0.5,denoise,W8A8 dynamic attn-bf16 rescale-vector,10,dequantize,0.0,0.0
+π0.5,denoise,W8A8 dynamic attn-bf16 rescale-vector,10,non-linear (bf16),264225432.0,580782854.0
+π0.5,denoise,W8A8 dynamic attn-bf16 rescale-vector,10,attention,0.0,0.0
+π0.5,denoise,W8A8 dynamic attn-bf16 rescale-array,10,GEMM operands,0.0,652246208.0
+π0.5,denoise,W8A8 dynamic attn-bf16 rescale-array,10,accumulator and rescale,70131072.0,0.0
+π0.5,denoise,W8A8 dynamic attn-bf16 rescale-array,10,quantize,29714688.0,9221424.0
+π0.5,denoise,W8A8 dynamic attn-bf16 rescale-array,10,dequantize,0.0,0.0
+π0.5,denoise,W8A8 dynamic attn-bf16 rescale-array,10,non-linear (bf16),264225432.0,548509318.0
+π0.5,denoise,W8A8 dynamic attn-bf16 rescale-array,10,attention,0.0,0.0
+π0.5,denoise,W8A16,10,GEMM operands,0.0,662243008.0
+π0.5,denoise,W8A16,10,accumulator and rescale,0.0,0.0
+π0.5,denoise,W8A16,10,quantize,0.0,0.0
+π0.5,denoise,W8A16,10,dequantize,0.0,0.0
+π0.5,denoise,W8A16,10,non-linear (bf16),256605748.0,535360322.0
+π0.5,denoise,W8A16,10,attention,0.0,0.0
+π0.5,denoise,W4A16,10,GEMM operands,0.0,452583488.0
+π0.5,denoise,W4A16,10,accumulator and rescale,0.0,0.0
+π0.5,denoise,W4A16,10,quantize,0.0,0.0
+π0.5,denoise,W4A16,10,dequantize,0.0,0.0
+π0.5,denoise,W4A16,10,non-linear (bf16),256605748.0,535360322.0
+π0.5,denoise,W4A16,10,attention,0.0,0.0

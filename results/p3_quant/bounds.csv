@@ -1,0 +1,165 @@
+model,setting,system,scheme,npu,ms,array_pct,weight_wait_pct,vector_pct,conversion_pct,dram_pct,fixed_pct
+SmolVLA,"part-1 edge NPU, min-traffic tiling",S2,fp32,64x64 4 MB 51.2 GB/s 1 GHz vec x1,325.12,40.41,0.0,12.27,0.0,46.71,0.6
+SmolVLA,"part-1 edge NPU, min-traffic tiling",S1,fp32,64x64 4 MB 51.2 GB/s 1 GHz vec x1,190.7,8.41,2.0,4.75,0.0,79.9,4.95
+SmolVLA,"part-1 edge NPU, min-traffic tiling",S2,bf16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,198.61,66.14,0.0,20.09,0.0,12.78,0.99
+SmolVLA,"part-1 edge NPU, min-traffic tiling",S1,bf16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,100.07,16.03,3.8,9.04,0.0,61.7,9.43
+SmolVLA,"part-1 edge NPU, min-traffic tiling",S2,int8 (part 2),64x64 4 MB 51.2 GB/s 1 GHz vec x1,180.23,72.88,0.0,22.14,0.0,3.89,1.09
+SmolVLA,"part-1 edge NPU, min-traffic tiling",S1,int8 (part 2),64x64 4 MB 51.2 GB/s 1 GHz vec x1,56.14,28.57,6.78,16.12,0.0,31.73,16.8
+SmolVLA,"part-1 edge NPU, min-traffic tiling",S2,W8A8 static attn-int8 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,263.17,49.93,0.0,12.17,31.12,5.86,0.93
+SmolVLA,"part-1 edge NPU, min-traffic tiling",S1,W8A8 static attn-int8 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,86.75,18.49,4.39,10.43,20.43,33.6,12.66
+SmolVLA,"part-1 edge NPU, min-traffic tiling",S2,W8A8 static attn-int8 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,228.74,57.44,0.0,14.0,20.59,7.04,0.93
+SmolVLA,"part-1 edge NPU, min-traffic tiling",S1,W8A8 static attn-int8 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,66.55,24.11,5.72,13.6,4.99,36.58,15.01
+SmolVLA,"part-1 edge NPU, min-traffic tiling",S2,W8A8 static attn-bf16 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,235.2,55.86,0.0,16.97,19.0,7.16,1.01
+SmolVLA,"part-1 edge NPU, min-traffic tiling",S1,W8A8 static attn-bf16 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,86.55,18.54,4.4,10.46,11.61,42.71,12.29
+SmolVLA,"part-1 edge NPU, min-traffic tiling",S2,W8A8 static attn-bf16 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,202.41,64.92,0.0,19.72,5.33,9.01,1.03
+SmolVLA,"part-1 edge NPU, min-traffic tiling",S1,W8A8 static attn-bf16 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,76.11,21.08,5.0,11.89,3.92,44.69,13.42
+SmolVLA,"part-1 edge NPU, min-traffic tiling",S2,W8A8 dynamic attn-int8 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,308.95,42.53,0.0,16.72,35.04,4.72,0.99
+SmolVLA,"part-1 edge NPU, min-traffic tiling",S1,W8A8 dynamic attn-int8 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,100.68,15.93,3.78,12.06,26.16,29.09,12.97
+SmolVLA,"part-1 edge NPU, min-traffic tiling",S2,W8A8 dynamic attn-int8 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,257.52,51.02,0.0,20.06,20.31,7.54,1.06
+SmolVLA,"part-1 edge NPU, min-traffic tiling",S1,W8A8 dynamic attn-int8 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,75.17,21.34,5.06,16.16,6.24,35.14,16.05
+SmolVLA,"part-1 edge NPU, min-traffic tiling",S2,W8A8 dynamic attn-bf16 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,277.31,47.38,0.0,21.07,24.7,5.82,1.03
+SmolVLA,"part-1 edge NPU, min-traffic tiling",S1,W8A8 dynamic attn-bf16 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,95.51,16.8,3.98,10.41,16.43,39.21,13.17
+SmolVLA,"part-1 edge NPU, min-traffic tiling",S2,W8A8 dynamic attn-bf16 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,229.24,57.32,0.0,25.48,6.71,9.36,1.12
+SmolVLA,"part-1 edge NPU, min-traffic tiling",S1,W8A8 dynamic attn-bf16 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,82.62,19.42,4.61,12.03,5.54,43.68,14.72
+SmolVLA,"part-1 edge NPU, min-traffic tiling",S2,W8A16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,196.86,66.73,0.0,20.27,0.0,12.0,1.0
+SmolVLA,"part-1 edge NPU, min-traffic tiling",S1,W8A16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,75.86,21.15,5.02,11.93,0.0,49.47,12.43
+SmolVLA,"part-1 edge NPU, min-traffic tiling",S2,W4A16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,196.34,66.91,0.0,20.32,0.0,11.77,1.0
+SmolVLA,"part-1 edge NPU, min-traffic tiling",S1,W4A16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,63.99,25.07,5.95,14.14,0.0,40.1,14.74
+GR00T N1.7,"part-1 edge NPU, min-traffic tiling",S2,fp32,64x64 4 MB 51.2 GB/s 1 GHz vec x1,333.11,28.78,0.01,5.29,0.0,64.97,0.95
+GR00T N1.7,"part-1 edge NPU, min-traffic tiling",S1,fp32,64x64 4 MB 51.2 GB/s 1 GHz vec x1,494.15,11.16,5.83,1.69,0.0,80.21,1.1
+GR00T N1.7,"part-1 edge NPU, min-traffic tiling",S2,bf16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,165.82,57.81,0.02,10.63,0.0,29.63,1.92
+GR00T N1.7,"part-1 edge NPU, min-traffic tiling",S1,bf16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,250.13,22.05,11.52,3.34,0.0,60.91,2.18
+GR00T N1.7,"part-1 edge NPU, min-traffic tiling",S2,int8 (part 2),64x64 4 MB 51.2 GB/s 1 GHz vec x1,129.99,73.74,0.02,13.56,0.0,10.23,2.44
+GR00T N1.7,"part-1 edge NPU, min-traffic tiling",S1,int8 (part 2),64x64 4 MB 51.2 GB/s 1 GHz vec x1,138.2,39.91,20.84,6.05,0.0,29.25,3.95
+GR00T N1.7,"part-1 edge NPU, min-traffic tiling",S2,W8A8 static attn-int8 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,179.19,53.49,0.02,9.3,17.27,18.04,1.88
+GR00T N1.7,"part-1 edge NPU, min-traffic tiling",S1,W8A8 static attn-int8 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,166.79,33.07,17.27,4.94,10.74,29.99,4.0
+GR00T N1.7,"part-1 edge NPU, min-traffic tiling",S2,W8A8 static attn-int8 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,158.55,60.46,0.02,10.51,8.49,18.44,2.08
+GR00T N1.7,"part-1 edge NPU, min-traffic tiling",S1,W8A8 static attn-int8 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,147.5,37.39,19.53,5.59,3.12,30.47,3.91
+GR00T N1.7,"part-1 edge NPU, min-traffic tiling",S2,W8A8 static attn-bf16 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,171.57,55.87,0.02,10.27,12.8,19.07,1.96
+GR00T N1.7,"part-1 edge NPU, min-traffic tiling",S1,W8A8 static attn-bf16 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,165.98,33.22,17.35,5.04,8.18,32.18,4.02
+GR00T N1.7,"part-1 edge NPU, min-traffic tiling",S2,W8A8 static attn-bf16 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,153.19,62.58,0.02,11.51,4.09,19.64,2.18
+GR00T N1.7,"part-1 edge NPU, min-traffic tiling",S1,W8A8 static attn-bf16 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,150.2,36.72,19.18,5.57,2.06,32.53,3.95
+GR00T N1.7,"part-1 edge NPU, min-traffic tiling",S2,W8A8 dynamic attn-int8 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,215.12,44.56,0.01,13.12,22.76,17.48,2.07
+GR00T N1.7,"part-1 edge NPU, min-traffic tiling",S1,W8A8 dynamic attn-int8 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,187.91,29.35,15.33,7.78,15.26,27.75,4.54
+GR00T N1.7,"part-1 edge NPU, min-traffic tiling",S2,W8A8 dynamic attn-int8 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,185.26,51.74,0.01,15.23,10.09,20.56,2.36
+GR00T N1.7,"part-1 edge NPU, min-traffic tiling",S1,W8A8 dynamic attn-int8 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,159.77,34.52,18.03,9.15,3.96,29.57,4.77
+GR00T N1.7,"part-1 edge NPU, min-traffic tiling",S2,W8A8 dynamic attn-bf16 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,196.16,48.87,0.01,14.03,18.69,16.34,2.06
+GR00T N1.7,"part-1 edge NPU, min-traffic tiling",S1,W8A8 dynamic attn-bf16 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,179.33,30.75,16.06,7.54,11.21,29.84,4.59
+GR00T N1.7,"part-1 edge NPU, min-traffic tiling",S2,W8A8 dynamic attn-bf16 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,169.14,56.67,0.02,16.28,5.26,19.41,2.37
+GR00T N1.7,"part-1 edge NPU, min-traffic tiling",S1,W8A8 dynamic attn-bf16 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,159.37,34.6,18.07,8.48,2.84,31.29,4.71
+GR00T N1.7,"part-1 edge NPU, min-traffic tiling",S2,W8A16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,150.69,63.61,0.02,11.7,0.0,22.56,2.11
+GR00T N1.7,"part-1 edge NPU, min-traffic tiling",S1,W8A16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,148.91,37.03,19.34,5.62,0.0,34.34,3.66
+GR00T N1.7,"part-1 edge NPU, min-traffic tiling",S2,W4A16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,148.55,64.53,0.02,11.87,0.0,21.45,2.14
+GR00T N1.7,"part-1 edge NPU, min-traffic tiling",S1,W4A16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,107.42,51.34,26.81,7.79,0.0,8.98,5.08
+π0.5,"part-1 edge NPU, min-traffic tiling",S2,fp32,64x64 4 MB 51.2 GB/s 1 GHz vec x1,1479.1,41.16,0.0,5.92,0.0,52.7,0.23
+π0.5,"part-1 edge NPU, min-traffic tiling",S1,fp32,64x64 4 MB 51.2 GB/s 1 GHz vec x1,860.98,5.62,3.64,4.11,0.0,84.94,1.68
+π0.5,"part-1 edge NPU, min-traffic tiling",S2,bf16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,832.71,73.1,0.0,10.51,0.0,15.98,0.41
+π0.5,"part-1 edge NPU, min-traffic tiling",S1,bf16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,437.95,11.05,7.16,8.08,0.0,70.4,3.3
+π0.5,"part-1 edge NPU, min-traffic tiling",S2,int8 (part 2),64x64 4 MB 51.2 GB/s 1 GHz vec x1,744.6,81.75,0.0,11.75,0.0,6.04,0.46
+π0.5,"part-1 edge NPU, min-traffic tiling",S1,int8 (part 2),64x64 4 MB 51.2 GB/s 1 GHz vec x1,229.1,21.13,13.69,15.46,0.0,43.42,6.31
+π0.5,"part-1 edge NPU, min-traffic tiling",S2,W8A8 static attn-int8 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,930.58,65.41,0.0,9.09,16.15,8.88,0.46
+π0.5,"part-1 edge NPU, min-traffic tiling",S1,W8A8 static attn-int8 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,301.98,16.03,10.39,11.73,20.41,36.24,5.21
+π0.5,"part-1 edge NPU, min-traffic tiling",S2,W8A8 static attn-int8 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,817.52,74.46,0.0,10.35,4.5,10.25,0.44
+π0.5,"part-1 edge NPU, min-traffic tiling",S1,W8A8 static attn-int8 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,262.52,18.44,11.95,13.49,12.25,38.37,5.51
+π0.5,"part-1 edge NPU, min-traffic tiling",S2,W8A8 static attn-bf16 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,903.91,67.34,0.0,9.68,11.97,10.53,0.48
+π0.5,"part-1 edge NPU, min-traffic tiling",S1,W8A8 static attn-bf16 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,349.27,13.86,8.98,10.14,4.45,58.07,4.5
+π0.5,"part-1 edge NPU, min-traffic tiling",S2,W8A8 static attn-bf16 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,825.62,73.73,0.0,10.6,3.12,12.11,0.44
+π0.5,"part-1 edge NPU, min-traffic tiling",S1,W8A8 static attn-bf16 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,331.53,14.6,9.46,10.68,1.19,59.58,4.49
+π0.5,"part-1 edge NPU, min-traffic tiling",S2,W8A8 dynamic attn-int8 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,1061.24,57.36,0.0,10.89,21.97,9.28,0.5
+π0.5,"part-1 edge NPU, min-traffic tiling",S1,W8A8 dynamic attn-int8 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,363.18,13.33,8.64,14.02,28.7,30.15,5.16
+π0.5,"part-1 edge NPU, min-traffic tiling",S2,W8A8 dynamic attn-int8 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,898.72,67.73,0.0,12.86,5.51,13.38,0.52
+π0.5,"part-1 edge NPU, min-traffic tiling",S1,W8A8 dynamic attn-int8 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,313.79,15.42,10.0,16.23,19.4,33.37,5.58
+π0.5,"part-1 edge NPU, min-traffic tiling",S2,W8A8 dynamic attn-bf16 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,1004.54,60.6,0.0,10.93,17.09,10.86,0.52
+π0.5,"part-1 edge NPU, min-traffic tiling",S1,W8A8 dynamic attn-bf16 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,360.47,13.43,8.7,10.11,6.15,56.75,4.85
+π0.5,"part-1 edge NPU, min-traffic tiling",S2,W8A8 dynamic attn-bf16 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,889.99,68.4,0.0,12.34,4.05,14.7,0.51
+π0.5,"part-1 edge NPU, min-traffic tiling",S1,W8A8 dynamic attn-bf16 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,339.9,14.24,9.23,10.73,1.7,59.2,4.9
+π0.5,"part-1 edge NPU, min-traffic tiling",S2,W8A16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,828.37,73.49,0.0,10.56,0.0,15.54,0.41
+π0.5,"part-1 edge NPU, min-traffic tiling",S1,W8A16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,333.54,14.51,9.41,10.62,0.0,61.14,4.33
+π0.5,"part-1 edge NPU, min-traffic tiling",S2,W4A16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,828.37,73.49,0.0,10.56,0.0,15.54,0.41
+π0.5,"part-1 edge NPU, min-traffic tiling",S1,W4A16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,286.3,16.91,10.96,12.37,0.0,54.72,5.05
+RoboDual,"part-1 edge NPU, min-traffic tiling",S2,fp32,64x64 4 MB 51.2 GB/s 1 GHz vec x1,6213.25,9.95,11.48,0.86,0.0,77.48,0.23
+RoboDual,"part-1 edge NPU, min-traffic tiling",S1,fp32,64x64 4 MB 51.2 GB/s 1 GHz vec x1,83.18,11.83,4.38,5.94,0.0,58.05,19.8
+RoboDual,"part-1 edge NPU, min-traffic tiling",S2,bf16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,3177.83,19.46,22.45,1.68,0.0,55.97,0.45
+RoboDual,"part-1 edge NPU, min-traffic tiling",S1,bf16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,51.16,19.23,7.13,9.66,0.0,31.79,32.2
+RoboDual,"part-1 edge NPU, min-traffic tiling",S2,int8 (part 2),64x64 4 MB 51.2 GB/s 1 GHz vec x1,1863.84,33.18,38.27,2.86,0.0,24.93,0.76
+RoboDual,"part-1 edge NPU, min-traffic tiling",S1,int8 (part 2),64x64 4 MB 51.2 GB/s 1 GHz vec x1,38.8,25.35,9.4,12.73,0.0,10.07,42.45
+RoboDual,"part-1 edge NPU, min-traffic tiling",S2,W8A8 static attn-int8 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,2013.63,30.71,35.42,2.31,5.54,25.17,0.84
+RoboDual,"part-1 edge NPU, min-traffic tiling",S1,W8A8 static attn-int8 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,58.07,16.94,6.28,8.08,20.17,16.08,32.45
+RoboDual,"part-1 edge NPU, min-traffic tiling",S2,W8A8 static attn-int8 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,1930.56,32.03,36.95,2.41,1.78,26.03,0.79
+RoboDual,"part-1 edge NPU, min-traffic tiling",S1,W8A8 static attn-int8 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,45.43,21.65,8.03,10.33,7.78,14.13,38.07
+RoboDual,"part-1 edge NPU, min-traffic tiling",S2,W8A8 static attn-bf16 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,2027.97,30.49,35.17,2.63,3.55,27.35,0.81
+RoboDual,"part-1 edge NPU, min-traffic tiling",S1,W8A8 static attn-bf16 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,57.03,17.25,6.39,8.66,16.87,18.29,32.53
+RoboDual,"part-1 edge NPU, min-traffic tiling",S2,W8A8 static attn-bf16 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,1969.73,31.4,36.21,2.7,0.79,28.14,0.75
+RoboDual,"part-1 edge NPU, min-traffic tiling",S1,W8A8 static attn-bf16 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,45.99,21.39,7.93,10.74,5.07,16.64,38.22
+RoboDual,"part-1 edge NPU, min-traffic tiling",S2,W8A8 dynamic attn-int8 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,2100.45,29.44,33.96,3.39,7.73,24.48,1.0
+RoboDual,"part-1 edge NPU, min-traffic tiling",S1,W8A8 dynamic attn-int8 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,70.35,13.98,5.18,10.78,23.61,12.91,33.54
+RoboDual,"part-1 edge NPU, min-traffic tiling",S2,W8A8 dynamic attn-int8 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,1991.43,31.05,35.82,3.58,2.32,26.25,0.98
+RoboDual,"part-1 edge NPU, min-traffic tiling",S1,W8A8 dynamic attn-int8 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,54.76,17.96,6.66,13.85,8.71,12.56,40.26
+RoboDual,"part-1 edge NPU, min-traffic tiling",S2,W8A8 dynamic attn-bf16 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,2084.2,29.67,34.22,3.28,5.16,26.74,0.93
+RoboDual,"part-1 edge NPU, min-traffic tiling",S1,W8A8 dynamic attn-bf16 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,67.54,14.57,5.4,11.43,20.17,15.38,33.06
+RoboDual,"part-1 edge NPU, min-traffic tiling",S2,W8A8 dynamic attn-bf16 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,2008.2,30.8,35.52,3.4,1.12,28.29,0.88
+RoboDual,"part-1 edge NPU, min-traffic tiling",S1,W8A8 dynamic attn-bf16 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,54.24,18.14,6.72,14.23,6.41,15.14,39.36
+RoboDual,"part-1 edge NPU, min-traffic tiling",S2,W8A16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,1968.22,31.42,36.24,2.71,0.0,28.91,0.72
+RoboDual,"part-1 edge NPU, min-traffic tiling",S1,W8A16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,44.05,22.33,8.28,11.22,0.0,20.78,37.39
+RoboDual,"part-1 edge NPU, min-traffic tiling",S2,W4A16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,1561.33,39.61,45.69,3.41,0.0,10.39,0.91
+RoboDual,"part-1 edge NPU, min-traffic tiling",S1,W4A16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,40.95,24.03,8.9,12.06,0.0,14.79,40.22
+TIC-VLA,"part-1 edge NPU, min-traffic tiling",S2,fp32,64x64 4 MB 51.2 GB/s 1 GHz vec x1,17156.26,7.49,8.81,4.98,0.0,77.31,1.4
+TIC-VLA,"part-1 edge NPU, min-traffic tiling",S1,fp32,64x64 4 MB 51.2 GB/s 1 GHz vec x1,550.42,17.64,0.02,12.77,0.0,69.39,0.18
+TIC-VLA,"part-1 edge NPU, min-traffic tiling",S2,bf16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,8785.45,14.63,17.2,9.73,0.0,55.7,2.74
+TIC-VLA,"part-1 edge NPU, min-traffic tiling",S1,bf16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,276.76,35.09,0.04,25.4,0.0,39.11,0.36
+TIC-VLA,"part-1 edge NPU, min-traffic tiling",S2,int8 (part 2),64x64 4 MB 51.2 GB/s 1 GHz vec x1,5082.56,25.1,29.73,16.82,0.0,23.61,4.74
+TIC-VLA,"part-1 edge NPU, min-traffic tiling",S1,int8 (part 2),64x64 4 MB 51.2 GB/s 1 GHz vec x1,180.9,53.03,0.06,38.86,0.0,7.49,0.55
+TIC-VLA,"part-1 edge NPU, min-traffic tiling",S2,W8A8 static attn-int8 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,7672.29,16.76,19.7,10.93,23.27,25.61,3.73
+TIC-VLA,"part-1 edge NPU, min-traffic tiling",S1,W8A8 static attn-int8 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,373.13,26.03,0.03,18.84,36.66,18.14,0.31
+TIC-VLA,"part-1 edge NPU, min-traffic tiling",S2,W8A8 static attn-int8 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,6159.52,20.88,24.53,13.62,6.92,29.78,4.27
+TIC-VLA,"part-1 edge NPU, min-traffic tiling",S1,W8A8 static attn-int8 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,246.81,39.34,0.05,28.48,9.35,22.37,0.41
+TIC-VLA,"part-1 edge NPU, min-traffic tiling",S2,W8A8 static attn-bf16 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,6787.1,18.93,22.27,12.6,6.64,35.51,4.05
+TIC-VLA,"part-1 edge NPU, min-traffic tiling",S1,W8A8 static attn-bf16 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,309.27,31.4,0.04,22.73,12.03,33.43,0.37
+TIC-VLA,"part-1 edge NPU, min-traffic tiling",S2,W8A8 static attn-bf16 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,6419.0,20.02,23.54,13.32,1.5,37.69,3.93
+TIC-VLA,"part-1 edge NPU, min-traffic tiling",S1,W8A8 static attn-bf16 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,281.47,34.5,0.04,24.97,3.05,37.05,0.38
+TIC-VLA,"part-1 edge NPU, min-traffic tiling",S2,W8A8 dynamic attn-int8 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,8757.77,14.68,17.26,13.28,29.61,21.12,4.05
+TIC-VLA,"part-1 edge NPU, min-traffic tiling",S1,W8A8 dynamic attn-int8 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,475.84,20.41,0.02,22.99,44.13,12.15,0.3
+TIC-VLA,"part-1 edge NPU, min-traffic tiling",S2,W8A8 dynamic attn-int8 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,6780.69,18.96,22.29,17.15,8.77,27.94,4.89
+TIC-VLA,"part-1 edge NPU, min-traffic tiling",S1,W8A8 dynamic attn-int8 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,294.99,32.92,0.04,37.09,10.43,19.09,0.43
+TIC-VLA,"part-1 edge NPU, min-traffic tiling",S2,W8A8 dynamic attn-bf16 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,7203.23,17.84,20.98,13.91,9.29,33.51,4.46
+TIC-VLA,"part-1 edge NPU, min-traffic tiling",S1,W8A8 dynamic attn-bf16 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,343.96,28.23,0.03,25.32,16.33,29.67,0.41
+TIC-VLA,"part-1 edge NPU, min-traffic tiling",S2,W8A8 dynamic attn-bf16 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,6702.33,19.17,22.55,14.95,2.03,36.84,4.45
+TIC-VLA,"part-1 edge NPU, min-traffic tiling",S1,W8A8 dynamic attn-bf16 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,303.23,32.02,0.04,28.72,4.03,34.75,0.44
+TIC-VLA,"part-1 edge NPU, min-traffic tiling",S2,W8A16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,6386.75,20.12,23.66,13.39,0.0,39.06,3.77
+TIC-VLA,"part-1 edge NPU, min-traffic tiling",S1,W8A16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,276.53,35.12,0.04,25.42,0.0,39.06,0.36
+TIC-VLA,"part-1 edge NPU, min-traffic tiling",S2,W4A16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,5509.8,23.33,27.43,15.52,0.0,29.36,4.37
+TIC-VLA,"part-1 edge NPU, min-traffic tiling",S1,W4A16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,276.43,35.13,0.04,25.43,0.0,39.04,0.36
+"TIC-VLA (130 CoT tokens, no K/V pass)","part-1 edge NPU, min-traffic tiling",S2,fp32,64x64 4 MB 51.2 GB/s 1 GHz vec x1,10073.96,6.28,9.73,4.17,0.0,78.27,1.55
+"TIC-VLA (130 CoT tokens, no K/V pass)","part-1 edge NPU, min-traffic tiling",S1,fp32,64x64 4 MB 51.2 GB/s 1 GHz vec x1,551.65,17.6,0.02,12.74,0.0,69.46,0.18
+"TIC-VLA (130 CoT tokens, no K/V pass)","part-1 edge NPU, min-traffic tiling",S2,bf16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,5120.56,12.36,19.15,8.2,0.0,57.24,3.05
+"TIC-VLA (130 CoT tokens, no K/V pass)","part-1 edge NPU, min-traffic tiling",S1,bf16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,276.88,35.06,0.04,25.38,0.0,39.15,0.36
+"TIC-VLA (130 CoT tokens, no K/V pass)","part-1 edge NPU, min-traffic tiling",S2,int8 (part 2),64x64 4 MB 51.2 GB/s 1 GHz vec x1,2919.16,21.52,33.58,14.39,0.0,25.16,5.35
+"TIC-VLA (130 CoT tokens, no K/V pass)","part-1 edge NPU, min-traffic tiling",S1,int8 (part 2),64x64 4 MB 51.2 GB/s 1 GHz vec x1,180.85,53.03,0.06,38.86,0.0,7.49,0.55
+"TIC-VLA (130 CoT tokens, no K/V pass)","part-1 edge NPU, min-traffic tiling",S2,W8A8 static attn-int8 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,4091.34,15.47,23.96,10.01,20.04,25.98,4.54
+"TIC-VLA (130 CoT tokens, no K/V pass)","part-1 edge NPU, min-traffic tiling",S1,W8A8 static attn-int8 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,373.13,26.02,0.03,18.84,36.65,18.16,0.31
+"TIC-VLA (130 CoT tokens, no K/V pass)","part-1 edge NPU, min-traffic tiling",S2,W8A8 static attn-int8 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,3364.64,18.81,29.14,12.17,5.39,29.43,5.07
+"TIC-VLA (130 CoT tokens, no K/V pass)","part-1 edge NPU, min-traffic tiling",S1,W8A8 static attn-int8 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,246.77,39.34,0.05,28.48,9.35,22.38,0.41
+"TIC-VLA (130 CoT tokens, no K/V pass)","part-1 edge NPU, min-traffic tiling",S2,W8A8 static attn-bf16 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,3751.37,16.87,26.13,11.2,5.38,35.66,4.76
+"TIC-VLA (130 CoT tokens, no K/V pass)","part-1 edge NPU, min-traffic tiling",S1,W8A8 static attn-bf16 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,309.26,31.39,0.04,22.73,12.01,33.46,0.37
+"TIC-VLA (130 CoT tokens, no K/V pass)","part-1 edge NPU, min-traffic tiling",S2,W8A8 static attn-bf16 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,3584.34,17.66,27.35,11.72,1.32,37.39,4.56
+"TIC-VLA (130 CoT tokens, no K/V pass)","part-1 edge NPU, min-traffic tiling",S1,W8A8 static attn-bf16 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,281.41,34.5,0.04,24.98,3.05,37.06,0.38
+"TIC-VLA (130 CoT tokens, no K/V pass)","part-1 edge NPU, min-traffic tiling",S2,W8A8 dynamic attn-int8 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,4710.95,13.43,20.81,12.95,26.3,21.61,4.89
+"TIC-VLA (130 CoT tokens, no K/V pass)","part-1 edge NPU, min-traffic tiling",S1,W8A8 dynamic attn-int8 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,475.83,20.4,0.02,22.99,44.12,12.17,0.3
+"TIC-VLA (130 CoT tokens, no K/V pass)","part-1 edge NPU, min-traffic tiling",S2,W8A8 dynamic attn-int8 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,3684.97,17.18,26.6,16.56,6.17,27.65,5.83
+"TIC-VLA (130 CoT tokens, no K/V pass)","part-1 edge NPU, min-traffic tiling",S1,W8A8 dynamic attn-int8 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,294.94,32.91,0.04,37.1,10.43,19.09,0.43
+"TIC-VLA (130 CoT tokens, no K/V pass)","part-1 edge NPU, min-traffic tiling",S2,W8A8 dynamic attn-bf16 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,3964.39,15.96,24.73,12.44,7.81,33.79,5.26
+"TIC-VLA (130 CoT tokens, no K/V pass)","part-1 edge NPU, min-traffic tiling",S1,W8A8 dynamic attn-bf16 rescale-vector,64x64 4 MB 51.2 GB/s 1 GHz vec x1,343.95,28.22,0.03,25.31,16.32,29.7,0.41
+"TIC-VLA (130 CoT tokens, no K/V pass)","part-1 edge NPU, min-traffic tiling",S2,W8A8 dynamic attn-bf16 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,3731.63,16.96,26.27,13.22,1.8,36.56,5.19
+"TIC-VLA (130 CoT tokens, no K/V pass)","part-1 edge NPU, min-traffic tiling",S1,W8A8 dynamic attn-bf16 rescale-array,64x64 4 MB 51.2 GB/s 1 GHz vec x1,303.18,32.02,0.04,28.72,4.03,34.76,0.44
+"TIC-VLA (130 CoT tokens, no K/V pass)","part-1 edge NPU, min-traffic tiling",S2,W8A16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,3565.97,17.75,27.49,11.78,0.0,38.6,4.38
+"TIC-VLA (130 CoT tokens, no K/V pass)","part-1 edge NPU, min-traffic tiling",S1,W8A16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,276.61,35.1,0.04,25.41,0.0,39.09,0.36
+"TIC-VLA (130 CoT tokens, no K/V pass)","part-1 edge NPU, min-traffic tiling",S2,W4A16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,2998.13,21.11,32.7,14.01,0.0,26.97,5.21
+"TIC-VLA (130 CoT tokens, no K/V pass)","part-1 edge NPU, min-traffic tiling",S1,W4A16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,276.49,35.11,0.04,25.42,0.0,39.07,0.36
+SmolVLA,"chosen one NPU, k = 1 (s = 15)",S2,W8A8 static attn-int8 rescale-array,64x64 2 MB 25.6 GB/s 0.75 GHz vec x1,332.28,52.73,0.0,12.85,19.55,14.02,0.85
+SmolVLA,"chosen one NPU, k = 1 (s = 15)",S1,W8A8 static attn-int8 rescale-array,64x64 2 MB 25.6 GB/s 0.5 GHz vec x1,133.09,24.11,5.72,13.6,4.99,36.58,15.01
+GR00T N1.7,"chosen one NPU, k = 1 (s = 8)",S2,W8A8 static attn-int8 rescale-array,64x64 2 MB 51.2 GB/s 1.5 GHz vec x1,124.3,51.41,0.01,8.94,7.55,30.32,1.77
+GR00T N1.7,"chosen one NPU, k = 1 (s = 8)",S1,W8A8 static attn-int8 rescale-array,64x64 2 MB 51.2 GB/s 1.5 GHz vec x1,137.14,26.81,14.0,4.01,2.42,49.96,2.8
+GR00T N1.7,"chosen one NPU, k = 1 (s = 3 (10 Hz))",S2,W8A8 static attn-int8 rescale-vector,128x128 4 MB 204.8 GB/s 1.5 GHz vec x1,44.59,44.88,1.2,11.77,21.69,15.44,5.03
+GR00T N1.7,"chosen one NPU, k = 1 (s = 3 (10 Hz))",S1,W8A8 static attn-int8 rescale-vector,128x128 4 MB 204.8 GB/s 1.5 GHz vec x1,47.18,26.74,32.57,5.71,12.29,13.27,9.42
+π0.5,"chosen one NPU, k = 1 (s = 25)",S2,W8A8 static attn-int8 rescale-vector,128x128 4 MB 102.4 GB/s 1 GHz vec x1,343.95,44.65,0.0,12.3,21.71,20.09,1.25
+π0.5,"chosen one NPU, k = 1 (s = 25)",S1,W8A8 static attn-int8 rescale-vector,128x128 4 MB 102.4 GB/s 1.5 GHz vec x1,148.83,6.1,12.2,7.93,14.52,52.21,7.04
