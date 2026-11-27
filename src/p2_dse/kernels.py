@@ -33,7 +33,10 @@ CLASSES = [GEMM_CLS, FLASH_CLS, BMM_CLS, SOFTMAX_CLS, VECTOR_CLS]
 # max / sub-exp-sum / sub-exp-div. Any other op is one elementwise lane-op, or one transcendental for these:
 TRANSCENDENTAL = {"exp", "tanh", "sigmoid", "rsqrt", "sqrt", "div", "pow", "erf", "log", "sin", "cos", "reciprocal"}
 LANE_OPS = {"gelu": (8, 1), "silu": (1, 1), "layer_norm_stats": (2, 0), "layer_norm_apply": (4, 0),
-            "softmax_max": (1, 0), "softmax_expsum": (1, 1), "softmax_norm": (1, 2)}
+            "softmax_max": (1, 0), "softmax_expsum": (1, 1), "softmax_norm": (1, 2),
+            # part 3a conversion ops (src/p3_quant/quantize.py): bf16 -> int8, int32 -> int8/bf16 (one more multiply
+            # with dynamic scales), int8 -> bf16, and the per-tensor maximum before a dynamic quantize
+            "quantize": (3, 0), "rescale": (5, 0), "rescale_dyn": (6, 0), "dequantize": (2, 0), "amax": (1, 0)}
 
 
 @dataclass
@@ -46,6 +49,7 @@ class Op:
     outs: list
     dims: dict = field(default_factory=dict)
     softmax: bool = False
+    epilogue: bool = False          # part 3a: a rescale run by the unit at the array output (fused into the GEMM)
 
     @property
     def base(self):
