@@ -1,0 +1,169 @@
+% !TEX root = ../main.tex
+
+\section{Quantization}
+\label{sec:quant}
+
+Up to this section, int8 meant one byte per element and a smaller PE, with every tensor in int8 and no other cost. A real int8 NPU does more work than that. The GEMM multiplies int8 operands and sums the products in int32. The int32 result must then be scaled back, softmax and norms run in a 16-bit format, and their outputs must be converted to int8 again before the next GEMM. On most NPUs the vector unit does these conversions. This section adds them to the cost model and reruns the design sweep of \cref{sec:dse} with the quantization scheme as a knob (\texttt{src/p3\_quant/}, \texttt{results/p3\_quant/}). Accuracy is not evaluated: we use the schemes that the literature reports to work on transformers and VLAs.
+
+\subsection{The data path}
+\label{subsec:quant-datapath}
+
+\Cref{fig:quant-datapath} shows the data path of one NPU and the format of every tensor on it. Weights are int8 with one scale per output channel, and activations are int8 with one scale per tensor, fixed offline (static). The array sums the int8 products in int32, as in the TPU~\cite{jouppi2017datacenter}, Gemmini~\cite{genc2021gemmini} and Jacob et al.~\cite{jacob2018quantization}: a 16-bit sum of 4096 int8 products can overflow. The int32 partial sums of an output tile stay in the scratchpad, so they take four bytes per element of its capacity. A \emph{rescale} turns the int32 sum into a real value: it adds the int32 bias, multiplies by the combined scale, rounds and clamps (5 lane-ops per element). Its output is int8 when the next consumer is a GEMM, and bf16 when it is a norm, a softmax, an activation function or a residual add. These non-linear operations, the residual adds and RoPE run in bf16 on the vector unit, as in SmoothQuant~\cite{xiao2023smoothquant} and the MX formats~\cite{rouhani2023mx}. A bf16 tensor that feeds a GEMM is quantized (scale, round, clamp: 3 lane-ops per element).
+
+\begin{figure}[tp]
+\centering
+\resizebox{\textwidth}{!}{\input{sections/fig_datapath}}
+\caption{Data path of one NPU with quantization. Each arrow gives the format of the data and its bytes per element. Dashed units exist only in some schemes: the rescale unit at the array output (rescale on the array) and the weight dequantizer (weight-only schemes). The vector unit runs the conversions and the non-linear operations in bf16.}
+\label{fig:quant-datapath}
+\end{figure}
+
+The quantization pass (\texttt{src/p3\_quant/quantize.py}) reads the recorded operations of each stage (\cref{sec:models}) and gives every tensor a format. A tensor is stored in int8 only if every operation that reads it wants int8; otherwise it is stored in bf16 and a quantize is inserted before each GEMM that reads it. The conversions are ordinary operations with their own lane-ops and bytes, and the kernel grouping of \cref{subsec:al-cost} fuses them with their neighbours like any other element-wise operation. A rescale that runs on the vector unit and cannot fuse with the next vector kernel becomes a kernel of its own, and the int32 GEMM output goes through DRAM. \Cref{fig:quant-layer} shows the result for one layer of $\pi_{0.5}$'s action expert: 11 array kernels, 19 vector kernels and 7 copies. A denoising step has 680 kernels, against 625 without conversions: the conversions add about three vector kernels per layer.
+
+\begin{figure}[tp]
+\centering
+\resizebox{\textwidth}{!}{\input{sections/fig_datapath_layer}}
+\caption{Kernels of one layer of $\pi_{0.5}$'s action expert (System~1) with W8A8, static scales, int8 attention and the rescale on the vector unit, as the cost model groups them. Each column is an array kernel and the vector and copy kernels that follow it. The orange arrows are int32 GEMM outputs that go through DRAM.}
+\label{fig:quant-layer}
+\end{figure}
+
+In \cref{fig:quant-layer}, K goes from int8 to bf16 and back to int8, because the recorded graph scales K after it is appended to the cache. This is an artefact of the recorded graph: a real design would fold that scale into the quantize scale, so the model slightly overstates this conversion.
+
+\subsection{The schemes}
+\label{subsec:quant-schemes}
+
+\begin{table}[tp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l l l >{\raggedright\arraybackslash}X}
+\toprule
+Scheme & Weights & GEMM inputs & What it adds \\
+\midrule
+fp32, bf16 & fp32, bf16 & fp32, bf16 & nothing (part 2) \\
+int8 (part 2) & int8 & int8 & nothing: every tensor int8, also softmax and norms (reference only) \\
+W8A8 & int8 & int8 & rescale of every GEMM output, quantize of every GEMM input; options below \\
+\quad static / dynamic & & & dynamic: a maximum per row before each quantize, one more op per rescale \\
+\quad attention int8 / bf16 & & & bf16: the attention matmuls, the KV caches and the System-2 output in bf16, on a PE that also multiplies bf16 \\
+\quad rescale on the vector unit / array & & & array: a rescale unit of $N$ lanes at the array output, hidden behind the array time \\
+W8A16, W4A16 & int8, int4 & bf16 & a dequantizer on the weight-load path (3 ops per weight element per load); bf16 array \\
+\bottomrule
+\end{tabularx}
+\caption{Quantization schemes (\texttt{src/p3\_quant/formats.py}). W4A16 uses groups of 128 weights with one bf16 scale each, as in AWQ~\cite{lin2024awq}. W8A8 has eight variants.}
+\label{tab:quant-schemes}
+\end{table}
+
+\Cref{tab:quant-schemes} lists the schemes. W8A8 with per-channel weight scales is the usual integer scheme~\cite{jacob2018quantization}. Dynamic per-token scales are what VLAQuantBench validated on $\pi_{0.5}$, where W8A8 stays within a few points of bf16 on LIBERO~\cite{xu2026vlaquantbench}; it left the attention matmuls in floating point, so int8 attention goes beyond what was validated. The weight-only schemes keep bf16 activations and MACs and cut only the weight bytes, which helps stages that are limited by their weight bytes, such as the action experts and the decode steps. One NPU may run System~2 and System~1 under different schemes; it then carries the PEs and units of both. The vector unit's width is a new knob: $1$, $2$ or $4$ times the array width, one lane-op per element per cycle in any format. With fp32, bf16 and int8 (part 2), and the vector unit as wide as the array, the new code reproduces every stage time and every design of \cref{sec:dse} exactly.
+
+\textbf{int8 (part 2) is kept only as a reference.} It is the int8 of \cref{sec:dse}, with no conversions and with softmax and norms in int8. No design in this section uses it; it shows what the conversions cost.
+
+\subsection{Results}
+\label{subsec:quant-results}
+
+\begin{table}[tp]
+\centering
+\small
+\begin{tabular}{l r r r r r r r r}
+\toprule
+& \multicolumn{2}{c}{one NPU, $k = 1$} & \multicolumn{2}{c}{one NPU, $k = 8$} & \multicolumn{2}{c}{two NPUs, $k = 8$} & \multicolumn{2}{c}{one NPU, $k = 20$} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+Model (deadline) & part 2 & quant. & part 2 & quant. & part 2 & quant. & part 2 & quant. \\
+\midrule
+SmolVLA (500~ms) & 2.6 & 3.4 & 1.5 & 1.5 & 3.0 & 3.0 & & \\
+GR00T N1.7 (267~ms) & 4.4 & 4.6 & 3.3 & 3.4 & 4.7 & 4.1 & & \\
+GR00T N1.7 (100~ms) & 14.7 & 14.7 & 6.8 & 7.0 & 8.3 & 7.6 & & \\
+$\pi_{0.5}$ (500~ms) & 7.5 & 9.9 & 4.4 & 4.4 & 3.6 & 4.1 & & \\
+RoboDual (50~ms) & -- & -- & 33.2 & 33.9 & 36.5 & 36.9 & & \\
+TIC-VLA (100~ms) & -- & -- & -- & -- & 43.1 & 174.0 & 23.6 & 28.4 \\
+TIC-VLA lean (100~ms) & -- & -- & 33.2 & 33.9 & 33.5 & 36.0 & 14.7 & 16.3 \\
+\bottomrule
+\end{tabular}
+\caption{Least area (mm$^2$) meeting the deadlines. Part 2: int8 without conversions (the reference of \cref{tab:dse}). Quant.: the least area over all schemes except int8 (part 2), with the conversions costed. --: no feasible design.}
+\label{tab:quant-designs}
+\end{table}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.95\textwidth]{p3/quant_area.pdf}
+\caption{Least area per scheme, with both NPUs on the scheme of the row, per model and kind of design. Colour: area relative to the least area of the column. Top row: int8 (part 2), the reference without conversions.}
+\label{fig:quant-area}
+\end{figure}
+
+\Cref{tab:quant-designs} compares the least-area designs with those of \cref{sec:dse}; \cref{fig:quant-area} gives the least area of every scheme. Over the 79 design points (model, operating point, $k$ and kind of design) where both are feasible, the quantized design is as large as the part-2 one at 16, larger at 45 and smaller at 18. The median ratio is 1.02.
+
+\begin{dashlist}
+    \item \textbf{W8A8 with static scales and int8 attention is the usual choice.} Of the 80 points with a feasible quantized design, it runs System~2 at 71 (rescale on the vector unit at 43, on the array at 28) and System~1 at 62. The rescale unit costs area, so the vector unit is chosen when the deadline leaves time for the extra kernels, and the rescale unit when it does not.
+    \item \textbf{W4A16 is the choice for weight-bound systems with large weights.} It is chosen for GR00T's System~1, whose expert has 1.1~GB of int8 weights, in every two-NPU design and in the one-NPU designs from $k = 16$. These points, and RoboDual at $k = 32$, are where the quantized design is smaller than part 2's, by up to 21\%: int4 weights are half the bytes of part 2's int8. It is also chosen for the System~2 of RoboDual and TIC-VLA at the points where its decode steps must be fastest. With W4A16, RoboDual fits on two NPUs at $k = 4$ (168~mm$^2$), which part 2 could not do.
+    \item \textbf{Dynamic scales, bf16 attention and W8A16 are never chosen.} At best, dynamic scales tie with static ones. With the same rescale placement, bf16 attention needs $1.32\times$ the area of int8 attention (median over the design points): its PE multiplies both int8 and bf16, and we charge it the area of both. Dynamic scales cost little with the rescale on the array (median $1.00\times$, at most $1.73\times$) and $1.08\times$ on the vector unit. Restricted to fp32 and bf16, the area is $1.1$--$2.4\times$ the quantized one (median $1.9\times$).
+    \item \textbf{No one-NPU design runs its two systems under different schemes}: the PE for both formats costs more area than the faster scheme saves. Two NPUs use different schemes at 24 points, e.g.\ W8A8 for System~2 and W4A16 for GR00T's System~1.
+\end{dashlist}
+
+\paragraph{TIC-VLA at $k = 8$ on two NPUs.} This design grows from 43.1 to 174.0~mm$^2$, the largest change in the table. In part 2, System~2 on a $256\times256$ array took 796~ms of its 800~ms budget ($8 \times 100$~ms), a margin of 0.5\%. With the conversions, no W8A8 System-2 NPU in the grid meets 800~ms, and the least-area one that does is a $512\times512$ W4A16 array (760~ms). On the part-1 NPU, TIC-VLA's System~2 takes 6.16~s with the best W8A8 scheme against 5.08~s in int8 (part 2). Three causes add up: the non-linear operations read and write bf16, two bytes per element instead of one (634~ms more DRAM time); the int8 attention needs conversions (426~ms of conversion time); and every added conversion kernel has a fixed start-up time, which the 199 decode steps pay many times (22~ms). At its trained $k = 20$ the difference is small (28.4 against 23.6~mm$^2$ on one NPU, 25.1 against 24.5 on two).
+
+\paragraph{Conversion share of the time.} \Cref{fig:quant-split} splits the time of $\pi_{0.5}$ and RoboDual per scheme on the part-1 NPU (64$\times$64, 4~MB, 51.2~GB/s, traffic-minimising tiling). With static scales and int8 attention, the conversions take 5.5--37\% of a system's time over the five models with the rescale on the vector unit and 1.8--21\% with the rescale on the array. On the chosen one-NPU designs at $k = 1$ they take 2.4--22\%. The weight-only schemes have no conversion time, because their dequantizer works at the weight-load port, but they pay for bf16 activations in DRAM bytes. With W8A8 the GEMMs also move more bytes than in part 2: a bf16 output that feeds a norm is two bytes, an int32 output through DRAM is four, and the int32 accumulators leave less room for tiles. For $\pi_{0.5}$'s prefix the GEMM bytes grow from 5.0~GB in int8 (part 2) to 9.7~GB with the rescale on the array and 11.5~GB on the vector unit.
+
+\begin{figure}[tp]
+\centering
+\includegraphics[width=\textwidth]{p3/quant_time_split.pdf}
+\caption{Time split of System~2 and System~1 of $\pi_{0.5}$ and RoboDual per scheme, on the part-1 NPU with the traffic-minimising tiling, sorted by time. Conversion: the rescale, quantize and dequantize work of the vector unit. Fixed: the start-up time of each kernel.}
+\label{fig:quant-split}
+\end{figure}
+
+\paragraph{How wide the vector unit must be.} \Cref{fig:quant-vec} fixes the vector width on every NPU. At 71 of 80 design points a vector unit as wide as the array gives the least area: the extra lanes cost more area than the conversions save in time. The exceptions are TIC-VLA (6 points) and GR00T at 10~Hz (3 points). There the vision encoder or the many decode kernels keep the vector unit busy, and a wider one saves up to a third of the area (TIC-VLA lean at $k = 20$: 16.3 against 24.3~mm$^2$). Elsewhere a four times wider vector unit costs up to $1.64\times$ the area.
+
+\begin{figure}[tp]
+\centering
+\includegraphics[width=\textwidth]{p3/quant_vec.pdf}
+\caption{Least area with the vector width fixed on every NPU, relative to the least of the three widths of the same design. One line per model, operating point and $k$.}
+\label{fig:quant-vec}
+\end{figure}
+
+\subsection{Checks on PyTorchSim}
+\label{subsec:quant-spot}
+
+PyTorchSim cannot run int8, so the conversions were written as ordinary fp32 operations (quantize: multiply, round, clamp; rescale: multiply, add) around every linear layer and, for int8 attention, around the attention matmuls (\texttt{src/p3\_quant/fakequant.py}). Three layers ran on the part-1 NPU: one layer of $\pi_{0.5}$'s expert, one Gemma-2B layer of its prefix (768 tokens, because of the \texttt{cat} limit of \cref{subsec:dse-spot}) and one decode step of RoboDual's LLaMA. The cost model was evaluated on the same graph with every tensor at four bytes. This checks the number of conversion kernels, their fusion and their vector time; the byte widths stay analytical.
+
+\begin{table}[tp]
+\centering
+\small
+\begin{tabular}{l l r r r r}
+\toprule
+& & Plain & Whole & Kernels with & Conversion \\
+Layer & Attention & layer & layer & a quantize & overhead \\
+\midrule
+$\pi_{0.5}$ expert & int8 & 1.06 & 1.08 & 1.21 & 1.41 \\
+ & bf16 & & 1.07 & 1.55 & 1.40 \\
+Gemma-2B, 768 tokens & int8 & 0.83 & 0.79 & 0.75 & 0.37 \\
+ & bf16 & & 0.78 & 0.73 & 0.28 \\
+RoboDual decode step & int8 & 0.75 & 0.76 & 1.02 & 1.04 \\
+\bottomrule
+\end{tabular}
+\caption{Cost model over PyTorchSim, in cycles (edge $64\times64$, 4~MB, 51.2~GB/s, fp32, W8A8 static, rescale on the vector unit). Plain layer: the layer without conversions. Conversion overhead: run with conversions minus plain run. Below 1 the model is too fast.}
+\label{tab:quant-spot}
+\end{table}
+
+\Cref{tab:quant-spot} and \cref{fig:quant-spot} give the results.
+\begin{dashlist}
+    \item \textbf{The whole layers stay as close as without conversions.} The expert is within 8\%. The Gemma and LLaMA layers are 21--24\% too fast, as they already were without conversions (\cref{subsec:dse-spot}).
+    \item \textbf{On the Gemma-2B layer the model is optimistic about the conversions.} PyTorchSim's conversion overhead is about three times the model's (8.4--8.6 against 2.3--3.1 million cycles). Most of the difference is one kernel: GELU, the multiplication by the up projection, the two rescales and the quantize for the down projection, over $768 \times 16384$ elements. It moves almost the same bytes as the same kernel without conversions (4.7\% more reads), but at a lower DMA throughput, so it takes 12.8 instead of 5.9 million cycles. In the model's terms, a wide fused kernel with many inputs reaches a lower DRAM efficiency than the model assumes.
+    \item \textbf{On the expert layer the model overestimates the conversions by about 40\%}, a small amount in cycles (0.08--0.21 million in PyTorchSim).
+    \item \textbf{The RoboDual decode match does not check the per-token conversions.} 96\% of the time of its PyTorchSim kernels with a quantize is two kernels that quantize the whole KV cache at every step. They exist only because the test wrapper quantizes K and V after appending them to the cache. The modelled pass stores the cache in int8 and has no such kernel. The 2\% agreement therefore checks one large element-wise pass, not the small conversion kernels the design sweep costs.
+    \item \textbf{Inductor fuses differently from the model.} It fuses some rescales into the GEMM kernel, which the model does only with the rescale unit. In the Gemma layer each quantize before a projection recomputes the whole RMSNorm. The comparison by kernel class is therefore less reliable than the totals and the overhead.
+\end{dashlist}
+
+\begin{figure}[tp]
+\centering
+\includegraphics[width=0.8\textwidth]{p3/quant_spot.pdf}
+\caption{Cost model over PyTorchSim on the three layers with the conversions written as fp32 operations. Dark bars: int8 attention; light bars: bf16 attention.}
+\label{fig:quant-spot}
+\end{figure}
+
+\subsection{Limits}
+\label{subsec:quant-limits}
+
+\begin{dashlist}
+    \item \textbf{The byte widths and the lane-op counts are analytical.} They come from the literature (Jacob et al.~\cite{jacob2018quantization}, AWQ~\cite{lin2024awq}), not from a simulator: PyTorchSim runs fp32 only, and the checks above test the number and fusion of the conversion kernels, not their bytes.
+    \item \textbf{No accuracy evaluation.} The schemes are those reported to work; int8 attention goes beyond what VLAQuantBench validated~\cite{xu2026vlaquantbench}.
+    \item \textbf{The area of the dual int8 and bf16 PE is an upper bound}: the sum of the two PEs. We found no published area for such a PE. A PE that shares its multiplier would be smaller, and bf16 attention and mixed schemes on one NPU would then cost less.
+    \item \textbf{The conversion at the System-2 to System-1 boundary is not costed when the two systems use different schemes}, e.g.\ an int8 System-2 output read by a W4A16 System~1, which expects bf16. The tensor is small: at most 18~MB per System-2 output in bf16 ($\pi_{0.5}$), less than 5~MB for the other models.
+    \item \textbf{K is converted once more than needed} in the recorded graph (\cref{subsec:quant-datapath}).
+    \item \textbf{The model is optimistic on wide fused conversion kernels}, about three times on the Gemma layer's conversion overhead (\cref{subsec:quant-spot}).
+\end{dashlist}

@@ -72,7 +72,6 @@ def fig_area():
         ax.axhline(0.5, color="white", lw=2)
         ax.grid(False)
         ax.set_title(title, loc="left")
-    ax = list(axes)[0] if False else None
     last = fig.axes[5]
     last.axis("off")
     cb = fig.colorbar(im, ax=last, location="top", fraction=0.2, ticks=[0, 1, 2, 3])
@@ -113,33 +112,37 @@ def fig_split():
 
 def fig_vec():
     """Least area with the vector width fixed to 1, 2 or 4 on every NPU (vec_width.csv), relative to the least of
-    the three widths of the same design; one line per model, operating point and k."""
+    the three widths of the same design; one line per model, operating point and k. Colour: model; line style: k;
+    marker: GR00T's 10 Hz point (square) against every other point (circle)."""
+    from matplotlib.lines import Line2D
     rows = rd("vec_width.csv")
-    kinds = [("one NPU, k = 1", "one NPU, S2 every k", "one NPU, S2 every k"), ("two NPUs, S2 every k",)]
-    fig, axes = plt.subplots(1, 2, figsize=(10, 4.2), sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4.6), sharey=True)
     models = list(dict.fromkeys(r["model"] for r in rows))
     cols = dict(zip(models, ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#8a8984"]))
+    styles = {"1": "-", "8": "--", "20": ":"}
+    short = {"TIC-VLA (130 CoT tokens, no K/V pass)": "TIC-VLA lean"}
     groups = {}
     for r in rows:
         if r["feasible"] == "True":
             groups.setdefault((r["model"], r["point"], r["k"], r["design"], r["reuse"]), {})[int(r["vec_mult_fixed"])] = float(r["area_mm2"])
-    shown = {"1", "8", "20"}
     for ax, one in zip(axes, (True, False)):
         for (m, p, k, dsn, ru), v in groups.items():
-            if k not in shown or dsn.startswith("one") != one or len(v) < 2:
+            if k not in styles or dsn.startswith("one") != one or len(v) < 2:
                 continue
             lo = min(v.values())
             xs = sorted(v)
-            ax.plot(range(len(xs)) if xs == [1, 2, 4] else [[1, 2, 4].index(x) for x in xs], [v[x] / lo for x in xs],
-                    marker="o", ms=4, lw=1.2, color=cols[m], alpha=0.85, label=m)
+            ax.plot([[1, 2, 4].index(x) for x in xs], [v[x] / lo for x in xs], marker="s" if "10 Hz" in p else "o",
+                    ms=4.5, lw=1.4, ls=styles[k], color=cols[m], alpha=0.85)
         ax.set_xticks([0, 1, 2], ["x1", "x2", "x4"])
         ax.set_xlabel("vector-unit width (multiple of the lane count, every NPU)")
         ax.set_title("one NPU (k = 1, 8, trained k)" if one else "two NPUs (k = 8, trained k)", loc="left")
     axes[0].set_ylabel("area / least area over the three widths")
-    h, l = axes[0].get_legend_handles_labels()
-    h2, l2 = axes[1].get_legend_handles_labels()
-    by = dict(zip(l + l2, h + h2))
-    axes[1].legend(by.values(), by.keys(), fontsize=7)
+    hm = [Line2D([], [], color=cols[m], lw=2, label=short.get(m, m)) for m in models]
+    hk = [Line2D([], [], color=S.INK2, ls=st, lw=1.4, label=f"k = {k}" + (" (TIC-VLA trained k)" if k == "20" else ""))
+          for k, st in styles.items()]
+    hp = [Line2D([], [], color=S.INK2, marker="o", ls="none", label="operating point of the model"),
+          Line2D([], [], color=S.INK2, marker="s", ls="none", label="GR00T s = 3 (10 Hz)")]
+    axes[1].legend(handles=hm + hk + hp, fontsize=7, loc="upper left")
     fig.tight_layout()
     save(fig, "quant_vec")
 
