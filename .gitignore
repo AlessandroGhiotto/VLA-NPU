@@ -66,3 +66,4 @@ reports/
 # agent skills installed with npx skills (local only)
 .agents/
 skills-lock.json
+results/p3_quant/space.csv
