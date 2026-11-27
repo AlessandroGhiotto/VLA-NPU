@@ -1,13 +1,17 @@
 {
- "_doc": "Phase D cost assumptions, a 7 nm-class node at the reference voltage V(1 GHz) = 0.733 V (realtime.DVFS). Order-of-magnitude values scaled from Horowitz (ISSCC 2014, 45 nm: fp32 MAC 4.6 pJ, fp16 1.5 pJ, int8 0.23 pJ; 8-64 KB SRAM 10-20 pJ per 64-bit read; DRAM 1.3-2.6 nJ per 64 bits) by about 1/4 for logic and SRAM; DRAM from LPDDR5 (~4 pJ/bit). PE area from TPUv1 (28 nm, 64K int8 MACs in ~80 mm2) scaled to 7 nm, bf16 ~4x and fp32 ~12x an int8 MAC. Absolute values are indicative; comparisons between designs are what matters.",
+ "_doc": "Phase D cost assumptions, a 7 nm-class node at the reference voltage V(1 GHz) = 0.733 V (realtime.DVFS). Order-of-magnitude values scaled from Horowitz (ISSCC 2014, 45 nm: fp32 MAC 4.6 pJ, fp16 1.5 pJ, int8 0.23 pJ; 8-64 KB SRAM 10-20 pJ per 64-bit read; DRAM 1.3-2.6 nJ per 64 bits) by about 1/4 for logic and SRAM; DRAM from LPDDR5 (~4 pJ/bit). PE area from TPUv1 (28 nm, 64K int8 MACs in ~80 mm2) scaled to 7 nm, bf16 ~4x and fp32 ~12x an int8 MAC. Absolute values are indicative; comparisons between designs are what matters. Part 3a additions (all assumptions, order of magnitude). pe_mm2['int8+bf16']: PE that multiplies in int8 or in bf16 = int8 PE + bf16 PE area, an upper bound: a literature search (multi-precision MAC papers, vendor disclosures) found no published area of a dual int8/bf16 MAC relative to dedicated ones. The closest paper, Noh et al., 'Jack Unit: An Area- and Energy-Efficient MAC Unit Supporting Diverse Data Formats' (arXiv 2507.04772, 2025, 65 nm), covers many more formats and reports its saving only against multi-format baselines (1.17-2.01x), so it gives no usable int8+bf16 ratio; a shared-multiplier PE would be smaller than this bound. rescale_lane_mm2 and dequant_lane_mm2: the rescale unit at the array output and the weight dequantizer each have N lanes of about a quarter of a vector lane (lane_mm2/4), assumption from the part 3a spec. int_lane_op_pj: energy of one integer conversion lane-op (rescale epilogue, 32-bit multiply/shift class), 0.1 pJ, about a quarter of the 0.4 pJ vector lane-op, same scaling as the area. dequant_op_pj: one dequantizer op (shift, AND, FMA of AWQ-style int4/int8 -> bf16 unpack), 0.1 pJ, assumption.",
  "mac_pj": {"fp32": 1.0, "bf16": 0.35, "int8": 0.07},
  "lane_op_pj": {"fp32": 0.8, "bf16": 0.4, "int8": 0.4},
  "sram_pj_per_byte": 0.25,
  "dram_pj_per_byte": 32.0,
  "acc_bytes": {"fp32": 4, "bf16": 4, "int8": 4},
- "pe_mm2": {"fp32": 0.0015, "bf16": 0.0005, "int8": 0.00012},
+ "pe_mm2": {"fp32": 0.0015, "bf16": 0.0005, "int8": 0.00012, "int8+bf16": 0.00062},
  "lane_mm2": 0.01,
  "sram_mm2_per_mb": 0.45,
  "dram_phy_mm2_per_12_8_gbs": 0.6,
- "leakage_w_per_mm2": 0.01
+ "leakage_w_per_mm2": 0.01,
+ "rescale_lane_mm2": 0.0025,
+ "dequant_lane_mm2": 0.0025,
+ "int_lane_op_pj": 0.1,
+ "dequant_op_pj": 0.1
 }
