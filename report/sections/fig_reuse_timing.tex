@@ -1,0 +1,32 @@
+% System 2 in the background with reuse factor k (drawn for k = 4). Colours sysii (System 2) and sysi (System 1)
+% are defined by the report preamble and by the part-2b deck.
+\begin{tikzpicture}[x=1.15cm, y=1cm, font=\small]
+    % System 1: one run per period; output j in periods 0..k-1, output j+1 in periods k..2k-1
+    \foreach \i in {0,...,3} {
+        \draw[fill=sysi!35, draw=sysi!80!black] (\i+0.05, 0) rectangle ++(0.5, 0.5);
+        \node at (\i+0.3, 0.25) {$j$};
+    }
+    \foreach \i in {4,...,7} {
+        \draw[fill=sysi!80, draw=sysi!80!black] (\i+0.05, 0) rectangle ++(0.5, 0.5);
+        \node at (\i+0.3, 0.25) {$j{+}1$};
+    }
+    % System 2: computes the next output over k periods, from the observation taken when it starts
+    \draw[fill=sysii!35, draw=sysii!80!black] (0, 1) rectangle (3.95, 1.5) node[midway] {computes output $j{+}1$};
+    \draw[fill=sysii!15, draw=sysii!80!black] (4, 1) rectangle (7.95, 1.5) node[midway] {computes output $j{+}2$};
+    \node[anchor=east] at (-0.1, 1.25) {System 2};
+    \node[anchor=east] at (-0.1, 0.25) {System 1};
+    % observation for output j+1
+    \draw[-{Stealth}, thick] (0, 2.2) node[above] {observation for $j{+}1$} -- (0, 1.55);
+    % output j+1 handed to System 1
+    \draw[-{Stealth}, thick, sysii!80!black] (3.95, 1.0) -- (4.3, 0.55);
+    % time axis in periods
+    \draw[gray] (0, -0.2) -- (8, -0.2);
+    \foreach \i in {0,...,8} { \draw[gray] (\i, -0.27) -- (\i, -0.13); }
+    \node[below] at (0, -0.25) {$0$};
+    \node[below] at (4, -0.25) {$k$};
+    \node[below] at (8, -0.25) {$2k$};
+    \node[anchor=west, gray] at (8.3, -0.2) {periods};
+    % age of output j+1 while it is used
+    \draw[decorate, decoration={brace, mirror, amplitude=4pt}] (4.05, -0.75) -- (7.55, -0.75)
+        node[midway, below=5pt] {output $j{+}1$ is $k$ to $2k-1$ periods old};
+\end{tikzpicture}

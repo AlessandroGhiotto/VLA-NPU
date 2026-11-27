@@ -14,12 +14,14 @@
 \usepackage{xcolor}
 \usepackage{graphicx}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta}
+\usetikzlibrary{arrows.meta, decorations.pathreplacing}
 % stage colours of the plots (src/p1_profiling/plots/style.py)
 \definecolor{visc}{HTML}{2A78D6}
 \definecolor{conc}{HTML}{EB6834}
 \definecolor{prec}{HTML}{1BAF7A}
 \definecolor{denc}{HTML}{EDA100}
+\colorlet{sysii}{visc}   % System 2 in the timing figures
+\colorlet{sysi}{denc}    % System 1
 \usepackage{eso-pic}
 \usepackage{transparent}
 \usepackage{caption}

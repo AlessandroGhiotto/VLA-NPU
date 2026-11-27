@@ -238,6 +238,19 @@
     \end{itemize}
 \end{frame}
 
+\begin{frame}{How Old Is the System-2 Output?}
+    \begin{itemize}
+        \item System 2 runs in the background: it computes the next output while System 1 uses the current one.
+    \end{itemize}
+    \begin{center}
+    \resizebox{0.95\textwidth}{!}{\input{../report/sections/fig_reuse_timing}}
+    \end{center}
+    \begin{itemize}
+        \item Helix, HiRT, TIC-VLA and DuoCore-FS run it this way and train System 1 for these delays.
+        \item RoboDual waits for its generalist and is trained for outputs up to $k$ steps old only.
+    \end{itemize}
+\end{frame}
+
 % =================================================
 \section{Design-Space Exploration}
 % =================================================

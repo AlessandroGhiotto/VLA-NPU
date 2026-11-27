@@ -65,6 +65,15 @@ System~2 costs much more than System~1 in every model (\cref{sec:models}), so a 
 \end{dashlist}
 At $k = 1$ only one NPU is considered. Two NPUs at $k = 1$ would run System~2 on the next observation while System~1 finishes the previous one, as a two-stage pipeline. This does not shorten the delay from an observation to its chunk, which is still $T_{S2} + T_{S1}$, and the two stages have very different times, so one NPU waits most of the time.
 
+\begin{figure}[tp]
+\centering
+\resizebox{0.9\textwidth}{!}{\input{sections/fig_reuse_timing}}
+\caption{System~2 in the background, drawn for $k = 4$. System~2 takes an observation, computes the next output over $k$ periods while System~1 uses the previous one, and its output is then used for $k$ periods.}
+\label{fig:rt-reuse}
+\end{figure}
+
+\paragraph{When System~2 runs.} In both organisations System~2 runs in the background: it takes an observation, computes for up to $k$ periods while System~1 uses the previous output, and its output is used for the next $k$ periods (\cref{fig:rt-reuse}). An output is therefore $k$ to $2k-1$ periods old when System~1 uses it. The dual-rate models that describe their timing run System~2 in the same way. Helix runs System~2 as a background process and trains System~1 with an offset that matches the latency of System~2~\cite{helix2025}. HiRT keeps the latest System-2 output in a cache while the VLM runs in parallel, and trains with VLM images taken from past observations~\cite{zhang2024hirt}. TIC-VLA's code runs the VLM in a background thread, and its training samples delays of up to 10~s~\cite{huang2026ticvla}. DuoCore-FS trains with delays of up to one slow period plus the fast steps within it, about two slow periods~\cite{zou2025duocore}. RoboDual is the exception: its evaluation code runs the generalist at the first of every 8 specialist steps and waits for it, and its training covers outputs up to $k$ steps old~\cite{bu2024robodual}. For RoboDual the background timing (outputs 8 to 15 steps old) is beyond what it was trained on. Starting System~2 later, $L < k$ periods before its output is needed, makes the output younger but gives System~2 only $L$ periods; with $L = 1$ the hardware is the same as at $k = 1$ on one NPU, or as the pipeline on two NPUs.
+
 \paragraph{Which models are trained for it.} Reusing the output of System~2 is safe only if System~1 receives fresh inputs of its own; otherwise it plans from an old observation. The models fall in three groups:
 \begin{dashlist}
     \item \textbf{trained}: RoboDual and TIC-VLA, at their own $k$ (8 and 20). Their System~1 receives the current images and the robot state.
