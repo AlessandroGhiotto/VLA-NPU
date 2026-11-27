@@ -1,0 +1,4 @@
+# part 2b reruns with PyTorchSim workarounds (see spot_layers.py docstring)
+robodual_dit /workspace/3-MDP/configs/pytorchsim/edge_64x64_lpddr5.yml
+ticvla_vit /workspace/3-MDP/configs/pytorchsim/edge_64x64_lpddr5.yml
+robodual_llama_256 /workspace/3-MDP/configs/pytorchsim/edge_64x64_lpddr5.yml

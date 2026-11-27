@@ -1,0 +1,6 @@
+# part 2b spot checks (src/p2_alignment/spot_layers.py): RoboDual and TIC-VLA layers on the part-1 edge NPU
+ticvla_qwen_decode /workspace/3-MDP/configs/pytorchsim/edge_64x64_lpddr5.yml
+robodual_llama_decode /workspace/3-MDP/configs/pytorchsim/edge_64x64_lpddr5.yml
+ticvla_vit /workspace/3-MDP/configs/pytorchsim/edge_64x64_lpddr5.yml
+ticvla_qwen /workspace/3-MDP/configs/pytorchsim/edge_64x64_lpddr5.yml
+robodual_llama /workspace/3-MDP/configs/pytorchsim/edge_64x64_lpddr5.yml

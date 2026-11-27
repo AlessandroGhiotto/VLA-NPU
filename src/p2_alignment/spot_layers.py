@@ -20,6 +20,22 @@ Layers (built from the same modules as src/p2_workloads/record_{groot,pi07}.py):
   pi07_vit    one SigLIP-So400m encoder layer of π0.7 (1024 patches of a 448x448 frame, width 1152, 16 heads of 72)
   groot_vlm   one Qwen3-VL text decoder layer of GR00T's prefix (149 tokens, width 2048, GQA 16/8 heads of 128, MLP
               6144, causal mask as an additive float mask)
+  Part 2b (src/p2_workloads/record_{robodual,ticvla}.py, one layer of each with the recorders' own modules):
+  robodual_llama         one LLaMA-2-7B layer of RoboDual's generalist prefill (281 tokens, width 4096, 32 heads of
+                         128, MLP 11008, causal mask as an additive float mask)
+  robodual_llama_256     the same at 256 tokens (at 281 PyTorchSim's cat template fails, as for pi07_vlm at 833)
+  robodual_llama_decode  the same layer in one decode step: 1 query token, K/V cache of 312 positions concatenated
+                         with the new token (313, the mean decode context), no mask: matrix-vector products
+  robodual_denoise       one whole forward of RoboDual's DiT specialist (resamplers, adapters, 8 DiT blocks): one
+                         of the 20 spec_denoise runs (fails in PyTorchSim's template fusion: "Index names
+                         length mismatch")
+  robodual_dit           one DiT block of the specialist (8 action tokens, width 256, 8 heads of 32, RoPE on 16
+                         channels, cross-attention to 40 resampled observation latents + 88 generalist latents)
+  ticvla_qwen            one Qwen2.5-0.5B layer of TIC-VLA's prefix (1421 tokens, width 896, GQA 14/2 heads of 64,
+                         MLP 4864, causal mask)
+  ticvla_qwen_decode     the same layer in one decode step (K/V cache of 1520 positions, mean context 1521)
+  ticvla_vit             one InternViT-300M block (1024 tokens of a 448x448 frame; the model has 1025 with the class token, which fails in PyTorchSim's MLIR lowering; width 1024,
+                         16 heads of 64, layer scale)
   *_attn      the attention block of a layer without its norms (q/k/v/o projections, RoPE, softmax attention), and
   *_mlp       the MLP block without its norm: these have no norm, so they also run in fp16 (--dtype fp16; norms
               fail in PyTorchSim's fp16 lowering, docs/progress.md section 6). Ops are recorded in fp32 (the cost
@@ -40,7 +56,9 @@ REPO = HERE.parents[1]
 sys.path[:0] = [str(HERE), str(REPO / "src" / "common"), str(REPO / "src" / "p2_workloads"),
                 str(REPO / "src" / "p2_dse")]
 LAYERS = ["groot_dit", "pi07_expert", "pi07_expert_fold", "groot_vit", "pi07_vlm", "pi07_vlm_768", "pi07_vit", "groot_vlm",
-          "pi07_vlm_attn", "pi07_vlm_mlp", "pi07_vit_mlp", "groot_vlm_attn", "groot_vlm_mlp"]
+          "pi07_vlm_attn", "pi07_vlm_mlp", "pi07_vit_mlp", "groot_vlm_attn", "groot_vlm_mlp",
+          "robodual_llama", "robodual_llama_decode", "robodual_denoise", "ticvla_qwen", "ticvla_qwen_decode",
+          "ticvla_vit", "robodual_dit", "robodual_llama_256"]
 FUSED = {"groot_vit": True}   # the others (also pi07_vit: the flash template needs head_dim 72 to be a multiple of the array) decompose attention into bmm + softmax: PyTorchSim's
 # flash template fails on head_dim 48 (DiT) in llc and the GQA query fold hits an unsupported view; masked
 # attention is decomposed by Inductor anyway
@@ -58,6 +76,128 @@ def _import_pi07():
     return P
 
 
+def _import_part2b(name):
+    """record_robodual / record_ticvla with one LLM and one ViT layer (their configs are module-level dicts read in
+    the constructors); record_ticvla parses its flags at import."""
+    argv, sys.argv = sys.argv, [sys.argv[0]]
+    try:
+        import importlib
+        P = importlib.import_module(name)
+    finally:
+        sys.argv = argv
+    P.LM["depth"] = 1
+    if name == "record_ticvla":
+        P.V["num_hidden_layers"] = 1
+    return P
+
+
+def _build_part2b(layer, r):
+    import torch
+    from torch import nn
+
+    class Lm(nn.Module):
+        """One decoder layer; prefill passes the causal mask, decode passes the cache and no mask."""
+        def __init__(self, body, decode):
+            super().__init__()
+            self.body, self.decode = body, decode
+
+        def forward(self, h, cos, sin, *rest):
+            return self.body(h, cos, sin, None, *rest) if self.decode else self.body(h, cos, sin, *rest)
+
+    if layer.startswith(("robodual_llama", "ticvla_qwen")):
+        rd = layer.startswith("robodual")
+        P = _import_part2b("record_robodual" if rd else "record_ticvla")
+        body = P.Llama() if rd else P.Qwen()
+        body.lm_head = None                                         # not part of a layer (Qwen: 136 M params)
+        hd = P.LM["head_dim"]
+
+        def fwd(h, cos, sin, mask=None, *kv, _b=body):
+            """The recorders' layer loop for one layer, without the final norm and LM head."""
+            lay = _b.layers[0]
+            a = lay.self_attn
+            x = lay.input_layernorm(h)
+            q = a.q_proj(x).view(*x.shape[:-1], -1, hd).transpose(1, 2)
+            k = a.k_proj(x).view(*x.shape[:-1], -1, hd).transpose(1, 2)
+            v = a.v_proj(x).view(*x.shape[:-1], -1, hd).transpose(1, 2)
+            q, k = q * cos + P.rotate_half(q) * sin, k * cos + P.rotate_half(k) * sin
+            if kv:
+                k, v = torch.cat((kv[0], k), dim=2), torch.cat((kv[1], v), dim=2)
+            o = torch.nn.functional.scaled_dot_product_attention(q, k, v, attn_mask=mask, scale=hd ** -0.5)
+            h = h + a.o_proj(o.transpose(1, 2).reshape(*x.shape[:-1], -1))
+            return h + lay.mlp(lay.post_attention_layernorm(h)), k, v
+        body.forward = fwd
+        w = P.LM["width"]
+        kvh = P.LM["num_heads"] if rd else P.LM["num_kv_heads"]
+        if layer.endswith("_decode"):
+            return Lm(body, True), (r(1, 1, w), r(1, 1, 1, hd), r(1, 1, 1, hd), r(1, kvh, P.CTX - 1, hd),
+                                    r(1, kvh, P.CTX - 1, hd))
+        L = 256 if layer.endswith("_256") else P.PREFIX     # 281 rows: PyTorchSim's cat template (rotate_half) fails
+        return Lm(body, False), (r(1, L, w), r(1, 1, L, hd), r(1, 1, L, hd), _block_mask(L, 0))
+    if layer == "robodual_denoise":
+        P = _import_part2b("record_robodual")
+        S = P.SPEC
+        return P.Denoise(), (r(1, P.NA, P.AD), r(1, P.NA, P.AD), r(1), r(1, S["static_frames"], 197, 384),
+                             r(1, S["gripper_frames"], 197, 384), r(1, 197, 256), r(1, 197, 256),
+                             r(1, P.LATENTS, P.LM["width"]), r(1, P.AD), r(1, 1, P.NA, P.RDIM), r(1, 1, P.NA, P.RDIM))
+    if layer == "robodual_dit":
+        P = _import_part2b("record_robodual")
+        blk = P.DiTBlock()
+        nn.init.normal_(blk.gamma, std=0.1)
+        import torch.nn.functional as F
+
+        def fwd(x, c, ctx, cos, sin, self=blk):
+            """record_robodual.DiTBlock.forward with the cross-attention scores shifted by their row maximum
+            instead of the global maximum: PyTorchSim fails to fuse the global max into the matmul template
+            ("Index names length mismatch"); same op count and sizes."""
+            B, T, _ = x.shape
+            H, HEADS = P.H, P.HEADS
+            sh1, sc1, g1, sh2, sc2, g2 = self.ada(F.silu(c)).chunk(6, dim=1)
+            mod = lambda t, sh, sc: t * (1 + sc.unsqueeze(1)) + sh.unsqueeze(1)  # noqa: E731
+            q, k, v = (t.view(B, T, HEADS, -1).transpose(1, 2)
+                       for t in self.qkv(mod(self.n1(x), sh1, sc1)).chunk(3, dim=-1))
+            o = P.attn_math(P.rope(q, cos, sin), P.rope(k, cos, sin), v, (H // HEADS) ** -0.5)
+            x = x + g1.unsqueeze(1) * self.proj(o.transpose(1, 2).reshape(B, T, H))
+            v_in, l_in = self.ln_v(x), self.ln_l(ctx)
+            cq = (self.cq(v_in) * (H // HEADS) ** -0.5).view(B, T, HEADS, -1).transpose(1, 2)
+            ck = self.ck(l_in).view(B, ctx.shape[1], HEADS, -1).transpose(1, 2)
+            cv = self.cv(l_in).view(B, ctx.shape[1], HEADS, -1).transpose(1, 2)
+            w = torch.matmul(cq, ck.transpose(-1, -2))
+            w = torch.clamp(torch.clamp(w - w.amax(-1, keepdim=True), min=-50000), max=50000)
+            o = torch.matmul(torch.softmax(w, dim=-1), cv).transpose(1, 2).reshape(B, T, H)
+            x = x + self.gamma * self.co(o)
+            return x + g2.unsqueeze(1) * self.mlp2(F.gelu(self.mlp1(mod(self.n3(x), sh2, sc2)), approximate="tanh"))
+        blk.forward = fwd
+        return blk, (r(1, P.NA, P.H), r(1, P.H), r(1, 5 * P.NL + P.LATENTS, P.H), r(1, 1, P.NA, P.RDIM),
+                     r(1, 1, P.NA, P.RDIM))
+    if layer == "ticvla_vit":
+        P = _import_part2b("record_ticvla")
+        vis = P.Vision()
+        for p in vis.ls:
+            nn.init.normal_(p, std=0.1)
+        d, h = P.V["hidden_size"], P.V["num_attention_heads"]
+        del vis.blocks[0]["qkv"]                                    # replaced by q, k, v below
+
+        class B(nn.Module):
+            """record_ticvla.Vision's block loop for its one block (patch embedding, pixel shuffle and projector
+            left out)."""
+            def __init__(self):
+                super().__init__()
+                self.b, self.ls = vis.blocks[0], vis.ls
+                # the fused qkv Linear split into three (same FLOPs and weight bytes): with Q and K as views of one
+                # buffer, PyTorchSim's bmm template drops one of its two inputs (MLIR "undeclared SSA value")
+                self.q, self.k, self.v = (nn.Linear(d, d) for _ in range(3))
+
+            def forward(self, x):
+                b = self.b
+                xn = b["n1"](x)
+                q, k, v = (f(xn).view(1, -1, h, d // h).transpose(1, 2) for f in (self.q, self.k, self.v))
+                o = P.attn_math(q, k, v, (d // h) ** -0.5).transpose(1, 2).reshape(1, -1, d)
+                x = x + b["proj"](o) * self.ls[0]
+                return x + b["fc2"](torch.nn.functional.gelu(b["fc1"](b["n2"](x)))) * self.ls[1]
+        return B(), (r(1, P.GRID * P.GRID, d),)       # 1024: PyTorchSim's MLIR lowering fails at 1025 rows
+    raise SystemExit(f"unknown layer {layer}")
+
+
 def _block_mask(L, n_obs):
     """Additive float mask: the first n_obs tokens attend bidirectionally among themselves, the rest causally."""
     import torch
@@ -72,6 +212,8 @@ def build(layer):
     torch.manual_seed(0)
     r = lambda *s: torch.randn(*s) * 0.5  # noqa: E731
     part = "attn" if layer.endswith("_attn") else "mlp" if layer.endswith("_mlp") else ""
+    if layer.startswith(("robodual", "ticvla")):
+        return _build_part2b(layer, r)
     if layer.startswith("pi07_vlm"):
         P = _import_pi07()
         from transformers import Gemma3Config

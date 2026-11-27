@@ -90,6 +90,36 @@ pi07_vlm_mlp,edge_64x64_lpddr5,fp32,"other vector (norms, RoPE, act., copies)",2
 pi07_vlm_mlp_fp16,edge_64x64_lpddr5,fp16,total,5,,54567726,48662644,1.121,2219.4,
 pi07_vlm_mlp_fp16,edge_64x64_lpddr5,fp16,GEMM (linear layers),3,3,52001133,46657067,1.115,2134.2,2134.2
 pi07_vlm_mlp_fp16,edge_64x64_lpddr5,fp16,"other vector (norms, RoPE, act., copies)",2,1,2566593,2005576,1.28,85.2,51.1
+robodual_dit,edge_64x64_lpddr5,fp32,total,41,,292415,205406,1.424,7.8,
+robodual_dit,edge_64x64_lpddr5,fp32,GEMM (linear layers),9,8,178721,126742,1.41,6.5,5.2
+robodual_dit,edge_64x64_lpddr5,fp32,"attention matmul (QK^T, PV)",4,4,20797,17908,1.161,0.4,0.5
+robodual_dit,edge_64x64_lpddr5,fp32,attention softmax,6,7,17992,4262,4.221,0.1,0.1
+robodual_dit,edge_64x64_lpddr5,fp32,"other vector (norms, RoPE, act., copies)",22,28,74906,56493,1.326,0.8,2.2
+robodual_llama_256,edge_64x64_lpddr5,fp32,total,25,,48229821,47352256,1.019,1933.1,
+robodual_llama_256,edge_64x64_lpddr5,fp32,GEMM (linear layers),7,7,41107005,40286632,1.02,1686.6,1686.8
+robodual_llama_256,edge_64x64_lpddr5,fp32,"attention matmul (QK^T, PV)",2,2,822097,871014,0.944,33.6,33.8
+robodual_llama_256,edge_64x64_lpddr5,fp32,attention softmax,3,3,1017289,1073397,0.948,34.3,46.4
+robodual_llama_256,edge_64x64_lpddr5,fp32,"other vector (norms, RoPE, act., copies)",13,15,5283430,5121212,1.032,178.6,155.6
+robodual_llama_decode,edge_64x64_lpddr5,fp32,total,26,,20739011,27512347,0.754,844.4,
+robodual_llama_decode,edge_64x64_lpddr5,fp32,GEMM (linear layers),7,7,19813722,26601740,0.745,812.6,814.4
+robodual_llama_decode,edge_64x64_lpddr5,fp32,"attention matmul (QK^T, PV)",2,2,257246,267499,0.962,10.4,11.1
+robodual_llama_decode,edge_64x64_lpddr5,fp32,attention softmax,3,3,11651,3101,3.757,0.2,0.1
+robodual_llama_decode,edge_64x64_lpddr5,fp32,"other vector (norms, RoPE, act., copies)",14,17,656392,640006,1.026,21.2,21.1
+ticvla_qwen,edge_64x64_lpddr5,fp32,total,27,,51944931,53526298,0.97,1975.3,
+ticvla_qwen,edge_64x64_lpddr5,fp32,GEMM (linear layers),7,7,21307243,19977603,1.067,873.9,898.3
+ticvla_qwen,edge_64x64_lpddr5,fp32,"attention matmul (QK^T, PV)",2,2,8740312,9492881,0.921,358.6,380.1
+ticvla_qwen,edge_64x64_lpddr5,fp32,attention softmax,3,3,14027396,17159495,0.817,476.5,700.5
+ticvla_qwen,edge_64x64_lpddr5,fp32,"other vector (norms, RoPE, act., copies)",15,17,7869980,6896318,1.141,266.3,243.1
+ticvla_qwen_decode,edge_64x64_lpddr5,fp32,total,28,,2269638,2162983,1.049,87.2,
+ticvla_qwen_decode,edge_64x64_lpddr5,fp32,GEMM (linear layers),7,7,1477620,1391580,1.062,60.0,60.4
+ticvla_qwen_decode,edge_64x64_lpddr5,fp32,"attention matmul (QK^T, PV)",2,2,274562,281972,0.974,11.1,11.8
+ticvla_qwen_decode,edge_64x64_lpddr5,fp32,attention softmax,3,3,16960,11226,1.511,0.3,0.3
+ticvla_qwen_decode,edge_64x64_lpddr5,fp32,"other vector (norms, RoPE, act., copies)",16,19,500496,478204,1.047,15.8,15.7
+ticvla_vit,edge_64x64_lpddr5,fp32,total,18,,21691813,19234198,1.128,813.8,
+ticvla_vit,edge_64x64_lpddr5,fp32,GEMM (linear layers),6,6,7065478,6555521,1.078,289.4,289.7
+ticvla_vit,edge_64x64_lpddr5,fp32,"attention matmul (QK^T, PV)",2,2,3989807,3721508,1.072,163.6,163.6
+ticvla_vit,edge_64x64_lpddr5,fp32,attention softmax,3,3,7904660,5984369,1.321,268.4,269.6
+ticvla_vit,edge_64x64_lpddr5,fp32,"other vector (norms, RoPE, act., copies)",7,7,2731868,2972799,0.919,92.3,92.5
 groot_dit,p2d_groot_s1,fp32,total,39,,2937412,2871474,1.023,303.5,
 groot_dit,p2d_groot_s1,fp32,GEMM (linear layers),14,14,2644424,2518426,1.05,283.0,286.0
 groot_dit,p2d_groot_s1,fp32,"attention matmul (QK^T, PV)",4,4,59648,100113,0.596,5.3,7.1

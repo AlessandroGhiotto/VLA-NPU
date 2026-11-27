@@ -1,0 +1,29 @@
+{
+  "config": "/workspace/3-MDP/configs/pytorchsim/edge_64x64_lpddr5.yml",
+  "launches": [
+    {
+      "shape": "1x4096x4096",
+      "first_kernel": 0
+    },
+    {
+      "shape": "1x4096x3968",
+      "first_kernel": 2
+    },
+    {
+      "shape": "1x4096x2048",
+      "first_kernel": 4
+    },
+    {
+      "shape": "1x4096x8192",
+      "first_kernel": 6
+    },
+    {
+      "shape": "1x4096x4224",
+      "first_kernel": 8
+    },
+    {
+      "shape": "1x4864x896",
+      "first_kernel": 10
+    }
+  ]
+}

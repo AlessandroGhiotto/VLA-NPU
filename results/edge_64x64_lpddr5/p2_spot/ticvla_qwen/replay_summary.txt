@@ -1,0 +1,18 @@
+/workspace/PyTorchSim/TOGSim/build/bin/Simulator --config /workspace/3-MDP/configs/pytorchsim/edge_64x64_lpddr5.yml --models_list /tmp/tmpmmb15tmf.trace --log_level trace
+cycles: replay 53,526,298 vs original 53,526,298 (identical)
+DRAM requests: Ramulator 58,826,464 reads / 13,756,652 writes; DMA instructions 58,826,464 / 13,756,652 (+0.00%); skipped MOVINs 0
+array busy: 7,555,552 (TOGSim SA active 6,306,454, summed over arrays)
+vector busy: 3,096,291 (TOGSim 3,133,935); DMA busy: 53,479,088 (TOGSim 18,146,809)
+time: array 14.1%, vector 5.8%, exposed_mem 80.1%, other 0.0% of 53,526,297 cycles
+  rd_compulsory              84.1 MB (  3.6%)
+  rd_intermediate           663.3 MB ( 28.6%)
+  rd_cross_kernel            51.0 MB (  2.2%)
+  rd_partial_sum              0.0 MB (  0.0%)
+  rd_tiling_external        322.0 MB ( 13.9%)
+  rd_tiling_produced        673.9 MB ( 29.0%)
+  rd_misaligned              88.2 MB (  3.8%)
+  wr_intermediate           393.8 MB ( 17.0%)
+  wr_output                  13.7 MB (  0.6%)
+  wr_rewrites                20.3 MB (  0.9%)
+  wr_misaligned              12.5 MB (  0.5%)
+wrote /workspace/3-MDP/results/edge_64x64_lpddr5/p2_spot/ticvla_qwen/inst_kernels.csv and inst_traffic.csv

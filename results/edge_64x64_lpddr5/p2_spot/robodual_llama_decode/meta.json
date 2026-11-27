@@ -1,0 +1,10 @@
+{
+ "layer": "robodual_llama_decode",
+ "config": "/workspace/3-MDP/configs/pytorchsim/edge_64x64_lpddr5.yml",
+ "dtype": "fp32",
+ "outputs": [
+  "B39",
+  "B20",
+  "B21"
+ ]
+}
