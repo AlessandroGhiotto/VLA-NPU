@@ -138,7 +138,8 @@
     \begin{itemize}
         \item System 2 (\emph{generalist}): OpenVLA-7B.
         \begin{itemize}
-            \item It reads the prompt in one pass (prefill), then generates 63 tokens one at a time (decode).
+            \item It reads the prompt in one pass (prefill), then generates 7 tokens one at a time (decode).
+            \item Together they are one action, as on the paper's robot.
         \end{itemize}
         \item System 1 (\emph{specialist}): a small diffusion transformer that also encodes the current images.
         \item The generalist runs once every 8 specialist runs. The specialist must finish every 50~ms.
@@ -171,7 +172,7 @@
         \toprule
         Share of the time on the part-1 NPU & decode \\
         \midrule
-        RoboDual & 95\% \\
+        RoboDual & 70\% \\
         TIC-VLA & 56\% \\
         \bottomrule
     \end{tabular}
@@ -258,6 +259,7 @@
     \end{center}
     \begin{itemize}
         \item System 2 no longer has to finish inside one deadline, so a slower NPU is enough.
+        \item SmolVLA and $\pi_{0.5}$ already reach this area at $k = 2$; GR00T only at $k = 8$.
         \item These three models are not trained for $k > 1$: this is what the hardware would gain.
     \end{itemize}
 \end{frame}
@@ -273,26 +275,27 @@
         \item Two NPUs are cheaper when sharing would force one NPU to be faster than either system needs alone.
         \begin{itemize}
             \item $\pi_{0.5}$ at $k = 4$ and 8: both systems are large compared with the period.
+            \item RoboDual and TIC-VLA at $k = 16$ and 24.
         \end{itemize}
         \vspace{0.5em}
         \item The System-1 NPU is small for every model except TIC-VLA, whose System 1 contains a vision encoder.
     \end{itemize}
 \end{frame}
 
-\begin{frame}{RoboDual Does Not Fit}
+\begin{frame}{RoboDual Fits at Its Own $k$}
     \begin{itemize}
         \item At $k = 8$ System 2 has $8 \times 50 = 400$~ms.
-        \item Each of the 63 decode steps reads all 6.6~GB of int8 weights.
-        \item Reading them 63 times in 400~ms needs more than 1~TB/s, $2.5\times$ the largest bandwidth we search.
+        \item Each of its 7 decode steps reads all 6.6~GB of int8 weights.
+        \item It fits, but needs the largest array and bandwidth we search.
+        \item At $k = 16$ it needs less than half the area.
         \vspace{0.8em}
-        \item The only feasible design is at $k = 32$, on two NPUs, at the largest point of the grid.
-        \item An edge NPU with LPDDR memory cannot decode a 7B model this often.
+        \item The released CALVIN evaluation generates 8 actions (63 decode steps). That would need more than 1~TB/s: no design.
     \end{itemize}
 \end{frame}
 
 \begin{frame}{TIC-VLA Fits at Its Own $k$}
     \begin{itemize}
-        \item At $k = 20$ it fits on one NPU. It is the largest design of the models that fit.
+        \item At $k = 20$ it fits on one NPU.
         \item Two NPUs are not cheaper there.
         \vspace{0.8em}
         \item Without the second VLM pass, and with the real length of the reasoning text, the area falls by 38\%.
@@ -311,7 +314,7 @@
             \item With the weights stored in the order the tiles read them: 83\%.
         \end{itemize}
         \item An NPU can reorder its weights once, offline. The cost model assumes this.
-        \item Without it, RoboDual has no feasible design at all.
+        \item Without it, RoboDual at $k = 8$ still fits, but only on two NPUs.
     \end{itemize}
 \end{frame}
 
@@ -360,7 +363,7 @@
         SmolVLA & 500~ms & 500~ms & 30 fps, $H = 50$, $s = 15$ \\
         GR00T N1.7 & 267~ms & 267~ms & 30 fps, $H = 40$, $s = 8$ (also 100~ms: NVIDIA's 10~Hz) \\
         $\pi_{0.5}$ & 500~ms & 500~ms & 50~Hz, $H = 50$, $s = 25$ (RTC paper) \\
-        RoboDual & 50~ms & 50~ms & specialist at 20~Hz, $k = 8$ (released code) \\
+        RoboDual & 50~ms & 50~ms & specialist at 20~Hz, $k = 8$ (released code); generalist outputs one action (paper's robot) \\
         TIC-VLA & 100~ms & 100~ms & policy at 10~Hz, VLM at 0.5~Hz, $k = 20$ (paper) \\
         \bottomrule
     \end{tabularx}
@@ -389,16 +392,17 @@
     \end{itemize}
 \end{frame}
 
-\begin{frame}{Note: RoboDual's Lower Bound}
+\begin{frame}{Note: RoboDual's Two Settings}
     \begin{itemize}
-        \item Generalist weights in int8: 6.6~GB (one byte per parameter).
-        \item Decode steps per System-2 output: 63 (the first of the 64 tokens comes from the prefill).
-        \item Lower bound at bandwidth $B$: $T_{S2} \ge 63 \times 6.6~\text{GB} / B$.
+        \item Generalist weights in int8: 6.6~GB (one byte per parameter). Each decode step reads all of them.
+        \item Lower bound at bandwidth $B$: $T_{S2} \ge n_{dec} \times 6.6~\text{GB} / B$.
+        \item Robot (paper, Sec.~4.4): one action, 8 tokens, $n_{dec} = 7$. At 409.6~GB/s: 113~ms. This is the setting we model.
+        \item CALVIN (released evaluation code): 8 actions, 64 tokens, $n_{dec} = 63$.
         \begin{itemize}
-            \item At 409.6~GB/s (largest in the grid): 1016~ms, before any compute.
+            \item At 409.6~GB/s: 1016~ms, before any compute.
             \item To fit 400~ms ($k = 8$): $B \ge 1.04$~TB/s.
         \end{itemize}
-        \item On the part-1 NPU in int8, its System 2 spends 56\% of the time waiting for weights to load into the array, 34\% on DRAM and 8\% computing.
+        \item On the part-1 NPU in int8, a decode step spends 59\% of its time waiting for weights to load into the array, 36\% on DRAM and 3\% computing.
     \end{itemize}
 \end{frame}
 
@@ -409,7 +413,7 @@
         \item Many small reads far apart: the DRAM reaches 62\% of its peak.
         \item A lone GEMM of the same shape with the weight stored as [input, output]: 83\%.
         \vspace{0.5em}
-        \item With PyTorchSim's efficiency, RoboDual's System 2 takes $1.34\times$ longer and no design is feasible.
+        \item With PyTorchSim's efficiency, RoboDual's decode steps take $1.34\times$ longer: at $k = 8$ only the two-NPU design remains.
         \item TIC-VLA's GEMMs reach 83--92\% with the same layout: its results do not depend on this.
     \end{itemize}
 \end{frame}
@@ -439,9 +443,9 @@
 \begin{frame}{Note: How Sure Are the Designs?}
     \begin{itemize}
         \item 95 int8 design points (every model, $k$ and kind of design).
-        \item Cost-model parameters refitted on all PyTorchSim comparisons: 88 unchanged.
-        \item 10\% margin on every predicted time: 73 unchanged; the others become larger. RoboDual's only design becomes infeasible.
-        \item One NPU vs two NPUs changes at two points in each check, where the two were close.
+        \item Cost-model parameters refitted on all PyTorchSim comparisons: 86 unchanged.
+        \item 10\% margin on every predicted time: 70 unchanged; the others become larger. None becomes infeasible.
+        \item One NPU vs two NPUs (37 points where both fit): the cheaper one changes at 4 points with the refit and 7 with the margin, all where the two differ by at most a third.
     \end{itemize}
 \end{frame}
 

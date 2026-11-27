@@ -15,7 +15,7 @@ class RoboDual(unittest.TestCase):
         s = stages("robodual")
         names = {k for k in s if not k.startswith("_")}
         self.assertEqual(names, {"gen_vision", "gen_prefix", "gen_decode", "spec_encode", "spec_denoise"})
-        self.assertEqual(s["gen_decode"]["multiplier"], 63)
+        self.assertEqual(s["gen_decode"]["multiplier"], 7)
         self.assertEqual(s["spec_denoise"]["multiplier"], 20)
         for k in ("gen_vision", "gen_prefix", "gen_decode"):
             self.assertEqual(s[k]["system"], "S2")
@@ -24,8 +24,8 @@ class RoboDual(unittest.TestCase):
         self.assertTrue(6.5e9 < s["gen_vision"]["params"] + s["gen_prefix"]["params"] < 8.0e9)
         self.assertLess(s["spec_denoise"]["params"], 30e6)
         self.assertEqual(s["_model"]["k_trained"], 8)
-        self.assertEqual(s["_model"]["generated_tokens"], 64)
-        self.assertEqual(s["_model"]["interface_elems"], (24 + 1 + 63) * 4096)
+        self.assertEqual(s["_model"]["generated_tokens"], 8)
+        self.assertEqual(s["_model"]["interface_elems"], (24 + 1 + 7) * 4096)
 
 
 class TicVla(unittest.TestCase):

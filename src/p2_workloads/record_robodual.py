@@ -6,7 +6,9 @@ file and line in configs/p2/models/robodual.json.
   external/venv-p2/bin/python src/p2_workloads/record_robodual.py
   -> results/p2_workloads/robodual/ops_<stage>.csv, stages.json
 
-System S2 = generalist OpenVLA-7B, run once per k_trained = 8 steps (vla-scripts/evaluate_calvin.py):
+System S2 = generalist OpenVLA-7B, run once per k_trained = 8 specialist steps. Real-robot setting of the paper (Sec. 4.4):
+the generalist outputs one action (8 generated tokens); the CALVIN evaluation code generates 8 actions (64 tokens) and
+is not recorded (see configs/p2/models/robodual.json).
   gen_vision   DINOv2 ViT-L/14 with 4 registers (261 tokens, 24 blocks) and SigLIP So400m/14 (256 tokens, 27 blocks)
                on the 224x224 image; the 256 patch tokens of each are concatenated (2176) and passed through the
                fused MLP projector (Linear 2176 -> 8704 -> 4096 -> 4096, GELU between). The code takes the features
@@ -14,11 +16,11 @@ System S2 = generalist OpenVLA-7B, run once per k_trained = 8 steps (vla-scripts
   gen_prefix   LLaMA-2-7B over 256 image tokens + 24 prompt tokens (assumed count) + token 29871 (appended by
                predict_action) = 281 tokens, causal mask, plus the LM head on the last position only (it gives
                generated token 1). Source: external/robodual-generalist/modeling_prismatic.py:519-523.
-  gen_decode   one greedy decode step, x63 (tokens 2..64 of the 64 generated: min_length = max_new_tokens =
-               7*8 + 8 = 64, modeling_prismatic.py:519-523). M = 1, no mask, attention over 281 + 32 = 313
-               positions (mean of 281 + j, j = 1..63), including the LM head (4096 -> 32064). The latents passed
+  gen_decode   one greedy decode step, x7 (tokens 2..8 of the 8 generated: min_length = max_new_tokens =
+               7*1 + 1 = 8 for one action, modeling_prismatic.py:519-523). M = 1, no mask, attention over 281 + 4 =
+               285 positions (mean of 281 + j, j = 1..7), including the LM head (4096 -> 32064). The latents passed
                to the specialist are the last-layer states of all positions after the first 256 (:527-530):
-               24 + 1 + 63 = 88 positions.
+               24 + 1 + 7 = 32 positions.
 System S1 = specialist (DiT_Tiny_STA with DINO ViT-S and depth ViTs), run every step:
   spec_encode  DINO ViT-S/16 on three RGB images (static current + history, gripper), the shared depth ViT on two
                depth images (static, gripper); run once per replan.
@@ -58,10 +60,10 @@ IMG = GEN["image_size"]
 PATCHES = (IMG // D["patch_size"]) ** 2                            # 256 tokens per image
 TEXT = GEN["prompt_text_tokens"]
 PREFIX = PATCHES + TEXT + GEN["extra_prompt_token"]                # 281
-NGEN = GEN["generated_tokens"]                                     # 64
-NDEC = NGEN - 1                                                    # 63 decode steps (token 1 comes from the prefill)
-CTX = PREFIX + GEN["decode_mean_extra_context"]                    # 313
-LATENTS = TEXT + GEN["extra_prompt_token"] + NDEC                  # 88 positions after the image tokens
+NGEN = GEN["generated_tokens"]                                     # 8
+NDEC = NGEN - 1                                                    # 7 decode steps (token 1 comes from the prefill)
+CTX = PREFIX + GEN["decode_mean_extra_context"]                    # 285
+LATENTS = TEXT + GEN["extra_prompt_token"] + NDEC                  # 32 positions after the image tokens
 H = SPEC["hidden_size"]
 NA, AD, NL = SPEC["num_actions"], SPEC["action_dim"], SPEC["num_obs_latents"]
 HEADS = SPEC["num_heads"]
@@ -343,7 +345,7 @@ def main():
     }
     meta = {"_model": {"name": "RoboDual", "k_trained": SPEC["k_trained"], "generated_tokens": NGEN,
                        "interface_elems": LATENTS * LM["width"],
-                       "interface_note": "generalist last-layer hidden states of the prompt, token 29871 and generated tokens 1..63 (positions after the 256 image tokens, modeling_prismatic.py:527-530), 4096 wide, per generalist call",
+                       "interface_note": "generalist last-layer hidden states of the prompt, token 29871 and generated tokens 1..7 (positions after the 256 image tokens, modeling_prismatic.py:527-530), 4096 wide, per generalist call",
                        "prompt_text_tokens": TEXT, "prefix_tokens": PREFIX, "decode_context": CTX,
                        "ddim_steps": SPEC["num_inference_steps"], "cfg_passes": SPEC["cfg_passes"],
                        "source": "external/RoboDual (prismatic/models/policy/*.py, vla-scripts/evaluate_calvin.py), external/openvla-7b/config.json, configs/p2/models/robodual.json"}}

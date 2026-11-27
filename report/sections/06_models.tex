@@ -12,7 +12,7 @@ Recent VLAs share a two-system structure: a heavy \emph{System~2} (vision encode
 
 \paragraph{$\pi_{0.5}$} (3.3B) is recorded from the PyTorch code of openpi. Each of three $224\times224$ images goes through SigLIP-So400m (27 layers, width 1152, 256 tokens) and a linear projector. The Gemma-2B VLM (18 layers, width 2048) processes a prefix of 968 tokens: 768 image tokens and 200 text tokens, padded, which also carry the robot state as discretised text. The prefix attention is bidirectional. The action expert, Gemma-300M with adaptive RMSNorm for the flow-matching time, processes 50 action tokens that attend to the prefix keys and values, for 10 denoising steps. Because the state is part of the prefix, System~1 sees only the state that System~2 saw.
 
-\paragraph{RoboDual} uses OpenVLA-7B as its \emph{generalist} (System~2). A fused DINOv2 and SigLIP encoder turns one $224\times224$ image into 256 tokens, and Llama-2-7B (32 layers, width 4096) first processes a prefix of 281 tokens (\emph{prefill}) and then generates 63 more tokens one at a time (\emph{decode}): each decode step runs all 32 layers for a single token and attends to the cached keys and values. The hidden states of the prompt and generated tokens are passed to the \emph{specialist} (System~1): a small encoder for the current images and depth (a DINO ViT-S and a depth ViT) and a 6-layer DiT of width 256, run 20 times per action chunk (10 DDIM steps, each twice for classifier-free guidance). The generalist runs once every 8 specialist runs; the specialist runs at 20~Hz.
+\paragraph{RoboDual} uses OpenVLA-7B as its \emph{generalist} (System~2). A fused DINOv2 and SigLIP encoder turns one $224\times224$ image into 256 tokens, and Llama-2-7B (32 layers, width 4096) first processes a prefix of 281 tokens (\emph{prefill}) and then generates 7 more tokens one at a time (\emph{decode}): each decode step runs all 32 layers for a single token and attends to the cached keys and values. These 8 tokens are one action (7 values and a separator), the setting of the paper's robot experiments; the released CALVIN evaluation generates 8 actions (64 tokens), which we do not record (\cref{subsec:dse-designs}). The hidden states of the prompt and generated tokens are passed to the \emph{specialist} (System~1): a small encoder for the current images and depth (a DINO ViT-S and a depth ViT) and a 6-layer DiT of width 256, run 20 times per action chunk (10 DDIM steps, each twice for classifier-free guidance). The generalist runs once every 8 specialist runs; the specialist runs at 20~Hz.
 
 \paragraph{TIC-VLA} uses InternVL3-1B as its System~2: InternViT-300M (24 layers, width 1024) encodes four $448\times448$ frames into 256 tokens each, and the Qwen2 LLM (24 layers, width 896, two key/value heads) processes a 1421-token prefix and then generates a reasoning text of up to 200 tokens, one at a time. The released code then runs the VLM a second time over prompt and answer (1621 positions) only to obtain the keys and values, although the generation pass already holds them; we record this second pass as its own stage (\emph{K/V pass}). System~1 is a 3-layer cross-attention policy with 30 queries that reads the values of the last layer of System~2, the robot state and the current frame. It encodes the current frame again with the same InternViT at every run. System~1 runs at 10~Hz and System~2 at 0.5~Hz, so one System-2 output serves 20 System-1 runs. The default recording is an upper bound: 200 tokens is the generation limit, while the reasoning annotations are about 130 tokens long. A variant with 130 tokens and no second pass (\emph{TIC-VLA lean}) gives a lower estimate.
 
@@ -47,9 +47,9 @@ $\pi_{0.5}$ & vision & S2 & 3 & 220 & 1659 & 133 \\
 \midrule
 RoboDual & generalist vision & S2 & 1 & 420 & 3148 & 133 \\
  & generalist prefill & S2 & 1 & 3681 & 26430 & 138 \\
- & generalist decode & S2 & 63 & 13.4 & 26430 & 0.5 \\
+ & generalist decode & S2 & 7 & 13.4 & 26430 & 0.5 \\
  & specialist encoder & S1 & 1 & 33.6 & 112 & 290 \\
- & specialist denoise & S1 & 20 & 0.99 & 56 & 17 \\
+ & specialist denoise & S1 & 20 & 0.78 & 56 & 13 \\
 \midrule
 TIC-VLA & vision & S2 & 4 & 726 & 1234 & 587 \\
  & VLM prefix & S2 & 1 & 1191 & 1975 & 588 \\
@@ -69,9 +69,9 @@ TIC-VLA & vision & S2 & 4 & 726 & 1234 & 587 \\
 \Cref{tab:models} shows two kinds of stage that read many weights for few tokens.
 \begin{dashlist}
     \item \textbf{The action expert is memory-bound in the three models that denoise with a large expert}, at 22--28~FLOP/B: about 50 tokens pass through large weights, and the weights are read again at every step. System~1 costs about the same per chunk in GR00T and $\pi_{0.5}$ (about 400~GFLOP and 17--18~GB in fp32).
-    \item \textbf{A decode step has the fewest FLOPs per byte}: one token passes through all the weights of the LLM, at 0.5~FLOP/B. RoboDual's System~2 reads its 26~GB of fp32 weights 64 times per output (once for the prefill and once per decode step), TIC-VLA's reads 2~GB about 200 times.
+    \item \textbf{A decode step has the fewest FLOPs per byte}: one token passes through all the weights of the LLM, at 0.5~FLOP/B. RoboDual's System~2 reads its 26~GB of fp32 weights 8 times per output (once for the prefill and once per decode step), TIC-VLA's reads 2~GB about 200 times.
 \end{dashlist}
-The cost of System~2 varies by more than $10\times$: 0.65~TFLOP per output in GR00T, 0.73 in SmolVLA, 4.6 in $\pi_{0.5}$, 4.9 in RoboDual and 8.8 in TIC-VLA (4.2 in the lean variant). RoboDual and TIC-VLA, the two models trained to run System~2 less often, have the largest System~2. TIC-VLA is also the only model whose System~1 contains a vision encoder (0.73~TFLOP per run).
+The cost of System~2 varies by more than $10\times$: 0.65~TFLOP per output in GR00T, 0.73 in SmolVLA, 4.2 in RoboDual, 4.6 in $\pi_{0.5}$ and 8.8 in TIC-VLA (4.2 in the lean variant). Of the two models trained to run System~2 less often, RoboDual has the System~2 with the most parameters (7.4B) and TIC-VLA the one with the most FLOPs. TIC-VLA is also the only model whose System~1 contains a vision encoder (0.73~TFLOP per run).
 
 \subsection{The part-1 analysis for the five models}
 \label{subsec:models-views}
@@ -94,10 +94,10 @@ The cost of System~2 varies by more than $10\times$: 0.65~TFLOP per output in GR
 \label{fig:models-traffic}
 \end{figure}
 
-The views of \cref{sec:workload_analysis} are recomputed with the cost model on the part-1 edge NPU, with PyTorchSim's tiling and fusion: the same compiler and hardware, five models (\cref{fig:models-classes}). One System-2 output and one System-1 output take 0.70~s for SmolVLA, 0.87~s for GR00T, 2.9~s for $\pi_{0.5}$, 44.6~s for RoboDual and 18.7~s for TIC-VLA (10.8~s lean).
+The views of \cref{sec:workload_analysis} are recomputed with the cost model on the part-1 edge NPU, with PyTorchSim's tiling and fusion: the same compiler and hardware, five models (\cref{fig:models-classes}). One System-2 output and one System-1 output take 0.70~s for SmolVLA, 0.87~s for GR00T, 2.9~s for $\pi_{0.5}$, 6.7~s for RoboDual and 18.7~s for TIC-VLA (10.8~s lean).
 \begin{dashlist}
     \item \textbf{In GR00T the action expert dominates} (59\%): its 1.1B-parameter DiT is read four times per chunk, while its System~2 is small. In $\pi_{0.5}$ the VLM prefix takes half the time and the expert a third.
-    \item \textbf{In RoboDual and TIC-VLA the decode dominates}: 95\% of RoboDual's time and 56\% of TIC-VLA's (63\% lean). Each decode step is limited by reading the weights from DRAM. TIC-VLA's second pass over the VLM takes another 23\%.
+    \item \textbf{In RoboDual and TIC-VLA the decode dominates}: 70\% of RoboDual's time and 56\% of TIC-VLA's (63\% lean). Each decode step is limited by reading the weights from DRAM. TIC-VLA's second pass over the VLM takes another 23\%.
     \item \textbf{At this setting the array never limits the time} (\cref{fig:models-time}): every stage spends most of its time waiting on DRAM, as in part 1. This depends on fp32 and on PyTorchSim's tiling; in int8 with the traffic-minimising tiling, the prefill and vision stages are limited by the array (\cref{subsec:dse-bounds}). The decode stages stay limited by the weights.
     \item \textbf{The extra traffic grows with the number of tokens} (\cref{fig:models-traffic}): stages with many tokens need tiles that do not fit 4~MB, so weights and attention keys and values are read again (SmolVLA vision $15\times$ its compulsory traffic, TIC-VLA vision and prefix $17$--$18\times$, its K/V pass $32\times$). Stages with one token or a few tens of tokens, every decode step and every expert, stay within $1.0$--$2.0\times$.
 \end{dashlist}

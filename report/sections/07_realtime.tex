@@ -20,7 +20,7 @@ The operating points come from the papers and the released code:
     \item \textbf{SmolVLA}: 30~fps, $H=50$, $s=15$: 500~ms.
     \item \textbf{GR00T N1.7}: 30~fps, $H=40$, $s=8$ (NVIDIA's value for real-time deployment): 267~ms. NVIDIA also recommends an inference rate of at least 10~Hz, i.e.\ 100~ms ($s=3$); we report this target as a second operating point.
     \item \textbf{$\pi_{0.5}$}: 50~Hz, $H=50$, $s=25$ (the execution horizon of the RTC paper on the real robots): 500~ms.
-    \item \textbf{RoboDual}: the specialist runs at 20~Hz, so each System-1 output is due every $P_1 = 50$~ms, with a deadline $D_1 = 50$~ms. The generalist runs once every $k = 8$ specialist runs.
+    \item \textbf{RoboDual}: the specialist runs at 20~Hz, so each System-1 output is due every $P_1 = 50$~ms, with a deadline $D_1 = 50$~ms. The generalist runs once every $k = 8$ specialist runs and outputs one action, as on the paper's robot.
     \item \textbf{TIC-VLA}: the policy runs at 10~Hz, $P_1 = D_1 = 100$~ms; the VLM at 0.5~Hz, $k = 20$.
 \end{dashlist}
 RoboDual and TIC-VLA do not use action chunks with RTC: System~1 outputs actions at a fixed rate, and the deadline is its period. For the RTC models the System-1 period is the replan period $P_1 = s\Delta t$ and the deadline $D_1$ is the budget of \cref{eq:budget}.
@@ -46,7 +46,7 @@ When System~2 runs at every inference, as in the released code of SmolVLA, GR00T
     \item \textbf{SmolVLA} meets its budget on every reference NPU except the edge one in fp32.
     \item \textbf{GR00T} meets 267~ms on the mid NPU in bf16 and on the large one. The 10~Hz target is missed by 18\% even on the large NPU in bf16.
     \item \textbf{$\pi_{0.5}$} meets 500~ms only on the large NPU in bf16 (254~ms).
-    \item \textbf{RoboDual and TIC-VLA} are far from their deadlines at $k = 1$: on the large bf16 NPU System~2 alone takes 5.8~s and 2.3~s against 50 and 100~ms. Both are trained to run with $k > 1$.
+    \item \textbf{RoboDual and TIC-VLA} are far from their deadlines at $k = 1$: on the large bf16 NPU System~2 alone takes 0.81~s and 2.3~s against 50 and 100~ms. Both are trained to run with $k > 1$.
 \end{dashlist}
 Without asynchronous execution the robot would be stopped 13\%, 31\% and 34\% of the time (SmolVLA, GR00T, $\pi_{0.5}$) on the large bf16 NPU. For reference, NVIDIA measures 77~ms on a Jetson AGX Thor and 149~ms on a Jetson Orin for a whole policy call in the same GR00T configuration (TensorRT); our large bf16 NPU takes 118~ms for the model alone.
 

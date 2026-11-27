@@ -1408,9 +1408,9 @@ gen_decode,6,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,7,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,8,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,9,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,10,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,11,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,12,attention (fused flash),252982
+gen_decode,10,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,11,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,12,attention (fused flash),230629
 gen_decode,13,GEMM (linear layers),1638057
 gen_decode,14,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,15,"other vector (norms, RoPE, act., copies)",4722
@@ -1429,9 +1429,9 @@ gen_decode,27,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,28,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,29,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,30,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,31,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,32,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,33,attention (fused flash),252982
+gen_decode,31,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,32,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,33,attention (fused flash),230629
 gen_decode,34,GEMM (linear layers),1638057
 gen_decode,35,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,36,"other vector (norms, RoPE, act., copies)",4722
@@ -1450,9 +1450,9 @@ gen_decode,48,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,49,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,50,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,51,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,52,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,53,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,54,attention (fused flash),252982
+gen_decode,52,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,53,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,54,attention (fused flash),230629
 gen_decode,55,GEMM (linear layers),1638057
 gen_decode,56,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,57,"other vector (norms, RoPE, act., copies)",4722
@@ -1471,9 +1471,9 @@ gen_decode,69,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,70,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,71,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,72,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,73,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,74,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,75,attention (fused flash),252982
+gen_decode,73,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,74,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,75,attention (fused flash),230629
 gen_decode,76,GEMM (linear layers),1638057
 gen_decode,77,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,78,"other vector (norms, RoPE, act., copies)",4722
@@ -1492,9 +1492,9 @@ gen_decode,90,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,91,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,92,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,93,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,94,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,95,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,96,attention (fused flash),252982
+gen_decode,94,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,95,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,96,attention (fused flash),230629
 gen_decode,97,GEMM (linear layers),1638057
 gen_decode,98,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,99,"other vector (norms, RoPE, act., copies)",4722
@@ -1513,9 +1513,9 @@ gen_decode,111,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,112,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,113,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,114,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,115,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,116,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,117,attention (fused flash),252982
+gen_decode,115,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,116,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,117,attention (fused flash),230629
 gen_decode,118,GEMM (linear layers),1638057
 gen_decode,119,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,120,"other vector (norms, RoPE, act., copies)",4722
@@ -1534,9 +1534,9 @@ gen_decode,132,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,133,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,134,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,135,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,136,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,137,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,138,attention (fused flash),252982
+gen_decode,136,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,137,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,138,attention (fused flash),230629
 gen_decode,139,GEMM (linear layers),1638057
 gen_decode,140,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,141,"other vector (norms, RoPE, act., copies)",4722
@@ -1555,9 +1555,9 @@ gen_decode,153,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,154,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,155,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,156,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,157,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,158,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,159,attention (fused flash),252982
+gen_decode,157,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,158,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,159,attention (fused flash),230629
 gen_decode,160,GEMM (linear layers),1638057
 gen_decode,161,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,162,"other vector (norms, RoPE, act., copies)",4722
@@ -1576,9 +1576,9 @@ gen_decode,174,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,175,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,176,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,177,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,178,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,179,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,180,attention (fused flash),252982
+gen_decode,178,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,179,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,180,attention (fused flash),230629
 gen_decode,181,GEMM (linear layers),1638057
 gen_decode,182,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,183,"other vector (norms, RoPE, act., copies)",4722
@@ -1597,9 +1597,9 @@ gen_decode,195,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,196,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,197,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,198,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,199,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,200,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,201,attention (fused flash),252982
+gen_decode,199,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,200,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,201,attention (fused flash),230629
 gen_decode,202,GEMM (linear layers),1638057
 gen_decode,203,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,204,"other vector (norms, RoPE, act., copies)",4722
@@ -1618,9 +1618,9 @@ gen_decode,216,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,217,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,218,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,219,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,220,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,221,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,222,attention (fused flash),252982
+gen_decode,220,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,221,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,222,attention (fused flash),230629
 gen_decode,223,GEMM (linear layers),1638057
 gen_decode,224,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,225,"other vector (norms, RoPE, act., copies)",4722
@@ -1639,9 +1639,9 @@ gen_decode,237,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,238,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,239,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,240,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,241,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,242,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,243,attention (fused flash),252982
+gen_decode,241,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,242,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,243,attention (fused flash),230629
 gen_decode,244,GEMM (linear layers),1638057
 gen_decode,245,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,246,"other vector (norms, RoPE, act., copies)",4722
@@ -1660,9 +1660,9 @@ gen_decode,258,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,259,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,260,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,261,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,262,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,263,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,264,attention (fused flash),252982
+gen_decode,262,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,263,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,264,attention (fused flash),230629
 gen_decode,265,GEMM (linear layers),1638057
 gen_decode,266,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,267,"other vector (norms, RoPE, act., copies)",4722
@@ -1681,9 +1681,9 @@ gen_decode,279,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,280,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,281,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,282,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,283,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,284,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,285,attention (fused flash),252982
+gen_decode,283,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,284,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,285,attention (fused flash),230629
 gen_decode,286,GEMM (linear layers),1638057
 gen_decode,287,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,288,"other vector (norms, RoPE, act., copies)",4722
@@ -1702,9 +1702,9 @@ gen_decode,300,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,301,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,302,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,303,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,304,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,305,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,306,attention (fused flash),252982
+gen_decode,304,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,305,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,306,attention (fused flash),230629
 gen_decode,307,GEMM (linear layers),1638057
 gen_decode,308,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,309,"other vector (norms, RoPE, act., copies)",4722
@@ -1723,9 +1723,9 @@ gen_decode,321,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,322,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,323,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,324,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,325,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,326,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,327,attention (fused flash),252982
+gen_decode,325,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,326,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,327,attention (fused flash),230629
 gen_decode,328,GEMM (linear layers),1638057
 gen_decode,329,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,330,"other vector (norms, RoPE, act., copies)",4722
@@ -1744,9 +1744,9 @@ gen_decode,342,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,343,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,344,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,345,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,346,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,347,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,348,attention (fused flash),252982
+gen_decode,346,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,347,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,348,attention (fused flash),230629
 gen_decode,349,GEMM (linear layers),1638057
 gen_decode,350,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,351,"other vector (norms, RoPE, act., copies)",4722
@@ -1765,9 +1765,9 @@ gen_decode,363,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,364,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,365,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,366,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,367,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,368,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,369,attention (fused flash),252982
+gen_decode,367,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,368,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,369,attention (fused flash),230629
 gen_decode,370,GEMM (linear layers),1638057
 gen_decode,371,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,372,"other vector (norms, RoPE, act., copies)",4722
@@ -1786,9 +1786,9 @@ gen_decode,384,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,385,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,386,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,387,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,388,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,389,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,390,attention (fused flash),252982
+gen_decode,388,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,389,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,390,attention (fused flash),230629
 gen_decode,391,GEMM (linear layers),1638057
 gen_decode,392,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,393,"other vector (norms, RoPE, act., copies)",4722
@@ -1807,9 +1807,9 @@ gen_decode,405,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,406,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,407,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,408,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,409,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,410,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,411,attention (fused flash),252982
+gen_decode,409,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,410,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,411,attention (fused flash),230629
 gen_decode,412,GEMM (linear layers),1638057
 gen_decode,413,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,414,"other vector (norms, RoPE, act., copies)",4722
@@ -1828,9 +1828,9 @@ gen_decode,426,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,427,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,428,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,429,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,430,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,431,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,432,attention (fused flash),252982
+gen_decode,430,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,431,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,432,attention (fused flash),230629
 gen_decode,433,GEMM (linear layers),1638057
 gen_decode,434,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,435,"other vector (norms, RoPE, act., copies)",4722
@@ -1849,9 +1849,9 @@ gen_decode,447,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,448,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,449,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,450,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,451,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,452,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,453,attention (fused flash),252982
+gen_decode,451,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,452,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,453,attention (fused flash),230629
 gen_decode,454,GEMM (linear layers),1638057
 gen_decode,455,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,456,"other vector (norms, RoPE, act., copies)",4722
@@ -1870,9 +1870,9 @@ gen_decode,468,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,469,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,470,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,471,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,472,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,473,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,474,attention (fused flash),252982
+gen_decode,472,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,473,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,474,attention (fused flash),230629
 gen_decode,475,GEMM (linear layers),1638057
 gen_decode,476,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,477,"other vector (norms, RoPE, act., copies)",4722
@@ -1891,9 +1891,9 @@ gen_decode,489,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,490,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,491,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,492,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,493,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,494,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,495,attention (fused flash),252982
+gen_decode,493,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,494,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,495,attention (fused flash),230629
 gen_decode,496,GEMM (linear layers),1638057
 gen_decode,497,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,498,"other vector (norms, RoPE, act., copies)",4722
@@ -1912,9 +1912,9 @@ gen_decode,510,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,511,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,512,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,513,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,514,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,515,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,516,attention (fused flash),252982
+gen_decode,514,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,515,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,516,attention (fused flash),230629
 gen_decode,517,GEMM (linear layers),1638057
 gen_decode,518,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,519,"other vector (norms, RoPE, act., copies)",4722
@@ -1933,9 +1933,9 @@ gen_decode,531,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,532,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,533,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,534,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,535,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,536,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,537,attention (fused flash),252982
+gen_decode,535,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,536,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,537,attention (fused flash),230629
 gen_decode,538,GEMM (linear layers),1638057
 gen_decode,539,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,540,"other vector (norms, RoPE, act., copies)",4722
@@ -1954,9 +1954,9 @@ gen_decode,552,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,553,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,554,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,555,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,556,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,557,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,558,attention (fused flash),252982
+gen_decode,556,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,557,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,558,attention (fused flash),230629
 gen_decode,559,GEMM (linear layers),1638057
 gen_decode,560,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,561,"other vector (norms, RoPE, act., copies)",4722
@@ -1975,9 +1975,9 @@ gen_decode,573,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,574,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,575,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,576,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,577,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,578,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,579,attention (fused flash),252982
+gen_decode,577,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,578,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,579,attention (fused flash),230629
 gen_decode,580,GEMM (linear layers),1638057
 gen_decode,581,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,582,"other vector (norms, RoPE, act., copies)",4722
@@ -1996,9 +1996,9 @@ gen_decode,594,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,595,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,596,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,597,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,598,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,599,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,600,attention (fused flash),252982
+gen_decode,598,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,599,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,600,attention (fused flash),230629
 gen_decode,601,GEMM (linear layers),1638057
 gen_decode,602,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,603,"other vector (norms, RoPE, act., copies)",4722
@@ -2017,9 +2017,9 @@ gen_decode,615,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,616,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,617,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,618,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,619,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,620,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,621,attention (fused flash),252982
+gen_decode,619,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,620,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,621,attention (fused flash),230629
 gen_decode,622,GEMM (linear layers),1638057
 gen_decode,623,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,624,"other vector (norms, RoPE, act., copies)",4722
@@ -2038,9 +2038,9 @@ gen_decode,636,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,637,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,638,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,639,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,640,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,641,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,642,attention (fused flash),252982
+gen_decode,640,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,641,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,642,attention (fused flash),230629
 gen_decode,643,GEMM (linear layers),1638057
 gen_decode,644,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,645,"other vector (norms, RoPE, act., copies)",4722
@@ -2059,9 +2059,9 @@ gen_decode,657,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,658,"other vector (norms, RoPE, act., copies)",4993
 gen_decode,659,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,660,"other vector (norms, RoPE, act., copies)",3773
-gen_decode,661,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,662,"other vector (norms, RoPE, act., copies)",304068
-gen_decode,663,attention (fused flash),252982
+gen_decode,661,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,662,"other vector (norms, RoPE, act., copies)",277074
+gen_decode,663,attention (fused flash),230629
 gen_decode,664,GEMM (linear layers),1638057
 gen_decode,665,"other vector (norms, RoPE, act., copies)",3276
 gen_decode,666,"other vector (norms, RoPE, act., copies)",4722
@@ -2432,10 +2432,10 @@ spec_denoise,90,GEMM (linear layers),28880
 spec_denoise,91,"other vector (norms, RoPE, act., copies)",2795
 spec_denoise,92,"other vector (norms, RoPE, act., copies)",3036
 spec_denoise,93,"other vector (norms, RoPE, act., copies)",4722
-spec_denoise,94,GEMM (linear layers),141842
-spec_denoise,95,"other vector (norms, RoPE, act., copies)",4993
+spec_denoise,94,GEMM (linear layers),156411
+spec_denoise,95,"other vector (norms, RoPE, act., copies)",3306
 spec_denoise,96,"other vector (norms, RoPE, act., copies)",2432
-spec_denoise,97,"other vector (norms, RoPE, act., copies)",10024
+spec_denoise,97,"other vector (norms, RoPE, act., copies)",6650
 spec_denoise,98,"other vector (norms, RoPE, act., copies)",2372
 spec_denoise,99,GEMM (linear layers),40955
 spec_denoise,100,"other vector (norms, RoPE, act., copies)",2553
@@ -2457,18 +2457,18 @@ spec_denoise,115,"attention matmul (QK^T, PV)",3896
 spec_denoise,116,"other vector (norms, RoPE, act., copies)",2794
 spec_denoise,117,GEMM (linear layers),9122
 spec_denoise,118,"other vector (norms, RoPE, act., copies)",2824
-spec_denoise,119,"other vector (norms, RoPE, act., copies)",6741
-spec_denoise,120,"other vector (norms, RoPE, act., copies)",11139
+spec_denoise,119,"other vector (norms, RoPE, act., copies)",5054
+spec_denoise,120,"other vector (norms, RoPE, act., copies)",7765
 spec_denoise,121,GEMM (linear layers),9122
 spec_denoise,122,"other vector (norms, RoPE, act., copies)",2794
-spec_denoise,123,GEMM (linear layers),15110
-spec_denoise,124,GEMM (linear layers),15110
-spec_denoise,125,"attention matmul (QK^T, PV)",6503
-spec_denoise,126,"other vector (norms, RoPE, act., copies)",3276
-spec_denoise,127,attention softmax,3276
-spec_denoise,128,attention softmax,3276
-spec_denoise,129,attention softmax,4240
-spec_denoise,130,"attention matmul (QK^T, PV)",6503
+spec_denoise,123,GEMM (linear layers),12315
+spec_denoise,124,GEMM (linear layers),12315
+spec_denoise,125,"attention matmul (QK^T, PV)",4756
+spec_denoise,126,"other vector (norms, RoPE, act., copies)",2854
+spec_denoise,127,attention softmax,2854
+spec_denoise,128,attention softmax,2854
+spec_denoise,129,attention softmax,3397
+spec_denoise,130,"attention matmul (QK^T, PV)",4756
 spec_denoise,131,"other vector (norms, RoPE, act., copies)",2794
 spec_denoise,132,GEMM (linear layers),9122
 spec_denoise,133,"other vector (norms, RoPE, act., copies)",2824
@@ -2497,18 +2497,18 @@ spec_denoise,155,"attention matmul (QK^T, PV)",3896
 spec_denoise,156,"other vector (norms, RoPE, act., copies)",2794
 spec_denoise,157,GEMM (linear layers),9122
 spec_denoise,158,"other vector (norms, RoPE, act., copies)",2824
-spec_denoise,159,"other vector (norms, RoPE, act., copies)",6741
-spec_denoise,160,"other vector (norms, RoPE, act., copies)",11139
+spec_denoise,159,"other vector (norms, RoPE, act., copies)",5054
+spec_denoise,160,"other vector (norms, RoPE, act., copies)",7765
 spec_denoise,161,GEMM (linear layers),9122
 spec_denoise,162,"other vector (norms, RoPE, act., copies)",2794
-spec_denoise,163,GEMM (linear layers),15110
-spec_denoise,164,GEMM (linear layers),15110
-spec_denoise,165,"attention matmul (QK^T, PV)",6503
-spec_denoise,166,"other vector (norms, RoPE, act., copies)",3276
-spec_denoise,167,attention softmax,3276
-spec_denoise,168,attention softmax,3276
-spec_denoise,169,attention softmax,4240
-spec_denoise,170,"attention matmul (QK^T, PV)",6503
+spec_denoise,163,GEMM (linear layers),12315
+spec_denoise,164,GEMM (linear layers),12315
+spec_denoise,165,"attention matmul (QK^T, PV)",4756
+spec_denoise,166,"other vector (norms, RoPE, act., copies)",2854
+spec_denoise,167,attention softmax,2854
+spec_denoise,168,attention softmax,2854
+spec_denoise,169,attention softmax,3397
+spec_denoise,170,"attention matmul (QK^T, PV)",4756
 spec_denoise,171,"other vector (norms, RoPE, act., copies)",2794
 spec_denoise,172,GEMM (linear layers),9122
 spec_denoise,173,"other vector (norms, RoPE, act., copies)",2824
@@ -2537,18 +2537,18 @@ spec_denoise,195,"attention matmul (QK^T, PV)",3896
 spec_denoise,196,"other vector (norms, RoPE, act., copies)",2794
 spec_denoise,197,GEMM (linear layers),9122
 spec_denoise,198,"other vector (norms, RoPE, act., copies)",2824
-spec_denoise,199,"other vector (norms, RoPE, act., copies)",6741
-spec_denoise,200,"other vector (norms, RoPE, act., copies)",11139
+spec_denoise,199,"other vector (norms, RoPE, act., copies)",5054
+spec_denoise,200,"other vector (norms, RoPE, act., copies)",7765
 spec_denoise,201,GEMM (linear layers),9122
 spec_denoise,202,"other vector (norms, RoPE, act., copies)",2794
-spec_denoise,203,GEMM (linear layers),15110
-spec_denoise,204,GEMM (linear layers),15110
-spec_denoise,205,"attention matmul (QK^T, PV)",6503
-spec_denoise,206,"other vector (norms, RoPE, act., copies)",3276
-spec_denoise,207,attention softmax,3276
-spec_denoise,208,attention softmax,3276
-spec_denoise,209,attention softmax,4240
-spec_denoise,210,"attention matmul (QK^T, PV)",6503
+spec_denoise,203,GEMM (linear layers),12315
+spec_denoise,204,GEMM (linear layers),12315
+spec_denoise,205,"attention matmul (QK^T, PV)",4756
+spec_denoise,206,"other vector (norms, RoPE, act., copies)",2854
+spec_denoise,207,attention softmax,2854
+spec_denoise,208,attention softmax,2854
+spec_denoise,209,attention softmax,3397
+spec_denoise,210,"attention matmul (QK^T, PV)",4756
 spec_denoise,211,"other vector (norms, RoPE, act., copies)",2794
 spec_denoise,212,GEMM (linear layers),9122
 spec_denoise,213,"other vector (norms, RoPE, act., copies)",2824
@@ -2577,18 +2577,18 @@ spec_denoise,235,"attention matmul (QK^T, PV)",3896
 spec_denoise,236,"other vector (norms, RoPE, act., copies)",2794
 spec_denoise,237,GEMM (linear layers),9122
 spec_denoise,238,"other vector (norms, RoPE, act., copies)",2824
-spec_denoise,239,"other vector (norms, RoPE, act., copies)",6741
-spec_denoise,240,"other vector (norms, RoPE, act., copies)",11139
+spec_denoise,239,"other vector (norms, RoPE, act., copies)",5054
+spec_denoise,240,"other vector (norms, RoPE, act., copies)",7765
 spec_denoise,241,GEMM (linear layers),9122
 spec_denoise,242,"other vector (norms, RoPE, act., copies)",2794
-spec_denoise,243,GEMM (linear layers),15110
-spec_denoise,244,GEMM (linear layers),15110
-spec_denoise,245,"attention matmul (QK^T, PV)",6503
-spec_denoise,246,"other vector (norms, RoPE, act., copies)",3276
-spec_denoise,247,attention softmax,3276
-spec_denoise,248,attention softmax,3276
-spec_denoise,249,attention softmax,4240
-spec_denoise,250,"attention matmul (QK^T, PV)",6503
+spec_denoise,243,GEMM (linear layers),12315
+spec_denoise,244,GEMM (linear layers),12315
+spec_denoise,245,"attention matmul (QK^T, PV)",4756
+spec_denoise,246,"other vector (norms, RoPE, act., copies)",2854
+spec_denoise,247,attention softmax,2854
+spec_denoise,248,attention softmax,2854
+spec_denoise,249,attention softmax,3397
+spec_denoise,250,"attention matmul (QK^T, PV)",4756
 spec_denoise,251,"other vector (norms, RoPE, act., copies)",2794
 spec_denoise,252,GEMM (linear layers),9122
 spec_denoise,253,"other vector (norms, RoPE, act., copies)",2824
@@ -2617,18 +2617,18 @@ spec_denoise,275,"attention matmul (QK^T, PV)",3896
 spec_denoise,276,"other vector (norms, RoPE, act., copies)",2794
 spec_denoise,277,GEMM (linear layers),9122
 spec_denoise,278,"other vector (norms, RoPE, act., copies)",2824
-spec_denoise,279,"other vector (norms, RoPE, act., copies)",6741
-spec_denoise,280,"other vector (norms, RoPE, act., copies)",11139
+spec_denoise,279,"other vector (norms, RoPE, act., copies)",5054
+spec_denoise,280,"other vector (norms, RoPE, act., copies)",7765
 spec_denoise,281,GEMM (linear layers),9122
 spec_denoise,282,"other vector (norms, RoPE, act., copies)",2794
-spec_denoise,283,GEMM (linear layers),15110
-spec_denoise,284,GEMM (linear layers),15110
-spec_denoise,285,"attention matmul (QK^T, PV)",6503
-spec_denoise,286,"other vector (norms, RoPE, act., copies)",3276
-spec_denoise,287,attention softmax,3276
-spec_denoise,288,attention softmax,3276
-spec_denoise,289,attention softmax,4240
-spec_denoise,290,"attention matmul (QK^T, PV)",6503
+spec_denoise,283,GEMM (linear layers),12315
+spec_denoise,284,GEMM (linear layers),12315
+spec_denoise,285,"attention matmul (QK^T, PV)",4756
+spec_denoise,286,"other vector (norms, RoPE, act., copies)",2854
+spec_denoise,287,attention softmax,2854
+spec_denoise,288,attention softmax,2854
+spec_denoise,289,attention softmax,3397
+spec_denoise,290,"attention matmul (QK^T, PV)",4756
 spec_denoise,291,"other vector (norms, RoPE, act., copies)",2794
 spec_denoise,292,GEMM (linear layers),9122
 spec_denoise,293,"other vector (norms, RoPE, act., copies)",2824
@@ -2657,18 +2657,18 @@ spec_denoise,315,"attention matmul (QK^T, PV)",3896
 spec_denoise,316,"other vector (norms, RoPE, act., copies)",2794
 spec_denoise,317,GEMM (linear layers),9122
 spec_denoise,318,"other vector (norms, RoPE, act., copies)",2824
-spec_denoise,319,"other vector (norms, RoPE, act., copies)",6741
-spec_denoise,320,"other vector (norms, RoPE, act., copies)",11139
+spec_denoise,319,"other vector (norms, RoPE, act., copies)",5054
+spec_denoise,320,"other vector (norms, RoPE, act., copies)",7765
 spec_denoise,321,GEMM (linear layers),9122
 spec_denoise,322,"other vector (norms, RoPE, act., copies)",2794
-spec_denoise,323,GEMM (linear layers),15110
-spec_denoise,324,GEMM (linear layers),15110
-spec_denoise,325,"attention matmul (QK^T, PV)",6503
-spec_denoise,326,"other vector (norms, RoPE, act., copies)",3276
-spec_denoise,327,attention softmax,3276
-spec_denoise,328,attention softmax,3276
-spec_denoise,329,attention softmax,4240
-spec_denoise,330,"attention matmul (QK^T, PV)",6503
+spec_denoise,323,GEMM (linear layers),12315
+spec_denoise,324,GEMM (linear layers),12315
+spec_denoise,325,"attention matmul (QK^T, PV)",4756
+spec_denoise,326,"other vector (norms, RoPE, act., copies)",2854
+spec_denoise,327,attention softmax,2854
+spec_denoise,328,attention softmax,2854
+spec_denoise,329,attention softmax,3397
+spec_denoise,330,"attention matmul (QK^T, PV)",4756
 spec_denoise,331,"other vector (norms, RoPE, act., copies)",2794
 spec_denoise,332,GEMM (linear layers),9122
 spec_denoise,333,"other vector (norms, RoPE, act., copies)",2824
