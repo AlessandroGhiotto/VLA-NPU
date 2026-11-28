@@ -157,9 +157,13 @@ TIC-VLA,"part-1 edge NPU, min-traffic tiling",S1,W4A16,64x64 4 MB 51.2 GB/s 1 GH
 "TIC-VLA (130 CoT tokens, no K/V pass)","part-1 edge NPU, min-traffic tiling",S1,W4A16,64x64 4 MB 51.2 GB/s 1 GHz vec x1,276.49,35.11,0.04,25.42,0.0,39.07,0.36
 SmolVLA,"chosen one NPU, k = 1 (s = 15)",S2,W8A8 static attn-int8 rescale-array,64x64 2 MB 25.6 GB/s 0.75 GHz vec x1,332.28,52.73,0.0,12.85,19.55,14.02,0.85
 SmolVLA,"chosen one NPU, k = 1 (s = 15)",S1,W8A8 static attn-int8 rescale-array,64x64 2 MB 25.6 GB/s 0.5 GHz vec x1,133.09,24.11,5.72,13.6,4.99,36.58,15.01
+SmolVLA,"chosen one NPU, k = 1 (s = 3 (100 ms, common))",S2,W8A8 static attn-int8 rescale-array,128x128 4 MB 102.4 GB/s 1.5 GHz vec x2,63.47,48.26,0.15,6.42,10.07,32.87,2.22
+SmolVLA,"chosen one NPU, k = 1 (s = 3 (100 ms, common))",S1,W8A8 static attn-int8 rescale-array,128x128 4 MB 102.4 GB/s 1.5 GHz vec x2,34.64,12.56,10.76,4.35,2.36,50.75,19.22
 GR00T N1.7,"chosen one NPU, k = 1 (s = 8)",S2,W8A8 static attn-int8 rescale-array,64x64 2 MB 51.2 GB/s 1.5 GHz vec x1,124.3,51.41,0.01,8.94,7.55,30.32,1.77
 GR00T N1.7,"chosen one NPU, k = 1 (s = 8)",S1,W8A8 static attn-int8 rescale-array,64x64 2 MB 51.2 GB/s 1.5 GHz vec x1,137.14,26.81,14.0,4.01,2.42,49.96,2.8
 GR00T N1.7,"chosen one NPU, k = 1 (s = 3 (10 Hz))",S2,W8A8 static attn-int8 rescale-vector,128x128 4 MB 204.8 GB/s 1.5 GHz vec x1,44.59,44.88,1.2,11.77,21.69,15.44,5.03
 GR00T N1.7,"chosen one NPU, k = 1 (s = 3 (10 Hz))",S1,W8A8 static attn-int8 rescale-vector,128x128 4 MB 204.8 GB/s 1.5 GHz vec x1,47.18,26.74,32.57,5.71,12.29,13.27,9.42
 π0.5,"chosen one NPU, k = 1 (s = 25)",S2,W8A8 static attn-int8 rescale-vector,128x128 4 MB 102.4 GB/s 1 GHz vec x1,343.95,44.65,0.0,12.3,21.71,20.09,1.25
 π0.5,"chosen one NPU, k = 1 (s = 25)",S1,W8A8 static attn-int8 rescale-vector,128x128 4 MB 102.4 GB/s 1.5 GHz vec x1,148.83,6.1,12.2,7.93,14.52,52.21,7.04
+π0.5,"chosen one NPU, k = 1 (s = 5 (100 ms, common))",S2,W8A8 static attn-int8 rescale-array,256x256 8 MB 409.6 GB/s 1.5 GHz vec x2,59.26,46.12,0.0,11.9,5.02,32.91,4.05
+π0.5,"chosen one NPU, k = 1 (s = 5 (100 ms, common))",S1,W8A8 static attn-int8 rescale-array,256x256 8 MB 409.6 GB/s 1.5 GHz vec x2,39.73,10.84,26.57,7.43,6.74,24.14,24.28

@@ -50,7 +50,7 @@ class Regression(unittest.TestCase):
         got = [{k: str(v) for k, v in r.items()} for r in DESIGNS()]
         for p3set, p2set in (("part 2 (no conversions)", "int8 allowed"), ("bf16 at least", "bf16 at least")):
             a = {key(r): r for r in ref if r["precisions"] == p2set}
-            b = {key(r): r for r in got if r["scheme_set"] == p3set}
+            b = {key(r): r for r in got if r["scheme_set"] == p3set and "common" not in r["point"]}
             self.assertEqual(set(a), set(b))
             for kk, ra in a.items():
                 for col in CHECKED:
@@ -61,6 +61,12 @@ class Regression(unittest.TestCase):
                             self.assertEqual(ra[col], b[kk][col])
                         else:
                             self.assertEqual(float(ra[col]), float(b[kk][col]))
+
+
+class CommonDeadline(unittest.TestCase):
+    def test_common_points(self):
+        pts = {(r["model"], r["point"], r["budget_ms"]) for r in DESIGNS() if "common" in r["point"]}
+        self.assertEqual(pts, {("SmolVLA", "s = 3 (100 ms, common)", 100), ("π0.5", "s = 5 (100 ms, common)", 100)})
 
 
 class Sets(unittest.TestCase):

@@ -296,6 +296,21 @@ def _groups(rows, mixing):
     return g
 
 
+COMMON_D1 = 0.1        # s: the deadline shared by every model (part 3a comparison across models)
+
+
+def operating_points(m):
+    """dse.operating_points plus a common 100 ms deadline for the chunk (RTC) models: s = COMMON_D1 / dt, when no
+    point has that s yet (GR00T's 10 Hz target already is s = 3). RoboDual (50 ms) and TIC-VLA (100 ms) keep their
+    own period."""
+    pts = dse.operating_points(m)
+    if "H" in m:
+        s = round(COMMON_D1 / m["dt"])
+        if all(mp["s"] != s for _, mp in pts):
+            pts.append((f"s = {s} (100 ms, common)", {**m, "s": s}))
+    return pts
+
+
 def _best(space, mixing):
     by = {}
     for r in space:
@@ -327,7 +342,7 @@ def _best(space, mixing):
         T2, T1 = c2["t"][I2][:, :, None], c1["t"][I1][:, None, :]
         E2, E1 = c2["energy_mj"][I2][:, :, None], c1["energy_mj"][I1][:, None, :]
         F2, F1 = c2["clock_ghz"][I2][:, :, None], c1["clock_ghz"][I1][:, None, :]
-        for point, m in dse.operating_points(m0):
+        for point, m in operating_points(m0):
             P1, D1 = RT.s1_period(m), RT.s1_deadline(m)
 
             def one_npu(k):

@@ -258,6 +258,19 @@
     \end{itemize}
 \end{frame}
 
+\begin{frame}{Every Model at the Same Deadline: 100~ms}
+    \begin{figure}
+        \centering
+        \includegraphics[width=\textwidth,height=0.44\textheight,keepaspectratio]{p3/quant_common.pdf}
+    \end{figure}
+    \small
+    \begin{itemize}
+        \item The papers' deadlines go from 50 to 500~ms. Here System 1 has 100~ms everywhere: SmolVLA replans every 3 actions, $\pi_{0.5}$ every 5. RoboDual keeps its 50~ms.
+        \item At the same deadline, $\pi_{0.5}$ needs about as much area as RoboDual and TIC-VLA lean; SmolVLA and GR00T stay the smallest.
+        \item From $k = 8$, $\pi_{0.5}$'s area stops falling: its System 1 alone sets it.
+    \end{itemize}
+\end{frame}
+
 \begin{frame}{The One Large Change: TIC-VLA at $k = 8$}
     \begin{itemize}
         \item On two NPUs, System 2 has $8 \times 100$~ms.
@@ -476,9 +489,9 @@
 \begin{frame}{Note: Waiting for the Running System-2 Kernel}
     \begin{itemize}
         \item One NPU, System 2 every $k$: System 1 can start only when the running System-2 kernel ends.
-        \item Stricter check: $T_{S1} + \max_j T_{S2,j} \le D_1$, on the 37 chosen designs (\texttt{src/p3\_quant/blocking.py}).
+        \item Stricter check: $T_{S1} + \max_j T_{S2,j} \le D_1$, on the 49 chosen designs (\texttt{src/p3\_quant/blocking.py}).
         \item No design fails, with or without conversions.
-        \item The wait uses a median of 4\% of System 1's slack $D_1 - T_{S1}$, at most 31\% ($\pi_{0.5}$ at $k = 32$: a 43~ms prefix GEMM, 141~ms of slack).
+        \item The wait uses a median of 6\% of System 1's slack $D_1 - T_{S1}$, at most 31\% ($\pi_{0.5}$ at $k = 32$: a 43~ms prefix GEMM, 141~ms of slack).
         \item Nothing on chip has to be saved at a switch: every kernel reads its inputs from DRAM and writes its output to DRAM.
     \end{itemize}
 \end{frame}

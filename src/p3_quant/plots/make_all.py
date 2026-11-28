@@ -6,6 +6,7 @@
   quant_spot        PyTorchSim check of the conversion kernels: model / simulator cycle ratio
   quant_area_main   deck: least area at k = 8 per model, with conversions vs part 2's free int8 vs bf16 at least
   quant_split_main  deck: time split of pi0.5 S2 and S1 for four schemes (part-1 edge NPU)
+  quant_common      least area against k with every model at a 100 ms deadline (RoboDual at its own 50 ms)
 quant_area reads by_scheme.csv (every NPU on one scheme), quant_vec reads vec_width.csv (vector width fixed), both
 written by src/p3_quant/dse_quant.py.
 """
@@ -45,7 +46,7 @@ def area(r):
 def fig_area():
     """Least area for every single scheme (all NPUs on that scheme), from by_scheme.csv. Colour: area relative to the
     least area of the column; number: area in mm2. The part 2 int8 and bf16 rows are the references."""
-    rows = rd("by_scheme.csv")
+    rows = [r for r in rd("by_scheme.csv") if "common" not in r["point"]]      # paper operating points
     order = ["int8 (part 2)", "bf16", "fp32", "W8A16", "W4A16"] + [s for s in dict.fromkeys(r["scheme"] for r in rows)
                                                                     if s.startswith("W8A8")]
     order = list(dict.fromkeys(order))
@@ -117,7 +118,7 @@ def fig_vec():
     the three widths of the same design; one line per model, operating point and k. Colour: model; line style: k;
     marker: GR00T's 10 Hz point (square) against every other point (circle)."""
     from matplotlib.lines import Line2D
-    rows = rd("vec_width.csv")
+    rows = [r for r in rd("vec_width.csv") if "common" not in r["point"]]     # paper operating points
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.6), sharey=True)
     models = list(dict.fromkeys(r["model"] for r in rows))
     cols = dict(zip(models, ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#8a8984"]))
@@ -184,7 +185,7 @@ SHORT = {"TIC-VLA (130 CoT tokens, no K/V pass)": "TIC-VLA lean", "GR00T N1.7": 
 def fig_area_main():
     """Deck figure: least area at k = 8 for each model and operating point, one NPU and two NPUs, for three scheme
     sets (designs.csv). Log scale; x = no feasible design."""
-    rows = [r for r in rd("designs.csv") if r["k"] == "8"]
+    rows = [r for r in rd("designs.csv") if r["k"] == "8" and "common" not in r["point"]]
     cols = list(dict.fromkeys((r["model"], r["point"]) for r in rows))
     fig, axes = plt.subplots(1, 2, figsize=(10, 3.6), sharey=True)
     for ax, design in zip(axes, ["one NPU, S2 every k", "two NPUs, S2 every k"]):
@@ -245,6 +246,40 @@ def fig_split_main():
     save(fig, "quant_split_main")
 
 
+COMMON = [("SmolVLA", "s = 3 (100 ms, common)", "SmolVLA", "#2a78d6"),
+          ("GR00T N1.7", "s = 3 (10 Hz)", "GR00T", "#eb6834"),
+          ("π0.5", "s = 5 (100 ms, common)", "π0.5", "#1baf7a"),
+          ("TIC-VLA", "P1 = 100 ms", "TIC-VLA", "#e87ba4"),
+          ("TIC-VLA (130 CoT tokens, no K/V pass)", "P1 = 100 ms", "TIC-VLA lean", "#8a8984"),
+          ("RoboDual", "P1 = 50 ms", "RoboDual (50 ms)", "#eda100")]
+
+
+def fig_common():
+    """Least area against k, every model at a 100 ms System-1 deadline (RoboDual at its own 50 ms, dashed), quantized
+    designs ("all schemes, mixing"); left one NPU, right two NPUs (designs.csv)."""
+    rows = [r for r in rd("designs.csv") if r["scheme_set"] == "all schemes, mixing"]
+    fig, axes = plt.subplots(1, 2, figsize=(10, 3.6), sharey=True)
+    for ax, kinds, title in ((axes[0], ("one NPU, k = 1", "one NPU, S2 every k"), "one NPU"),
+                             (axes[1], ("two NPUs, S2 every k",), "two NPUs")):
+        for m, pt, lab, col in COMMON:
+            pts = sorted((int(r["k"]), area(r)) for r in rows
+                         if r["model"] == m and r["point"] == pt and r["design"] in kinds)
+            k = [p[0] for p in pts if p[1] is not None]
+            a = [p[1] for p in pts if p[1] is not None]
+            ax.plot(k, a, marker="o", ms=4, color=col, label=lab, ls="--" if "50 ms" in lab else "-")
+        ax.set_xscale("log", base=2)
+        ax.set_yscale("log")
+        ks = [1, 2, 4, 8, 16, 32]
+        ax.set_xticks(ks, [str(k) for k in ks])
+        ax.minorticks_off()
+        ax.set_xlabel("k (System-2 runs every k System-1 runs)")
+        ax.set_title(title, loc="left")
+    axes[0].set_ylabel("least area (mm$^2$, log)")
+    axes[1].legend(fontsize=8, loc="upper right")
+    fig.tight_layout()
+    save(fig, "quant_common")
+
+
 if __name__ == "__main__":
-    for f in (fig_area, fig_split, fig_vec, fig_spot, fig_area_main, fig_split_main):
+    for f in (fig_area, fig_split, fig_vec, fig_spot, fig_area_main, fig_split_main, fig_common):
         f()
