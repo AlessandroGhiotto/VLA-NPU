@@ -2,7 +2,7 @@
 % Each arrow carries the number format of its data; the legend gives bytes per element (formats.FORMAT_BYTES).
 % Dashed units and paths exist only in some schemes: the rescale unit at the array output in
 % "W8A8 ... rescale-array", the weight dequantizer in the weight-only schemes W8A16 and W4A16, and the int32
-% write to DRAM with the rescale on the vector unit. The scratchpad rows are regions of one SRAM.
+% output written to DRAM with the rescale on the vector unit. The scratchpad rows are regions of one SRAM.
 % Colours visc/conc/prec/denc are the report's; \providecolor keeps the file usable in a deck that does not define them.
 \begin{tikzpicture}[x=1cm, y=1cm, font=\small,
         unit/.style={draw=gray!70!black, fill=gray!8, rounded corners=2pt, align=center},
@@ -32,17 +32,14 @@
     \node[font=\normalsize] at (7.8, 7.75) {scratchpad};
     \node[row] (W) at (7.8, 6.85) {weights\\\fI{} or \fF};
     \node[row] (X) at (7.8, 5.55) {activations\\\fI{} or \fB};
-    \node[row] (C) at (7.8, 4.25) {accumulators\\\fA};
-    \node[row] (O) at (7.8, 2.65) {GEMM outputs\\\fI{} or \fB};
+    \node[row] (C) at (7.8, 4.25) {accumulators\\\fA{} or \fB};
+    \node[row] (O) at (7.8, 2.65) {GEMM outputs\\\fI, \fB{} or \fA};
     \node[row] (V) at (7.8, 1.05) {vector buffers\\\fB, \fA, \fI};
 
     % DRAM <-> scratchpad
     \draw[flow] (2, 6.85) -- (W.west) node[lab, midway, above] {\fI{} or \fF,\\with scales};
     \draw[flow] (2, 5.55) -- (X.west) node[lab, midway, above] {\fI{} or \fB};
-    \draw[flow, dashed] (C.west) -- (2, 4.25)
-        node[lab, midway, above] {\fA}
-        node[lab, midway, below] {rescale on the\\vector unit};
-    \draw[flow] (O.west) -- (2, 2.65) node[lab, midway, above] {\fI{} or \fB};
+    \draw[flow] (O.west) -- (2, 2.65) node[lab, midway, above] {\fI, \fB{} or \fA};
     \draw[both] (2, 1.05) -- (V.west)
         node[lab, midway, above] {in: \fB, \fA\\out: \fB, \fI};
 
@@ -50,25 +47,35 @@
     \node[unit, minimum width=3cm, minimum height=2.7cm] (A) at (16.6, 4.9)
         {array $N \times N$\\[2pt]\fI{} MACs\\[2pt]{\scriptsize (\fB{} MACs with}\\[-3pt]{\scriptsize \fB{} activations)}};
 
-    % weights: int8 straight to the array (W8A8), or through the dequantizer (weight-only schemes)
-    \draw[flow] (9.6, 7.15) -- (17.6, 7.15) -- (17.6, 6.25);
-    \node[lab, above] at (12.6, 7.15) {\fI{} (W8A8)};
-    \node[opt, minimum width=2.6cm, minimum height=0.8cm] (D) at (12.6, 6.45)
+    % weights: one path out of the scratchpad that splits: int8 straight to the array (W8A8), or through the
+    % dequantizer (weight-only schemes)
+    \draw[thick] (W.east) -- (10.6, 6.85);
+    \fill (10.6, 6.85) circle (1.6pt);
+    \draw[flow] (10.6, 6.85) -- (10.6, 7.5) -- (17.5, 7.5) -- (17.5, 6.25);
+    \node[lab, above] at (13.9, 7.5) {\fI{} (W8A8)};
+    \node[opt, minimum width=2.6cm, minimum height=0.8cm] (D) at (12.9, 6.85)
         {weight dequantizer\\[-1pt]{\scriptsize W8A16, W4A16}};
-    \draw[flow, dashed] (9.6, 6.45) -- (D.west);
-    \draw[flow, dashed] (D.east) -- (15.6, 6.45) -- (15.6, 6.25);
-    \node[lab, above] at (14.75, 6.45) {\fB};
+    \draw[flow, dashed] (10.6, 6.85) -- (D.west);
+    \draw[flow, dashed] (D.east) -- (16.0, 6.85) -- (16.0, 6.25);
+    \node[lab, above] at (15.1, 6.85) {\fB};
 
     % activations in, partial sums out and back in (accumulation over K tiles)
     \draw[flow] (X.east) -- (A.west |- X.east) node[lab, midway, above] {\fI{} or \fB};
-    \draw[both] (9.6, 4.4) -- (15.1, 4.4)
+    \draw[both] (9.3, 4.45) -- (15.1, 4.45)
         node[lab, midway, above] {partial sums \fA};
 
-    % rescale unit between the accumulators and the GEMM outputs (W8A8 rescale-array)
-    \node[opt, minimum width=2.6cm, minimum height=0.8cm] (R) at (13.4, 2.65)
+    % finished sums leave the accumulators once: through the rescale unit (W8A8 rescale-array) or unchanged
+    % (int32 with the rescale on the vector unit; bf16 from bf16 MACs)
+    \draw[thick] (9.3, 3.95) -- (11.0, 3.95);
+    \fill (11.0, 3.95) circle (1.6pt);
+    \node[opt, minimum width=2.6cm, minimum height=0.8cm] (R) at (14.4, 2.65)
         {rescale unit\\[-1pt]{\scriptsize rescale-array}};
-    \draw[flow, dashed] (9.6, 3.95) -| (R.north) node[lab, pos=0.25, below] {\fA};
-    \draw[flow, dashed] (R.west) -- (O.east) node[lab, midway, above] {\fI{} or \fB};
+    \draw[flow, dashed] (11.0, 3.95) -| (R.north) node[lab, pos=0.75, left] {\fA};
+    \draw[dashed, thick] (R.west) -- (11.0, 2.65) node[lab, midway, above] {\fI{} or \fB};
+    \draw[thick] (11.0, 3.95) -- (11.0, 2.65);
+    \node[lab, anchor=east] at (10.95, 3.3) {\fA{} or\\\fB};
+    \fill (11.0, 2.65) circle (1.6pt);
+    \draw[flow] (11.0, 2.65) -- (O.east);
 
     % vector unit
     \node[unit, minimum width=3.4cm, minimum height=1.1cm] (U) at (16.6, 1.05)
@@ -78,8 +85,7 @@
     % legend
     \draw[opt] (0, -0.85) rectangle ++(0.6, 0.4);
     \node[lab, anchor=west, font=\footnotesize] at (0.75, -0.65)
-        {only in some schemes: dequantizer with W8A16 and W4A16; rescale unit with rescale-array;
-         \fA{} to DRAM with the rescale on the vector unit};
+        {only in some schemes: dequantizer with W8A16 and W4A16; rescale unit with rescale-array};
     \node[lab, anchor=west, font=\footnotesize] at (0, -1.35)
         {bytes per element: \fI{} 1, \fF{} 0.5, \fB{} 2, \fA{} 4};
 \end{tikzpicture}
