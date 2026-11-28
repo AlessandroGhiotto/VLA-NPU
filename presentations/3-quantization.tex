@@ -203,6 +203,9 @@
 \begin{frame}{One NPU or Two}
     \begin{itemize}
         \item One NPU: both systems share the hardware; each may run at its own clock (DVFS).
+        \begin{itemize}
+            \item System 1 interrupts System 2 between kernels; System 2 runs in the time System 1 leaves free.
+        \end{itemize}
         \item Two NPUs: they run at the same time, not in lockstep.
         \begin{itemize}
             \item System 1 runs every $P_1$ with the latest System-2 output.
@@ -320,7 +323,8 @@
         \item The conversion between two systems with different schemes is not counted (at most 18~MB per System-2 output).
         \item With the rescale on the vector unit, the int32 GEMM output makes a DRAM round trip; at 2~B instead of 4~B, 9 of 80 designs change (area down by up to 16\%), the scheme family does not.
         \item The model is optimistic on wide fused conversion kernels.
-        \item A higher clock costs no area, and switching between the two systems on one NPU costs no time.
+        \item A higher clock costs no area.
+        \item On one NPU, System 1 waits for the running System-2 kernel; the DSE does not count this wait. A check on the chosen designs: no deadline is missed.
     \end{itemize}
 \end{frame}
 
@@ -468,6 +472,16 @@
     \end{itemize}
 \end{frame}
 
+
+\begin{frame}{Note: Waiting for the Running System-2 Kernel}
+    \begin{itemize}
+        \item One NPU, System 2 every $k$: System 1 can start only when the running System-2 kernel ends.
+        \item Stricter check: $T_{S1} + \max_j T_{S2,j} \le D_1$, on the 37 chosen designs (\texttt{src/p3\_quant/blocking.py}).
+        \item No design fails, with or without conversions.
+        \item The wait uses a median of 4\% of System 1's slack $D_1 - T_{S1}$, at most 31\% ($\pi_{0.5}$ at $k = 32$: a 43~ms prefix GEMM, 141~ms of slack).
+        \item Nothing on chip has to be saved at a switch: every kernel reads its inputs from DRAM and writes its output to DRAM.
+    \end{itemize}
+\end{frame}
 
 \begin{frame}{Note: Constants and Sources}
     \begin{itemize}
