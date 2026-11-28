@@ -123,7 +123,7 @@
         Scheme & What it means \\
         \midrule
         W8A8 & int8 weights and GEMM inputs, int32 sums, conversions \\
-        \quad static or dynamic & scale per tensor fixed offline, or computed per row at run time \\
+        \quad static or dynamic & scale per tensor fixed offline, or computed per tensor at run time \\
         \quad attention int8 or bf16 & bf16 needs a PE that also multiplies bf16 \\
         \quad rescale on vector or array & array: a small rescale unit at the array output \\
         W8A16, W4A16 & int8 or int4 weights, bf16 activations, a dequantizer on the weight path \\
@@ -218,6 +218,7 @@
         \item No accuracy evaluation; int8 attention goes beyond what was validated on VLAs.
         \item The PE for int8 and bf16 is charged as two PEs: an upper bound.
         \item The conversion between two systems with different schemes is not counted (at most 18~MB per System-2 output).
+        \item With the rescale on the vector unit, the int32 GEMM output makes a DRAM round trip; at 2~B instead of 4~B, 9 of 80 designs change (area down by up to 16\%), the scheme family does not.
         \item The model is optimistic on wide fused conversion kernels.
     \end{itemize}
 \end{frame}
@@ -227,7 +228,7 @@
 % =================================================
 \begin{frame}{Takeaways and Next Steps}
     \begin{itemize}
-        \item With the conversions counted, int8 still gives the smallest NPUs.
+        \item With the conversions counted, integer weights still give the smallest NPUs.
         \item W8A8 with static scales and int8 attention for most systems; W4A16 for a large, weight-bound expert.
         \item A vector unit as wide as the array is usually enough.
         \vspace{0.8em}
