@@ -1,0 +1,99 @@
+% Data path of one NPU under the part-3a quantization schemes, laid out like the hardware (alternative to
+% fig_datapath.tex) in three rows: weights and dequantizer above the array; activations, array and vector unit in
+% the middle; output path, accumulators and vector buffers below. Scratchpad regions are filled in one colour;
+% they are regions of one SRAM. The scratchpad holds one X tile, one W tile and one output tile (the accumulators,
+% src/common/mapping.candidates); a finished tile is written from the accumulators to DRAM, through the rescale
+% unit when there is one. Dashed units exist only in some schemes: the weight dequantizer (W8A16, W4A16) and the
+% rescale unit (W8A8 ... rescale-array). Colours visc/conc/prec/denc are the report's; \providecolor keeps the
+% file usable in a deck that does not define them.
+% Two layouts: by default (deck) the vector unit and its buffers are a column on the right; with
+% \def\datapathstacked{} before \input (report) they are a fourth row at the bottom, which makes the figure narrower.
+\begin{tikzpicture}[x=1cm, y=1cm, font=\small,
+        unit/.style={draw=gray!70!black, fill=gray!8, rounded corners=2pt, align=center},
+        opt/.style={unit, dashed, fill=white},
+        spad/.style={draw=spadc!75!black, fill=spadc!14, align=center, minimum width=2.6cm,
+                     minimum height=0.95cm, font=\footnotesize},
+        flow/.style={-{Stealth}, thick},
+        both/.style={{Stealth}-{Stealth}, thick},
+        lab/.style={font=\scriptsize, align=center, inner sep=1.5pt}]
+    \providecolor{visc}{HTML}{2A78D6}
+    \providecolor{conc}{HTML}{EB6834}
+    \providecolor{prec}{HTML}{1BAF7A}
+    \providecolor{denc}{HTML}{EDA100}
+    \providecolor{spadc}{HTML}{8A63C2}
+    % format names in the report's colours: int8 blue, int4 green, bf16 yellow, int32 orange
+    \def\fI{\textcolor{visc!85!black}{int8}}
+    \def\fF{\textcolor{prec!80!black}{int4}}
+    \def\fB{\textcolor{denc!75!black}{bf16}}
+    \def\fA{\textcolor{conc!90!black}{int32}}
+
+    % DRAM
+    \ifdefined\datapathstacked \def\dpbottom{-1.75}\def\dplegend{-1.3}\else \def\dpbottom{-0.4}\def\dplegend{0}\fi
+    \draw[unit] (0, \dpbottom) rectangle (2, 9.1);
+    \node[font=\normalsize] at (1, 8.7) {DRAM};
+    \node[lab, gray!50!black] at (1, 3.1) {each tensor\\stored in\\the format\\its readers\\use};
+
+    % middle row: activations, array, vector unit
+    \node[unit, minimum width=3cm, minimum height=2.6cm] (A) at (11, 4.6)
+        {array $N \times N$\\[2pt]\fI{} MACs\\[2pt]{\scriptsize (\fB{} MACs with}\\[-3pt]{\scriptsize \fB{} activations)}};
+    \node[spad] (X) at (5.4, 4.6) {activations\\\fI{} or \fB};
+    \draw[flow] (2, 4.6) -- (X.west) node[lab, midway, above] {\fI{} or \fB};
+    \draw[flow] (X.east) -- (A.west) node[lab, midway, above] {\fI{} or \fB};
+
+    % top row: weights, one path that splits: int8 straight to the array (W8A8), or through the dequantizer
+    % (weight-only schemes)
+    \node[spad] (W) at (5.4, 7.6) {weights\\\fI{} or \fF};
+    \draw[flow] (2, 7.6) -- (W.west) node[lab, midway, above] {\fI{} or \fF,\\with scales};
+    \draw[thick] (W.east) -- (7.4, 7.6);
+    \fill (7.4, 7.6) circle (1.6pt);
+    \draw[flow] (7.4, 7.6) -- (10.2, 7.6) -- (10.2, 5.9);
+    \node[lab, above] at (8.8, 7.6) {\fI{} (W8A8)};
+    \node[opt, minimum width=2.4cm, minimum height=0.75cm] (D) at (9.6, 8.55)
+        {weight dequantizer\\[-1pt]{\scriptsize W8A16, W4A16}};
+    \draw[flow, dashed] (7.4, 7.6) |- (D.west);
+    \draw[flow, dashed] (D.east) -| (11.8, 5.9);
+    \node[lab, anchor=west] at (11.85, 6.6) {\fB};
+
+    % bottom row: accumulators below the array; a finished tile leaves them once, through the rescale unit
+    % (rescale-array) or unchanged (int32 with the rescale on the vector unit; bf16 from bf16 MACs), to DRAM
+    \node[spad] (C) at (11, 1.6) {accumulators\\\fA{} or \fB};
+    \draw[both] (A.south) -- (C.north) node[lab, midway, right] {partial sums\\\fA{} or \fB};
+    \draw[thick] (C.west) -- (8.9, 1.6);
+    \fill (8.9, 1.6) circle (1.6pt);
+    \node[opt, minimum width=2.2cm, minimum height=0.75cm] (R) at (6.6, 1.6)
+        {rescale unit\\[-1pt]{\scriptsize rescale-array}};
+    \draw[flow, dashed] (8.9, 1.6) -- (R.east) node[lab, midway, above] {\fA};
+    \draw[dashed, thick] (R.west) -- (3.6, 1.6) node[lab, midway, above] {\fI{} or \fB};
+    \draw[thick] (8.9, 1.6) |- (3.6, 0.85) -- (3.6, 1.6);
+    \node[lab, below] at (6.6, 0.85) {\fA{} or \fB{} (unchanged)};
+    \fill (3.6, 1.6) circle (1.6pt);
+    \draw[flow] (3.6, 1.6) -- (2, 1.6);
+
+    % vector unit and its buffers, loaded from and stored to DRAM
+    \ifdefined\datapathstacked
+    \node[spad] (V) at (5.4, -1.1) {vector buffers\\\fB, \fA, \fI};
+    \node[unit, minimum width=2.6cm, minimum height=1.0cm] (U) at (11, -1.1)
+        {vector unit\\[-1pt]{\scriptsize computes in \fB}};
+    \draw[both] (2, -1.1) -- (V.west) node[lab, midway, above] {in: \fB, \fA\\out: \fB, \fI};
+    \draw[both] (V.east) -- (U.west) node[lab, midway, above] {\fB, \fA, \fI};
+    \else
+    \node[unit, minimum width=2.6cm, minimum height=1.0cm] (U) at (16.4, 4.6)
+        {vector unit\\[-1pt]{\scriptsize computes in \fB}};
+    \node[spad] (V) at (16.4, 1.6) {vector buffers\\\fB, \fA, \fI};
+    \draw[both] (V.north) -- (U.south) node[lab, midway, right] {\fB, \fA, \fI};
+    \draw[both] (2, -0.05) -| (V.south);
+    \node[lab, above] at (12.2, -0.05) {DRAM in: \fB, \fA{}; out: \fB, \fI};
+    \fi
+
+    % legend
+    \begin{scope}[yshift=\dplegend cm]
+    \node[spad, minimum width=0.6cm, minimum height=0.4cm] at (0.3, -1.05) {};
+    \node[lab, anchor=west, font=\footnotesize] at (0.75, -1.05)
+        {scratchpad region (all regions are parts of one SRAM)};
+    \draw[opt] (0, -1.75) rectangle ++(0.6, 0.4);
+    \node[lab, anchor=west, font=\footnotesize] at (0.75, -1.55)
+        {only in some schemes: dequantizer with W8A16 and W4A16; rescale unit with rescale-array};
+    \node[lab, anchor=west, font=\footnotesize] at (0, -2.1)
+        {bytes per element: \fI{} 1, \fF{} 0.5, \fB{} 2, \fA{} 4};
+    \end{scope}
+\end{tikzpicture}
