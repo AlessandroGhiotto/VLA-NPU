@@ -75,7 +75,35 @@
 \end{frame}
 
 % =================================================
-\section{The Data Path}
+\section{How Quantization Is Modelled}
+% =================================================
+\begin{frame}{The Arithmetic}
+    \begin{itemize}
+        \item Quantize a bf16 tensor to int8 with a scale $s_x$:
+        \[ x_q = \mathrm{clamp}\big(\mathrm{round}(x / s_x),\, -128,\, 127\big) \]
+        \item The array multiplies int8 and sums in int32:
+        \[ \mathrm{acc}_{mn} = \textstyle\sum_k x_{q,mk}\, w_{q,kn} \]
+        \item The rescale gives the real value back, one scale per weight column:
+        \[ y_{mn} = s_x\, s_{w,n}\, \mathrm{acc}_{mn} + b_n \]
+        \item Weight-only schemes dequantize the weights before bf16 MACs: $\hat w = s_g\, w_q$, with a scale per group of 128 for int4.
+        \item Static scales are fixed offline; dynamic scales need $\max|x|$ at run time, one more pass over $x$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{What the Cost Model Charges}
+    \begin{itemize}
+        \item Every tensor has a format, so its bytes are $n_{\text{elem}} \cdot b$, with $b$ = 0.5 (int4), 1 (int8), 2 (bf16), 4 (int32).
+        \item Every kernel takes
+        \[ T_k = \max\!\Big(\frac{C_k}{f},\ \frac{B_k}{\eta\, BW}\Big) + \frac{\ell}{f} \]
+        \item A conversion on the vector unit adds lane-operations to $C_k$:
+        \[ C_k = c \cdot \frac{\sum \text{ops per element} \cdot n_{\text{elem}}}{v N} \]
+        rescale 5 (dynamic 6), quantize 3, dequantize 2; $v N$ = vector lanes.
+        \item The rescale unit and the dequantizer keep pace with the array: they add area and energy, no time.
+    \end{itemize}
+\end{frame}
+
+% =================================================
+\section{Data Path and Schemes}
 % =================================================
 \begin{frame}{The Data Path of One NPU}
     \begin{center}
@@ -113,9 +141,6 @@
     \end{itemize}
 \end{frame}
 
-% =================================================
-\section{The Schemes}
-% =================================================
 \begin{frame}{The Schemes We Compare}
     \small
     \begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X}
@@ -138,6 +163,61 @@
 \end{frame}
 
 % =================================================
+\section{How a Design Is Chosen}
+% =================================================
+\begin{frame}{What We Sweep}
+    \begin{itemize}
+        \item The grid of part 2: array $N$ 32 to 512, scratchpad 32 to 256~KB per lane, DRAM 12.8 to 409.6~GB/s, clock 0.5 to 1.5~GHz, two tiling rules.
+        \item New: the scheme of each system, and the vector unit 1, 2 or 4 times as wide as the array.
+        \item Each point: time of System 2 and System 1 from the cost model, area and energy from the unit costs.
+        \vspace{0.8em}
+        \item The winner is the least-area design that meets the deadlines; least average power breaks ties.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Deadlines}
+    \begin{itemize}
+        \item Real-time chunking: System 1 delivers a chunk every $P_1 = s\,\Delta t$, at most $D_1 = \min(s, H - s, d_{\max})\,\Delta t$ after the observation. RoboDual and TIC-VLA give $P_1 = D_1$ directly.
+        \vspace{0.4em}
+        \item One NPU, $k = 1$: System 2 then System 1 at every chunk
+        \[ T_{S2} + T_{S1} \le D_1 \]
+        \item One NPU, System 2 every $k$: System 1 has priority, System 2 uses the time left
+        \[ T_{S1} \le D_1, \qquad \frac{T_{S2}}{k P_1} + \frac{T_{S1}}{P_1} \le 1 \]
+        \item Two NPUs, System 2 every $k$: each NPU on its own
+        \[ T_{S1} \le D_1, \qquad T_{S2} \le k P_1, \qquad A = A_{S2} + A_{S1} \]
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Mapping and Tiling}
+    \begin{itemize}
+        \item Weight-stationary $N \times N$ array; a GEMM runs one tile $(T_M, T_N, T_K)$ at a time.
+        \item The tiles of $X$, $W$ and the accumulators must fit in half of the scratchpad (PyTorchSim's rule).
+        \item Two tile rules: PyTorchSim's heuristic (the largest tile that fits) or the tile with the fewest DRAM bytes.
+        \item All 80 chosen designs use the fewest-bytes tile.
+        \vspace{0.8em}
+        \item Operations are grouped into kernels as Inductor does; element-wise operations join their neighbour.
+        \item Every kernel reads its inputs from DRAM and writes its output to DRAM.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{One NPU or Two}
+    \begin{itemize}
+        \item One NPU: both systems share the hardware; each may run at its own clock (DVFS).
+        \item Two NPUs: they run at the same time, not in lockstep.
+        \begin{itemize}
+            \item System 1 runs every $P_1$ with the latest System-2 output.
+            \item System 2 runs back to back; each output serves the next $k$ System-1 runs.
+            \item Each NPU has its own array, scratchpad, DRAM, scheme, vector width and clock.
+            \item The System-2 output crosses a link; its traffic is reported, not costed.
+        \end{itemize}
+        \item Clock: area does not depend on it, so it only trades time for power.
+        \begin{itemize}
+            \item In about half of the two-NPU designs the clocks differ; System 2 is then the slower one.
+        \end{itemize}
+    \end{itemize}
+\end{frame}
+
+% =================================================
 \section{Results}
 % =================================================
 \begin{frame}{Which Scheme for Which System}
@@ -150,15 +230,28 @@
     \end{itemize}
 \end{frame}
 
-\begin{frame}{What the Conversions Cost}
+\begin{frame}{What the Conversions Cost: Area}
+    \begin{figure}
+        \centering
+        \includegraphics[width=\textwidth,height=0.55\textheight,keepaspectratio]{p3/quant_area_main.pdf}
+    \end{figure}
+    \small
     \begin{itemize}
-        \item The NPUs are about as small as with part 2's free int8.
-        \begin{itemize}
-            \item Most are slightly larger; some are smaller (GR00T with int4 weights).
-        \end{itemize}
-        \item Without int8 (fp32 and bf16 only) they would be about twice as large.
-        \vspace{0.8em}
-        \item The conversions take a few percent to a fifth of a system's time on the chosen one-NPU designs at $k = 1$.
+        \item With conversions, the NPUs are about as small as with part 2's free int8, and about half the size of bf16 ones.
+        \item The exception is TIC-VLA on two NPUs.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{What the Conversions Cost: Time}
+    \begin{figure}
+        \centering
+        \includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{p3/quant_split_main.pdf}
+    \end{figure}
+    \small
+    \begin{itemize}
+        \item $\pi_{0.5}$ on the part-1 NPU ($64 \times 64$, 4~MB, 51.2~GB/s, 1~GHz).
+        \item The rescale on the array halves the conversion time.
+        \item On the chosen one-NPU designs at $k = 1$, conversions take a few percent to a fifth of a system's time.
     \end{itemize}
 \end{frame}
 
@@ -212,6 +305,13 @@
     \end{itemize}
 \end{frame}
 
+\begin{frame}{Checking the Conversions on PyTorchSim: Ratios}
+    \begin{figure}
+        \centering
+        \includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{p3/quant_spot.pdf}
+    \end{figure}
+\end{frame}
+
 \begin{frame}{Limits}
     \begin{itemize}
         \item Byte widths and lane-op counts come from the literature, not from a simulator.
@@ -220,6 +320,7 @@
         \item The conversion between two systems with different schemes is not counted (at most 18~MB per System-2 output).
         \item With the rescale on the vector unit, the int32 GEMM output makes a DRAM round trip; at 2~B instead of 4~B, 9 of 80 designs change (area down by up to 16\%), the scheme family does not.
         \item The model is optimistic on wide fused conversion kernels.
+        \item A higher clock costs no area, and switching between the two systems on one NPU costs no time.
     \end{itemize}
 \end{frame}
 
@@ -367,12 +468,6 @@
     \end{itemize}
 \end{frame}
 
-\begin{frame}{Note: PyTorchSim Checks, Plot}
-    \begin{figure}
-        \centering
-        \includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{p3/quant_spot.pdf}
-    \end{figure}
-\end{frame}
 
 \begin{frame}{Note: Constants and Sources}
     \begin{itemize}

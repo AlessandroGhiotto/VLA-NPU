@@ -4,6 +4,8 @@
   quant_time_split  time split of S1 and S2 (pi0.5, RoboDual) per scheme, with the conversion share (part-1 edge NPU)
   quant_vec         least area against the vector-unit width 1 / 2 / 4, per model
   quant_spot        PyTorchSim check of the conversion kernels: model / simulator cycle ratio
+  quant_area_main   deck: least area at k = 8 per model, with conversions vs part 2's free int8 vs bf16 at least
+  quant_split_main  deck: time split of pi0.5 S2 and S1 for four schemes (part-1 edge NPU)
 quant_area reads by_scheme.csv (every NPU on one scheme), quant_vec reads vec_width.csv (vector width fixed), both
 written by src/p3_quant/dse_quant.py.
 """
@@ -173,6 +175,76 @@ def fig_spot():
     save(fig, "quant_spot")
 
 
+MAIN_SETS = [("bf16 at least", "bf16 or fp32 only", "#eda100"),
+             ("part 2 (no conversions)", "int8 without conversions (part 2)", "#8a8984"),
+             ("all schemes, mixing", "quantized, with conversions", "#2a78d6")]
+SHORT = {"TIC-VLA (130 CoT tokens, no K/V pass)": "TIC-VLA lean", "GR00T N1.7": "GR00T"}
+
+
+def fig_area_main():
+    """Deck figure: least area at k = 8 for each model and operating point, one NPU and two NPUs, for three scheme
+    sets (designs.csv). Log scale; x = no feasible design."""
+    rows = [r for r in rd("designs.csv") if r["k"] == "8"]
+    cols = list(dict.fromkeys((r["model"], r["point"]) for r in rows))
+    fig, axes = plt.subplots(1, 2, figsize=(10, 3.6), sharey=True)
+    for ax, design in zip(axes, ["one NPU, S2 every k", "two NPUs, S2 every k"]):
+        w = 0.27
+        for i, (sset, lab, col) in enumerate(MAIN_SETS):
+            for j, (m, pt) in enumerate(cols):
+                r = next(r for r in rows if r["scheme_set"] == sset and r["design"] == design
+                         and r["model"] == m and r["point"] == pt)
+                x = j + (i - 1) * w
+                a = area(r)
+                if a is None:
+                    ax.plot(x, 1.15, marker="x", color=col, ms=6, mew=1.6)
+                else:
+                    ax.bar(x, a, w, color=col, label=lab if j == 0 else None)
+        ax.set_yscale("log")
+        ax.set_ylim(1, 300)
+        names = [SHORT.get(m, m) + ("\n10 Hz" if "10 Hz" in pt else "") for m, pt in cols]
+        ax.set_xticks(range(len(cols)), names, fontsize=8)
+        ax.set_title(design.replace("S2 every k", "k = 8"), loc="left")
+        ax.grid(axis="x", visible=False)
+    axes[0].set_ylabel("least area (mm$^2$, log)")
+    h, l = axes[0].get_legend_handles_labels()
+    fig.legend(h, l, loc="upper center", ncol=3, fontsize=8)
+    fig.text(0.99, 0.01, "x: no feasible design", ha="right", fontsize=7, color=S.INK2)
+    fig.tight_layout(rect=(0, 0.02, 1, 0.92))
+    save(fig, "quant_area_main")
+
+
+def fig_split_main():
+    """Deck figure: time split of pi0.5 S2 and S1 on the part-1 edge NPU for four schemes (bounds.csv)."""
+    rows = rd("bounds.csv")
+    cols = [("array_pct", "array", "#2a78d6"), ("weight_wait_pct", "weight wait", "#8a8984"),
+            ("vector_pct", "vector", "#eda100"), ("conversion_pct", "conversion", "#e87ba4"),
+            ("dram_pct", "DRAM", "#1baf7a"), ("fixed_pct", "fixed", "#d8d6d0")]
+    schemes = [("bf16", "bf16"), ("int8 (part 2)", "int8, no conversions (part 2)"),
+               ("W8A8 static attn-int8 rescale-array", "W8A8, rescale on the array"),
+               ("W8A8 static attn-int8 rescale-vector", "W8A8, rescale on the vector unit")]
+    fig, axes = plt.subplots(1, 2, figsize=(10, 2.9), width_ratios=(1.45, 1))
+    for ax, sy in zip(axes, ["S2", "S1"]):
+        sub = {r["scheme"]: r for r in rows if r["model"] == "π0.5" and r["system"] == sy
+               and r["setting"].startswith("part-1")}
+        y = np.arange(len(schemes))
+        left = np.zeros(len(schemes))
+        for c, lab, col in cols:
+            v = np.array([float(sub[s][c]) for s, _ in schemes])
+            ax.barh(y, v, left=left, color=col, label=lab, edgecolor="white", linewidth=0.6)
+            left += v
+        ax.set_yticks(y, [(f"{n}  " if sy == "S2" else "") + f"({float(sub[s]['ms']):.0f} ms)"
+                          for s, n in schemes], fontsize=8)
+        ax.invert_yaxis()
+        ax.set_xlim(0, 100)
+        ax.set_xlabel("share of time (%)")
+        ax.set_title(f"π0.5 {'System 2' if sy == 'S2' else 'System 1'}", loc="left")
+        ax.grid(axis="y", visible=False)
+    h, l = axes[0].get_legend_handles_labels()
+    fig.legend(h, l, loc="upper center", ncol=6, fontsize=8)
+    fig.tight_layout(rect=(0, 0, 1, 0.9))
+    save(fig, "quant_split_main")
+
+
 if __name__ == "__main__":
-    for f in (fig_area, fig_split, fig_vec, fig_spot):
+    for f in (fig_area, fig_split, fig_vec, fig_spot, fig_area_main, fig_split_main):
         f()
