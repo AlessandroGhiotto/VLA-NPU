@@ -13,7 +13,7 @@ Up to this section, int8 meant one byte per element and a smaller PE, with every
 \begin{figure}[tp]
 \centering
 \resizebox{\textwidth}{!}{\input{sections/fig_datapath}}
-\caption{Data path of one NPU with quantization. Each arrow gives the format of the data and its bytes per element. Dashed units exist only in some schemes: the rescale unit at the array output (rescale on the array) and the weight dequantizer (weight-only schemes). The vector unit runs the conversions and the non-linear operations in bf16.}
+\caption{Data path of one NPU with quantization. Each arrow gives the format of the data. The scratchpad rows are regions of one SRAM. The array adds the partial sums of each K tile into the int32 accumulators; a finished output is rescaled and written to DRAM, where the next kernel reads it as its input. Dashed units and paths exist only in some schemes: the weight dequantizer (weight-only schemes), the rescale unit at the array output (rescale on the array), and the int32 write to DRAM (rescale on the vector unit). The vector unit runs the conversions and the non-linear operations in bf16.}
 \label{fig:quant-datapath}
 \end{figure}
 
