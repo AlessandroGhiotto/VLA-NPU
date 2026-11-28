@@ -149,6 +149,7 @@
 
 \begin{frame}{The Schemes We Compare}
     \small
+    \begin{center}
     \begin{tabular}{l l l l l}
         \toprule
         Scheme & Weights & Activations & MACs & Extra unit \\
@@ -159,6 +160,7 @@
         bf16, fp32 & bf16, fp32 & bf16, fp32 & bf16, fp32 & none \\
         \bottomrule
     \end{tabular}
+    \end{center}
     \vspace{0.8em}
     \begin{itemize}
         \item W8A8 has three options:
@@ -175,7 +177,7 @@
     \begin{itemize}
         \item The grid of part 2: array size, scratchpad, DRAM bandwidth, clock, tiling.
         \item New: the scheme of each system, and the vector unit 1, 2 or 4 times as wide as the array.
-        \item Each point: time of each system from the cost model, area and energy from the unit costs.
+        \item For every combination: the time of each system from the cost model, and the area as the sum of its units (PEs, SRAM, vector lanes, DRAM interface).
         \vspace{0.8em}
         \item The winner is the least-area design that meets the deadlines.
     \end{itemize}
