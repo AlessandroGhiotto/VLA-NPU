@@ -104,8 +104,9 @@
 
 \begin{frame}{The Conversions Become Kernels}
     \begin{itemize}
-        \item A rescale that cannot join the next vector kernel becomes a kernel of its own.
-        \item Its int32 input then goes through DRAM: four bytes per element.
+        \item With the rescale on the vector unit, every int8 GEMM writes its int32 output to DRAM: four bytes per element.
+        \item A rescale that cannot join the next vector operations is a kernel of its own.
+        \item With a rescale unit at the array output, the int32 sums stay on chip.
         \item In $\pi_{0.5}$'s expert this adds about three vector kernels per layer.
         \vspace{0.8em}
         \item K goes from int8 to bf16 and back, because the recorded graph scales K after the cache. A real design would fold this scale in.
@@ -143,7 +144,7 @@
     \begin{itemize}
         \item System 2: W8A8, static scales, int8 attention, almost everywhere.
         \item System 1: the same, except GR00T, whose large expert takes W4A16.
-        \item Where the deadline is loose the rescale runs on the vector unit; where it is tight, on the array.
+        \item Rescale on the vector unit or on the array: both are chosen often; which one depends on the design point.
         \vspace{0.8em}
         \item Never chosen: dynamic scales, bf16 attention, W8A16.
     \end{itemize}
@@ -153,11 +154,11 @@
     \begin{itemize}
         \item The NPUs are about as small as with part 2's free int8.
         \begin{itemize}
-            \item Some are larger, a few are smaller (GR00T with int4 weights).
+            \item Most are slightly larger; some are smaller (GR00T with int4 weights).
         \end{itemize}
         \item Without int8 (fp32 and bf16 only) they would be about twice as large.
         \vspace{0.8em}
-        \item The conversions take a few percent to a fifth of a system's time on the chosen designs.
+        \item The conversions take a few percent to a fifth of a system's time on the chosen one-NPU designs at $k = 1$.
     \end{itemize}
 \end{frame}
 
@@ -170,8 +171,8 @@
         \item Causes
         \begin{itemize}
             \item Non-linear operations in bf16: twice the bytes.
-            \item Conversions for the int8 attention.
-            \item The start-up time of each added kernel, paid at every decode step.
+            \item Conversions, most of them for the int8 attention.
+            \item The start-up time of each added kernel, at every decode step.
         \end{itemize}
         \item At its trained $k = 20$ the difference is small.
     \end{itemize}
@@ -322,10 +323,10 @@
 
 \begin{frame}{Note: Conversion Share and Bytes}
     \begin{itemize}
-        \item W8A8 static, int8 attention, part-1 NPU, five models: conversions 5.5--37\% of a system's time (rescale on vector), 1.8--21\% (on array).
+        \item W8A8 static, int8 attention, part-1 NPU, six models: conversions 5.5--37\% of a system's time (rescale on vector), 1.8--21\% (on array).
         \item Chosen one-NPU designs at $k = 1$: 2.4--22\%.
         \item $\pi_{0.5}$ prefix GEMM bytes: 5.0~GB in int8 (part 2), 9.7~GB (rescale on array), 11.5~GB (on vector).
-        \item TIC-VLA System 2 on the part-1 NPU: 5.08~s in int8 (part 2), 6.16~s with the best W8A8 scheme (+634~ms DRAM, +426~ms conversions, +22~ms start-up).
+        \item TIC-VLA System 2 on the part-1 NPU: 5.08~s in int8 (part 2), 6.16~s with the best W8A8 scheme (+634~ms DRAM, +426~ms conversions of which about 330~ms for int8 attention, +22~ms start-up).
         \item In part 2, TIC-VLA's System 2 took 796~ms of 800~ms on a $256\times256$ array; now a $512\times512$ W4A16 array (760~ms).
     \end{itemize}
 \end{frame}
