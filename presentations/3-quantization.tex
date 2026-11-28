@@ -193,7 +193,7 @@
         \item Weight-stationary $N \times N$ array; a GEMM runs one tile $(T_M, T_N, T_K)$ at a time.
         \item The tiles of $X$, $W$ and the accumulators must fit in half of the scratchpad (PyTorchSim's rule).
         \item Two tile rules: PyTorchSim's heuristic (the largest tile that fits) or the tile with the fewest DRAM bytes.
-        \item All 80 chosen designs use the fewest-bytes tile.
+        \item At the papers' deadlines, all 80 chosen designs use the fewest-bytes tile.
         \vspace{0.8em}
         \item Operations are grouped into kernels as Inductor does; element-wise operations join their neighbour.
         \item Every kernel reads its inputs from DRAM and writes its output to DRAM.
@@ -206,7 +206,7 @@
         \begin{itemize}
             \item System 1 interrupts System 2 between kernels; System 2 runs in the time System 1 leaves free.
         \end{itemize}
-        \item Two NPUs: they run at the same time, not in lockstep.
+        \item Two NPUs: they run at the same time, each on its own schedule.
         \begin{itemize}
             \item System 1 runs every $P_1$ with the latest System-2 output.
             \item System 2 runs back to back; each output serves the next $k$ System-1 runs.
@@ -229,7 +229,7 @@
         \item System 1: the same, except GR00T, whose large expert takes W4A16.
         \item Rescale on the vector unit or on the array: both are chosen often; which one depends on the design point.
         \vspace{0.8em}
-        \item Never chosen: dynamic scales, bf16 attention, W8A16.
+        \item Not chosen at any design point: dynamic scales, bf16 attention, W8A16.
     \end{itemize}
 \end{frame}
 
@@ -266,7 +266,7 @@
     \small
     \begin{itemize}
         \item The papers' deadlines go from 50 to 500~ms. Here System 1 has 100~ms everywhere: SmolVLA replans every 3 actions, $\pi_{0.5}$ every 5. RoboDual keeps its 50~ms.
-        \item At the same deadline, $\pi_{0.5}$ needs about as much area as RoboDual and TIC-VLA lean; SmolVLA and GR00T stay the smallest.
+        \item At large $k$, $\pi_{0.5}$ then needs about as much area as RoboDual and TIC-VLA lean; SmolVLA and GR00T stay the smallest.
         \item From $k = 8$, $\pi_{0.5}$'s area stops falling: its System 1 alone sets it.
     \end{itemize}
 \end{frame}
@@ -334,7 +334,7 @@
         \item No accuracy evaluation; int8 attention goes beyond what was validated on VLAs.
         \item The PE for int8 and bf16 is charged as two PEs: an upper bound.
         \item The conversion between two systems with different schemes is not counted (at most 18~MB per System-2 output).
-        \item With the rescale on the vector unit, the int32 GEMM output makes a DRAM round trip; at 2~B instead of 4~B, 9 of 80 designs change (area down by up to 16\%), the scheme family does not.
+        \item With the rescale on the vector unit, the int32 GEMM output makes a DRAM round trip; at 2~B instead of 4~B, 9 of 80 designs change (area down by up to 16\%) and keep the same scheme family.
         \item The model is optimistic on wide fused conversion kernels.
         \item A higher clock costs no area.
         \item On one NPU, System 1 waits for the running System-2 kernel; the DSE does not count this wait. A check on the chosen designs: no deadline is missed.
