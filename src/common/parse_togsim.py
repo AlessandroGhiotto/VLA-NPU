@@ -21,6 +21,8 @@ CORE_CFG = re.compile(r"\[Config/Core\] Core 0: core_freq_mhz: (\d+), systolic_a
 DRAM_CFG = re.compile(r"\[Config/DRAM\] Total bandwidth ([\d.]+) GB/s, \d+ MHz, (\d+) channels, (\d+) bytes per request")
 LANES = re.compile(r"^vpu_num_lanes: (\d+)", re.M)
 KSUM = re.compile(r"Kernel \d+ execution summary - Started at: \d+ cycles, Total compute time: (\d+) cycles")
+KTIME = re.compile(r"\[Scheduler (\d+)\] Kernel (\d+) execution summary - Started at: (\d+) cycles, "
+                   r"Total compute time: (\d+) cycles")
 
 
 def hardware(path):
@@ -32,6 +34,14 @@ def hardware(path):
     return {"freq_mhz": freq, "n_sa": n_sa, "sa_dim": sa_dim, "dram_gbs": float(gbs), "dram_channels": int(ch),
             "req_bytes": int(req), "peak_flops_per_cycle": n_sa * sa_dim * sa_dim * 2,
             "peak_bytes_per_cycle": float(gbs) * 1e3 / freq}
+
+
+def kernel_times(path):
+    """Per-kernel timeline of a TOGSim log: [{'partition', 'kernel', 'start', 'cycles', 'end'}] in completion order.
+    With several cores each partition (= stream index) has its own scheduler; parse_log aggregates over cores."""
+    t = Path(path).read_text(errors="replace")
+    return [{"partition": int(p), "kernel": int(k), "start": int(s), "cycles": int(c), "end": int(s) + int(c)}
+            for p, k, s, c in KTIME.findall(t)]
 
 
 def parse_log(path):

@@ -1,0 +1,82 @@
+{
+ "config": "/workspace/3-MDP/configs/pytorchsim/p3b_c2_64x64.yml",
+ "layers": {
+  "S1": "pi05_expert",
+  "S2": "pi05_gemma_768"
+ },
+ "streams": {
+  "S2": 0,
+  "S1": 1
+ },
+ "outputs": {
+  "S1": [
+   "B49"
+  ],
+  "S2": [
+   "B48",
+   "B20",
+   "B10"
+  ]
+ },
+ "phases": [
+  {
+   "phase": "s1_alone",
+   "plan": [
+    "S1",
+    "S1",
+    "S1",
+    "S1"
+   ],
+   "first_kernel": 0,
+   "end_kernel": 129
+  },
+  {
+   "phase": "s2_alone",
+   "plan": [
+    "S2"
+   ],
+   "first_kernel": 129,
+   "end_kernel": 158
+  },
+  {
+   "phase": "both",
+   "plan": [
+    "S2",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1"
+   ],
+   "first_kernel": 158,
+   "end_kernel": 1211
+  }
+ ]
+}

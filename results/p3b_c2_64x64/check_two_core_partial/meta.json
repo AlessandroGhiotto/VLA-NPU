@@ -1,0 +1,63 @@
+{
+ "config": "/workspace/3-MDP/configs/pytorchsim/p3b_c2_64x64.yml",
+ "variant": "partial",
+ "layers": {
+  "S1": "pi05_expert",
+  "S2": "pi05_expert"
+ },
+ "streams": {
+  "S2": 0,
+  "S1": 1
+ },
+ "outputs": {
+  "S1": [
+   "B49"
+  ],
+  "S2": [
+   "B49"
+  ]
+ },
+ "phases": [
+  {
+   "phase": "s1_alone",
+   "plan": [
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1"
+   ],
+   "first_kernel": 0,
+   "end_kernel": 257
+  },
+  {
+   "phase": "s2_alone",
+   "plan": [
+    "S2",
+    "S2"
+   ],
+   "first_kernel": 257,
+   "end_kernel": 322
+  },
+  {
+   "phase": "both",
+   "plan": [
+    "S2",
+    "S2",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1",
+    "S1"
+   ],
+   "first_kernel": 322,
+   "end_kernel": 643
+  }
+ ]
+}

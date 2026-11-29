@@ -1,0 +1,35 @@
+# Part 3b, Task 9 (src/p3_mem/check_two_core.py): two identical engines on one chip sharing one LPDDR.
+# Each core = edge_64x64_lpddr5.yml's NPU (one 64x64 array, 64 lanes x 64 KB, 1 GHz); the DRAM (LPDDR5 x4, 51.2 GB/s)
+# and the interconnect are shared. Stream i runs on partition i = core i. TOGSim's per-core parameters are chip-global,
+# so the two engines are identical by construction.
+num_cores: 2
+core_freq_mhz: 1000
+core_stats_print_period_cycles: 100000
+num_systolic_array_per_core: 1
+
+vpu_num_lanes: 64
+vpu_spad_size_kb_per_lane: 64
+vpu_vector_length_bits: 256
+
+dram_type: ramulator2
+dram_channels: 4
+dram_stats_print_period_cycles: 100000
+ramulator_config_path: /workspace/PyTorchSim/configs/ramulator2_configs/LPDDR5.yaml
+
+icnt_type: simple
+icnt_latency_cycles: 10
+icnt_freq_mhz: 1000
+icnt_injection_ports_per_core: 4
+num_partition: 2
+partition:
+  core_0: 0
+  core_1: 1
+
+pytorchsim_functional_mode: 0
+pytorchsim_timing_mode: 1
+
+codegen_mapping_strategy: heuristic
+codegen_external_mapping_file: ''
+codegen_compiler_optimization: all
+codegen_autotune_max_retry: 10
+codegen_autotune_template_topk: 4

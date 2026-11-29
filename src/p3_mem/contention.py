@@ -6,7 +6,11 @@ All functions work on floats and element-wise on numpy arrays.
 import numpy as np
 
 RULES = ("fair", "split")
-# Provisional until the two-core PyTorchSim check (Task 9).
+# Set by the two-core PyTorchSim check (src/p3_mem/check_two_core.py -> results/p3_mem/check_two_core.csv, two
+# identical 64x64 engines on one LPDDR5 x4). With S2 busy during 37.5% of S1's window (8 π0.5 expert launches) the
+# measured S1 slowdown is x1.26: fair predicts x1.36 (+8%), split x1.98 (+58%). With full overlap (u = 1) the two rules
+# coincide (every fp32 layer there has rho ~ 1) and both err by about 15% per system, in opposite directions for the
+# two systems (S1 expert +15%, S2 Gemma layer -15%; TOGSim gives the more memory-bound core more than half the DRAM).
 DEFAULT_RULE = "fair"
 
 
