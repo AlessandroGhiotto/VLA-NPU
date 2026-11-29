@@ -7,6 +7,12 @@ Per kernel, compute and DRAM transfers overlap (double buffering), plus a fixed 
     cycles = max(compute, bytes / (eta * bytes_per_cycle)) + lat
   (eta: achieved fraction of the DRAM bandwidth, one value for GEMM / attention kernels with long streaming DMAs,
   eta_vec for vector and copy kernels)
+Part 3b (memory hierarchy; every term is off by default and then the model above is reproduced exactly):
+    cycles = max(compute, (bytes - nodb) / (eta bpc)) + nodb / (eta bpc) + [fill / (eta bpc)] + lat
+  nodb: DRAM bytes of the operands the tile search left single-buffered (policy "min_traffic_any_db"): their loads
+        cannot overlap compute. fill: bytes of the first input tiles and the last output tile (the pipeline's start
+        and end, not hidden by double buffering), added only when Params.fill is set.
+  kernel_cost also returns fill_bytes, nodb_bytes and by_buffer ({buffer: DRAM bytes}, tiled re-reads included).
   GEMM       tile from the shared mapping (src/common/mapping.py, or a forced-tiling JSON); bytes = tiled traffic
              (weight re-reads per M tile, input re-reads per N tile) + bias; compute = WS array cycles of the tiling
              (mapping.ws_cycles, = patched SCALE-Sim; preload_free reproduces PyTorchSim's free weight preload).
@@ -27,6 +33,7 @@ The free parameters (Params) are calibrated on two PyTorchSim configurations and
 import math
 import sys
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
@@ -46,7 +53,8 @@ class Hardware:
     bw_gbs: float
     freq_ghz: float = 1.0
     elem_bytes: int = 4
-    policy: str = "heuristic"           # heuristic | min_traffic
+    policy: str = "heuristic"           # heuristic | min_traffic | min_traffic_any_db (part 3b: also picks which operands
+                                        # are double-buffered)
     tiles: dict = field(default_factory=dict)       # forced tiles "M_N_K" -> {TILE_M, TILE_N, TILE_K} (mm/addmm)
     preload_free: bool = False          # PyTorchSim's assumption (True) or a physical WS array (False)
     dataflow: str = "ws"                # GEMM / bmm array dataflow: ws (double-buffered) | ws_serial | os | is | os_db | is_db
@@ -68,17 +76,34 @@ class Params:
     lat_vec: float = None               # fixed cycles per vector / copy / reduction kernel (None: same as lat)
     eta_copy: float = None              # DRAM efficiency of copy kernels (None: same as eta_vec)
     serial: float = None                # fraction of the shorter of compute and DRAM time not overlapped (None: 0)
+    fill: bool = False                  # part 3b: expose the first-tile loads and the last-tile store of every kernel
 
 
-def _tile(M, N, K, hw, forced=True, op_bytes=None, out_bytes=None):
+@lru_cache(maxsize=500000)
+def _search_tile(policy, M, N, K, lanes, spad_per_lane, elem_bytes, op_bytes, out_bytes):
+    if policy == "min_traffic_any_db":
+        return mapping.min_traffic_any_db(M, N, K, lanes, spad_per_lane, elem_bytes, op_bytes=op_bytes,
+                                          out_bytes=out_bytes)
+    if policy == "min_traffic":
+        t = mapping.min_traffic_tile(M, N, K, lanes, spad_per_lane, elem_bytes, op_bytes=op_bytes,
+                                     out_bytes=out_bytes)
+    else:
+        t = mapping.heuristic_tile(M, N, K, lanes, spad_per_lane, elem_bytes, op_bytes=op_bytes)
+    return t, (True, True, True)
+
+
+def _tile_db(M, N, K, hw, forced=True, op_bytes=None, out_bytes=None):
+    """(tile, (dbX, dbW, dbY)): a forced tile or the policy's, and which operands it double-buffers."""
     key = f"{M}_{N}_{K}"
     if forced and key in hw.tiles:
         t = hw.tiles[key]
-        return mapping.Tile(t["TILE_M"], t["TILE_N"], t["TILE_K"])
-    if hw.policy == "min_traffic":
-        return mapping.min_traffic_tile(M, N, K, hw.lanes, hw.spad_per_lane, hw.elem_bytes, op_bytes=op_bytes,
-                                        out_bytes=out_bytes)
-    return mapping.heuristic_tile(M, N, K, hw.lanes, hw.spad_per_lane, hw.elem_bytes, op_bytes=op_bytes)
+        return mapping.Tile(t["TILE_M"], t["TILE_N"], t["TILE_K"]), (True, True, True)
+    return _search_tile(hw.policy, M, N, K, hw.lanes, hw.spad_per_lane, hw.elem_bytes,
+                        tuple(op_bytes) if op_bytes else None, out_bytes)
+
+
+def _tile(M, N, K, hw, forced=True, op_bytes=None, out_bytes=None):
+    return _tile_db(M, N, K, hw, forced, op_bytes, out_bytes)[0]
 
 
 def _array(M, N, K, tile, hw):
@@ -105,6 +130,46 @@ def _gemm_roles(o):
     ins = [b for b, _ in o.ins]
     x, w = (ins[1], ins[2]) if o.base in ("addmm", "baddbmm") else (ins[0], ins[1])
     return x, w, ins[0] if o.base == "addmm" else None
+
+
+def _scales_once(k, w, acc, N, K):
+    if w.startswith("W") and k.fmts[w] in ("int8", "int4") and k.fmts[acc] != k.fmts[w]:
+        return 4 * N if k.fmts[w] == "int8" else 2 * N * math.ceil(K / INT4_GROUP)
+    return 0
+
+
+def _gemm_extras(k, hw):
+    """(fill_bytes, nodb_bytes, by_buffer) of a GEMM / bmm kernel under the hardware's tile (same tile as _gemm_parts).
+    fill: first X tile + first W tile + last Y tile (clipped to M, N, K) in their formats; nodb: mapping.nodb_bytes of
+    the operands the tile leaves single-buffered; by_buffer: X per N tile, W (with its scales) per M tile, Y and bias
+    once, times the batch of a bmm."""
+    d, o = k.dims, k.ops[0]
+    M, N, K = d["M"], d["N"], d["K"]
+    batch = d.get("batch", 1) if k.kind == "bmm" else 1
+    forced = k.kind == "gemm"
+    x, w, bias = _gemm_roles(o)
+    y = (k.ops[-1] if k.ops[-1].epilogue else o).outs[0][0]
+    if k.fmts:
+        acc = o.outs[0][0]
+        xb, wb, yb, ab = _fb(k, x), _fb(k, w), _fb(k, y), _fb(k, acc)
+        tile, db = _tile_db(M, N, K, hw, forced, (xb, wb, ab), yb)
+        ops_b, out_b = (xb, wb, ab), yb
+        scales = _scales_once(k, w, acc, N, K) * math.ceil(M / tile.m)
+        bias_b = N * _fb(k, bias) if bias is not None else 0
+    else:
+        xb = wb = yb = hw.elem_bytes
+        tile, db = _tile_db(M, N, K, hw, forced)
+        ops_b, out_b, scales = (xb,) * 3, None, 0
+        bias_b = N * xb if bias is not None else 0
+    tm, tn, tk = min(tile.m, M), min(tile.n, N), min(tile.k, K)
+    fill = tm * tk * xb + tk * tn * wb + tm * tn * yb
+    nodb = 0.0 if all(db) else mapping.nodb_bytes(M, N, K, tile, db, ops_b, out_b) * batch
+    by = {}
+    for name, v in ((x, xb * M * K * math.ceil(N / tile.n) * batch),
+                    (w, wb * K * N * math.ceil(M / tile.m) * batch + scales),
+                    (y, yb * M * N * batch)) + (((bias, bias_b),) if bias is not None else ()):
+        by[name] = by.get(name, 0) + v
+    return fill, nodb, by
 
 
 def _gemm_parts(k, hw):
@@ -135,9 +200,7 @@ def _gemm_parts(k, hw):
     cyc = _array(M, N, K, tile, hw)
     nb = sum(mapping.dram_bytes(M, N, K, tile, op_bytes=(xb, wb, yb)).values())
     bias_b = N * _fb(k, bias) if bias is not None else 0
-    scales_once = 0
-    if w.startswith("W") and k.fmts[w] in ("int8", "int4") and k.fmts[acc] != k.fmts[w]:
-        scales_once = 4 * N if k.fmts[w] == "int8" else 2 * N * math.ceil(K / INT4_GROUP)
+    scales_once = _scales_once(k, w, acc, N, K)
     once = {"X": xb * M * K * batch, "W": wb * K * N * batch, "Y": yb * M * N * batch}
     return cyc * batch, {"tiled": nb * batch, "once": once, "bias": bias_b,
                          "scales": scales_once * math.ceil(M / tile.m), "scales_once": scales_once}
@@ -169,26 +232,47 @@ def _attention_parts(k, hw, prm):
     return array, vector, bh * (lo + so * qt), bh * (lo + so)
 
 
+def _attention_extras(k, hw):
+    """(fill_bytes, by_buffer) of a fused flash kernel: Q and O once, K and V once per query tile; fill = first Q tile
+    + first K and V tiles + last O tile (tiles of `lanes` rows, clipped to L and S)."""
+    d, ln = k.dims, hw.lanes
+    bh, L, S, E = d["B"] * d["H"], d["L"], d["S"], d["E"]
+    q, kk, v = (b for b, _ in k.ops[0].ins[:3])
+    y = k.ops[0].outs[0][0]
+    qb, kb, vb, yb = ((_fb(k, b) for b in (q, kk, v, y)) if k.fmts else (hw.elem_bytes,) * 4)
+    qt = math.ceil(L / ln)
+    fill = (min(ln, L) * E * (qb + yb)) + min(ln, S) * E * (kb + vb)
+    by = {}
+    for name, n in ((q, bh * L * E * qb), (kk, bh * S * E * kb * qt), (v, bh * S * E * vb * qt), (y, bh * L * E * yb)):
+        by[name] = by.get(name, 0) + n
+    return fill, by
+
+
 def _buffer_bytes(k, b, n, hw):
     """DRAM bytes of buffer b recorded with n (fp32) bytes."""
     return n * (_fb(k, b) if k.fmts else hw.elem_bytes) / RECORDED_BYTES
 
 
 def kernel_cost(k, hw, prm):
-    """{'compute', 'bytes', 'cycles'} of one kernels.Kernel."""
+    """{'compute', 'bytes', 'cycles', 'fill_bytes', 'nodb_bytes', 'by_buffer'} of one kernels.Kernel."""
     d = k.dims
+    fill_bytes, nodb, by_buffer = 0, 0.0, None
     if k.kind == "gemm" and not k.fmts:
         compute, nbytes = gemm_cost(d["M"], d["N"], d["K"], hw)
         if k.ops[0].base == "addmm":
             nbytes += d["N"] * hw.elem_bytes
+        fill_bytes, nodb, by_buffer = _gemm_extras(k, hw)
     elif k.kind == "bmm" and not k.fmts:
         c, b = gemm_cost(d["M"], d["N"], d["K"], hw, forced=False)
         compute, nbytes = c * d["batch"], b * d["batch"]
+        fill_bytes, nodb, by_buffer = _gemm_extras(k, hw)
     elif k.kind in ("gemm", "bmm"):
         compute, p = _gemm_parts(k, hw)
         nbytes = p["tiled"] + p["bias"] + p["scales"]
+        fill_bytes, nodb, by_buffer = _gemm_extras(k, hw)
     elif k.kind == "attention":
         array, vector, nbytes, _ = _attention_parts(k, hw, prm)
+        fill_bytes, by_buffer = _attention_extras(k, hw)
         n = d["B"] * d["H"] * math.ceil(d["L"] / hw.lanes) * math.ceil(d["S"] / hw.lanes)
         compute = n * (array + vector - prm.overlap * min(array, vector))
     else:
@@ -197,10 +281,16 @@ def kernel_cost(k, hw, prm):
             nbytes = sum(_buffer_bytes(k, b, n, hw) for b, n in list(k.reads.items()) + list(k.writes.items()))
         else:
             nbytes = (k.read_bytes + k.write_bytes) * hw.elem_bytes / RECORDED_BYTES
-    eta = kernel_eta(k, prm)
-    mem = nbytes / (eta * hw.bytes_per_cycle)
+    if by_buffer is None:
+        by_buffer = {}
+        for b, n in list(k.reads.items()) + list(k.writes.items()):
+            by_buffer[b] = by_buffer.get(b, 0) + _buffer_bytes(k, b, n, hw)
+    bw = kernel_eta(k, prm) * hw.bytes_per_cycle
+    mem = (nbytes - nodb) / bw
     hidden = 0.0 if prm.serial is None else prm.serial * min(compute, mem)
-    return {"compute": compute, "bytes": nbytes, "cycles": max(compute, mem) + hidden + kernel_lat(k, prm)}
+    cycles = max(compute, mem) + hidden + nodb / bw + (fill_bytes / bw if prm.fill else 0.0) + kernel_lat(k, prm)
+    return {"compute": compute, "bytes": nbytes, "cycles": cycles, "fill_bytes": fill_bytes, "nodb_bytes": nodb,
+            "by_buffer": by_buffer}
 
 
 def kernel_eta(k, prm):
@@ -280,5 +370,5 @@ def load_params(path=None):
     path = path or os.environ.get("COST_PARAMS") or Path(__file__).resolve().parents[2] / "configs" / "p2" / "cost_params.json"
     d = json.loads(Path(path).read_text())
     return Params(**{k: d[k] for k in ("eta", "eta_vec", "lat", "c_vec", "c_sm0", "overlap", "lat_vec", "eta_copy",
-                                              "serial")
+                                              "serial", "fill")
                    if k in d})
