@@ -246,9 +246,10 @@ def row_cycles(r, hw, prm):
     """Cycles of one run of a row (cost_model.kernel_cost's formula on the row's bytes)."""
     bw = r["eta"] * hw.bytes_per_cycle
     compute, nodb = r["compute"], r["nodb_bytes"]
-    mem_t = (r["bytes"] - nodb) / bw
+    F = min(r["fill_bytes"], max(r["bytes"] - nodb, 0.0)) if prm.fill else 0.0
+    mem_t = (r["bytes"] - nodb - F) / bw
     hidden = 0.0 if prm.serial is None else prm.serial * min(compute, mem_t)
-    return max(compute, mem_t) + hidden + nodb / bw + (r["fill_bytes"] / bw if prm.fill else 0.0) + prm.c_tile * r["tile_iters"] + r["lat"]
+    return max(compute, mem_t) + hidden + (nodb + F) / bw + prm.c_tile * r["tile_iters"] + r["lat"]
 
 
 def boundary_kernel(key, s2_scheme, s1_scheme):
@@ -280,6 +281,9 @@ def boundary_rows(key, s2_scheme, s1_scheme, hw, prm):
 # repetition of its stage, is served by the L2 at L2_BYTES_PER_LANE_CYCLE bytes per lane per cycle. Buffer names are
 # local to a stage, so a pinned tensor is the key (stage, name). The plan is a frozenset of such keys.
 
+# TOGSim's L2 delivers one 32 B request per DRAM channel per cycle (L2 sliced per channel, one interconnect node per
+# channel), = 2 B per lane per cycle at the checked 64 lanes x 4 channels; the per-lane form assumes the channel
+# count scales with the array.
 # 2 B per lane per cycle, measured on PyTorchSim (Task 8, src/p3_mem/check_l2.py, results/p3_mem/check_l2.csv): warm
 # launches with every weight line an L2 hit move 117 B/cycle (128 B/cycle once lat + c_tile are removed) on 64 lanes and
 # 4 LPDDR5 channels. TOGSim's interconnect delivers one 32 B request per memory node per cycle and the L2 sits per
@@ -459,17 +463,20 @@ def split_bytes(rows, plan):
 
 def system_time_l2(rows_split, lanes, bw_gbs, f_ghz, prm):
     """Seconds of one run of a system with an L2 (rows from split_rows), the part-3b cost model:
-      sum reps ( max(compute, (dram - nodb) / (eta BW), l2 / (L2_BYTES_PER_LANE_CYCLE lanes))
-                 + serial term + (nodb + fill_dram [if prm.fill]) / (eta BW) + c_tile tile_iters + lat )  cycles / f.
+      sum reps ( max(compute, (dram - nodb - F) / (eta BW), l2 / (L2_BYTES_PER_LANE_CYCLE lanes))
+                 + serial term + (nodb + F) / (eta BW) + c_tile tile_iters + lat )  cycles / f,
+    F = fill_dram if prm.fill else 0 (clipped to dram - nodb): the fill of unpinned operands is exposed and leaves the
+    steady-state DRAM term (cost_model.kernel_cost); a pinned operand's fill is an L2 read and stays inside the L2 term.
     BW = bw_gbs / f_ghz bytes per cycle. With no pinned buffer it equals the sum of row_cycles."""
     bpc = bw_gbs / f_ghz
     total = 0.0
     for r in rows_split:
         bw = r["eta"] * bpc
-        mem_t = (r["dram"] - r["nodb_dram"]) / bw
+        F = min(r["fill_dram"], max(r["dram"] - r["nodb_dram"], 0.0)) if prm.fill else 0.0
+        mem_t = (r["dram"] - r["nodb_dram"] - F) / bw
         l2_t = r["l2"] / (L2_BYTES_PER_LANE_CYCLE * lanes)
         hidden = 0.0 if prm.serial is None else prm.serial * min(r["compute"], mem_t)
-        cyc = (max(r["compute"], mem_t, l2_t) + hidden + r["nodb_dram"] / bw
-               + (r["fill_dram"] / bw if prm.fill else 0.0) + prm.c_tile * r["tile_iters"] + r["lat"])
+        cyc = (max(r["compute"], mem_t, l2_t) + hidden + (r["nodb_dram"] + F) / bw
+               + prm.c_tile * r["tile_iters"] + r["lat"])
         total += r["reps"] * cyc
     return total / (f_ghz * 1e9)

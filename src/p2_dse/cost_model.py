@@ -8,10 +8,13 @@ Per kernel, compute and DRAM transfers overlap (double buffering), plus a fixed 
   (eta: achieved fraction of the DRAM bandwidth, one value for GEMM / attention kernels with long streaming DMAs,
   eta_vec for vector and copy kernels)
 Part 3b (memory hierarchy; every term is off by default and then the model above is reproduced exactly):
-    cycles = max(compute, (bytes - nodb) / (eta bpc)) + nodb / (eta bpc) + [fill / (eta bpc)] + lat
+    cycles = max(compute, (bytes - nodb - F) / (eta bpc)) + (nodb + F) / (eta bpc) + lat,   F = fill if Params.fill else 0
   nodb: DRAM bytes of the operands the tile search left single-buffered (policy "min_traffic_any_db"): their loads
         cannot overlap compute. fill: bytes of the first input tiles and the last output tile (the pipeline's start
-        and end, not hidden by double buffering), added only when Params.fill is set.
+        and end, not hidden by double buffering), exposed only when Params.fill is set. As in MAESTRO, the first
+        iteration is additive and the steady state is the max over the rest, so the fill bytes leave the overlapped
+        term (counting them in both, as before 2026-11-29, over-predicted memory-bound kernels with few tiles by up
+        to 41%). F is clipped to bytes - nodb.
   + c_tile * (tile iterations of a GEMM / bmm: ceil(M/tm) ceil(N/tn) ceil(K/tk), times the batch): DMA issue and
         synchronisation per tile, fixed cycles (not divided by the bandwidth). Flash attention gets none, its c_sm0 is
         already per tile pair. Default 0.
@@ -292,9 +295,10 @@ def kernel_cost(k, hw, prm):
         for b, n in list(k.reads.items()) + list(k.writes.items()):
             by_buffer[b] = by_buffer.get(b, 0) + _buffer_bytes(k, b, n, hw)
     bw = kernel_eta(k, prm) * hw.bytes_per_cycle
-    mem = (nbytes - nodb) / bw
+    F = min(fill_bytes, max(nbytes - nodb, 0.0)) if prm.fill else 0.0
+    mem = (nbytes - nodb - F) / bw
     hidden = 0.0 if prm.serial is None else prm.serial * min(compute, mem)
-    cycles = max(compute, mem) + hidden + nodb / bw + (fill_bytes / bw if prm.fill else 0.0) + prm.c_tile * iters + kernel_lat(k, prm)
+    cycles = max(compute, mem) + hidden + (nodb + F) / bw + prm.c_tile * iters + kernel_lat(k, prm)
     return {"compute": compute, "bytes": nbytes, "cycles": cycles, "fill_bytes": fill_bytes, "tile_iters": iters, "nodb_bytes": nodb,
             "by_buffer": by_buffer}
 

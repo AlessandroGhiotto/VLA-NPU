@@ -89,7 +89,35 @@ class Fill(unittest.TestCase):
         self.assertEqual(a["fill_bytes"], expect)
         self.assertEqual(b["fill_bytes"], expect)
         self.assertEqual(b["bytes"], a["bytes"])
-        self.assertAlmostEqual(b["cycles"] - a["cycles"], expect / (0.5 * 51.2), places=6)
+        # memory-bound here: the fill is part of the stream, so exposing it moves it out of the max and adds nothing
+        # (MAESTRO: first iteration additive, steady state max over the rest; before 2026-11-29 it was counted twice)
+        bw = 0.5 * 51.2
+        self.assertGreater(a["bytes"] / bw, a["compute"] + expect / bw)
+        self.assertAlmostEqual(b["cycles"], a["cycles"], places=6)
+
+    def test_fill_exposed_when_compute_bound(self):
+        M, N, K = 50, 1024, 4096
+        forced = {f"{M}_{N}_{K}": {"TILE_M": 64, "TILE_N": 256, "TILE_K": 512}}
+        hw = CM.Hardware(64, 64 << 10, 51200.0, 1.0, 4, "min_traffic", forced, False)    # DRAM 1000x faster
+        k = gemm_kernel(M, N, K)
+        a = CM.kernel_cost(k, hw, CM.Params(eta=0.5, lat=100.0))
+        b = CM.kernel_cost(k, hw, CM.Params(eta=0.5, lat=100.0, fill=True))
+        bw = 0.5 * 51200.0
+        self.assertGreater(a["compute"], a["bytes"] / bw)
+        self.assertAlmostEqual(b["cycles"] - a["cycles"], 677888 / bw, places=6)
+
+    def test_fill_plus_nodb_within_bytes_on_real_stages(self):
+        hw = CM.Hardware(64, 64 << 10, 51.2, 1.0, 2, "min_traffic_any_db", {}, False)
+        prm = CM.Params(fill=True)
+        n = 0
+        for key in ("smolvla", "pi05"):
+            for st, (ks, _) in ST.stage_kernels_q(key, "bf16").items():
+                for k in ks:
+                    c = CM.kernel_cost(k, hw, prm)
+                    n += 1
+                    self.assertLessEqual(c["fill_bytes"] + c["nodb_bytes"], c["bytes"] * (1 + 1e-9) + 1e-6,
+                                         (key, st, k.kind, k.dims))
+        self.assertGreater(n, 50)
 
     def test_c_tile_per_tile_iteration(self):
         M, N, K = 50, 1024, 4096

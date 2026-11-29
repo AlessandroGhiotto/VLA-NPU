@@ -186,6 +186,9 @@ def main():
                              x0=x0[:6], bounds=(lo[:6], hi[:6]))
         nct = CM.Params(*fit6.x, fill=True)
         print("fill only (no c_tile):", ", ".join(f"{n}={v:.3g}" for n, v in zip(NAMES, fit6.x)))
+        nct_out = params_out.with_name(params_out.stem + "_noctile.json")
+        nct_out.write_text(json.dumps({"calibrated_on": CALIBRATE, **dict(zip(NAMES, map(float, fit6.x))),
+                                       "fill": True, "c_tile": 0.0}, indent=1) + "\n")
         ref = REPO / "results" / "p3_mem" / "refit_fill.csv"
         ref.parent.mkdir(parents=True, exist_ok=True)
         with ref.open("w", newline="") as f:
