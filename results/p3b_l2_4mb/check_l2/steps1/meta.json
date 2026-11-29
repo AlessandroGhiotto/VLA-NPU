@@ -1,0 +1,23 @@
+{
+  "config": "/workspace/3-MDP/configs/pytorchsim/p3b_l2_4mb.yml",
+  "l2_mb": 4.0,
+  "steps": 1,
+  "pinned": [
+    "W_up"
+  ],
+  "marks": {
+    "W_up": [
+      129376303710208,
+      129376306855936
+    ]
+  },
+  "launches": [
+    {
+      "step": 0,
+      "first_kernel": 0
+    }
+  ],
+  "M": 16,
+  "D": 512,
+  "F": 1536
+}

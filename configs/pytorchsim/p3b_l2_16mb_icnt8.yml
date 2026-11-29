@@ -1,0 +1,45 @@
+# p3b L2 check, diagnostic: p3b_l2_16mb.yml with 8 interconnect injection ports per core instead of 4 (8 x 32 B per
+# cycle), to see whether the core port or the L2 limits the bandwidth of L2 hits.
+# p3b L2 check (src/p3_mem/check_l2.py): edge_64x64_lpddr5.yml plus a 16 MB L2 data cache.
+# TOGSim builds one cache per DRAM channel (TOGSim/src/Dram.cc), so the string gives one partition: 16 MB / 4 channels.
+# Format (TOGSim/src/Cache.cc CacheConfig::init, GPGPU-Sim style): <N normal|S sector>:<sets>:<line B>:<assoc>,<sector B>,
+# <evict L=LRU>:<write policy>:<alloc m=on miss>:<write alloc>:<set index L=linear>,<MSHR A>:<entries>:<max merge>,
+# <miss queue>:<result fifo>,<data port width>. Line = sector = 32 B = the LPDDR5 request size (TOGSim splits a
+# DMA into 32 B requests and interleaves them over the channels, so a longer line would hold one useful sector);
+# 256 sets x 512 ways x 32 B = 4096 KB per channel. Rest copied from configs/systolic_ws_128x128_c1_simple_noc_tpuv4.yml.
+# Only address ranges in the kernel's SRAM plan (sram_alloc) are cacheable; check_l2.py marks the pinned weights.
+# Edge NPU candidate: one 64x64 weight-stationary systolic array (array size = vpu_num_lanes in PyTorchSim),
+# 64 vector lanes x 64 KB scratchpad (4 MB), 1 GHz, LPDDR5-6400 x 4 channels (x16 each, 51.2 GB/s).
+# Heuristic mapping (autotune yields 0-cycle kernels, see timing_autotune.yml). dram_freq_mhz is omitted: TOGSim
+# derives it from the Ramulator timing and refuses a mismatching value.
+num_cores: 1
+core_freq_mhz: 1000
+core_stats_print_period_cycles: 100000
+num_systolic_array_per_core: 1
+
+vpu_num_lanes: 64
+vpu_spad_size_kb_per_lane: 64
+vpu_vector_length_bits: 256
+
+dram_type: ramulator2
+dram_channels: 4
+dram_stats_print_period_cycles: 100000
+ramulator_config_path: /workspace/PyTorchSim/configs/ramulator2_configs/LPDDR5.yaml
+
+icnt_type: simple
+icnt_latency_cycles: 10
+icnt_freq_mhz: 1000
+icnt_injection_ports_per_core: 8
+
+pytorchsim_functional_mode: 0
+pytorchsim_timing_mode: 1
+
+codegen_mapping_strategy: heuristic
+codegen_external_mapping_file: ''
+codegen_compiler_optimization: all
+codegen_autotune_max_retry: 10
+codegen_autotune_template_topk: 4
+
+l2d_type: datacache
+l2d_config: N:256:32:512,32,L:T:m:W:L,A:192:4,32:0,32
+l2d_hit_latency: 20

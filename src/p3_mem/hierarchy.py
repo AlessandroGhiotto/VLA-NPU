@@ -280,7 +280,11 @@ def boundary_rows(key, s2_scheme, s1_scheme, hw, prm):
 # repetition of its stage, is served by the L2 at L2_BYTES_PER_LANE_CYCLE bytes per lane per cycle. Buffer names are
 # local to a stage, so a pinned tensor is the key (stage, name). The plan is a frozenset of such keys.
 
-L2_BYTES_PER_LANE_CYCLE = 4
+# 2 B per lane per cycle, measured on PyTorchSim (Task 8, src/p3_mem/check_l2.py, results/p3_mem/check_l2.csv): warm
+# launches with every weight line an L2 hit move 117 B/cycle (128 B/cycle once lat + c_tile are removed) on 64 lanes and
+# 4 LPDDR5 channels. TOGSim's interconnect delivers one 32 B request per memory node per cycle and the L2 sits per
+# channel, so hits top out at 4 x 32 B; 8 core ports instead of 4 change nothing. The first assumption was 4.
+L2_BYTES_PER_LANE_CYCLE = 2
 K_CONTROLLER = 8            # k assumed for models trained at k = 1 (it only orders the greedy)
 REF_LANES, REF_SPAD_PER_LANE = 64, 64 << 10     # reference hardware of the saved-bytes ranking (the DSE's default)
 
