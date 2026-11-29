@@ -1,0 +1,17 @@
+# <gemm> <MxNxK> <config>; run by p3b_tiles.sh
+gemm 50x4096x1024 configs/pytorchsim/p3b_tile_50x4096x1024_0.yml
+gemm 50x4096x1024 configs/pytorchsim/p3b_tile_50x4096x1024_1.yml
+gemm 50x4096x1024 configs/pytorchsim/p3b_tile_50x4096x1024_2.yml
+gemm 50x4096x1024 configs/pytorchsim/p3b_tile_50x4096x1024_3.yml
+gemm 968x4096x2048 configs/pytorchsim/p3b_tile_968x4096x2048_0.yml
+gemm 968x4096x2048 configs/pytorchsim/p3b_tile_968x4096x2048_1.yml
+gemm 968x4096x2048 configs/pytorchsim/p3b_tile_968x4096x2048_2.yml
+gemm 968x4096x2048 configs/pytorchsim/p3b_tile_968x4096x2048_3.yml
+gemm 1x4864x896 configs/pytorchsim/p3b_tile_1x4864x896_0.yml
+gemm 1x4864x896 configs/pytorchsim/p3b_tile_1x4864x896_1.yml
+gemm 1x4864x896 configs/pytorchsim/p3b_tile_1x4864x896_2.yml
+gemm 1x4864x896 configs/pytorchsim/p3b_tile_1x4864x896_3.yml
+gemm 256x3072x768 configs/pytorchsim/p3b_tile_256x3072x768_0.yml
+gemm 256x3072x768 configs/pytorchsim/p3b_tile_256x3072x768_1.yml
+gemm 256x3072x768 configs/pytorchsim/p3b_tile_256x3072x768_2.yml
+gemm 256x3072x768 configs/pytorchsim/p3b_tile_256x3072x768_3.yml
