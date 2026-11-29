@@ -39,6 +39,31 @@ class OffMatchesStageCost(unittest.TestCase):
                     self.assertEqual(len(rows), len(arrs[5]))
 
 
+class CTile(unittest.TestCase):
+    def test_rows_carry_c_tile(self):
+        # the fill params have c_tile != 0; level "checked" applies no stage term, so a row costs what kernel_cost does
+        self.assertGreater(PRM_FILL.c_tile, 0)
+        hw = hw_at(64, 64, policy="min_traffic_any_db")
+        for key in ("pi05", "robodual"):
+            systems = RT.stage_systems(key)
+            for system in ("S1", "S2"):
+                ks = [(k, mult) for st, (kk, mult) in ST.stage_kernels_q(key, SCHEME).items()
+                      if systems[st] == system for k in kk]
+                if not ks:
+                    continue
+                rows = HI.kernel_rows(key, system, SCHEME, hw, PRM_FILL, HI.LEVELS["checked"])
+                self.assertEqual(len(rows), len(ks))
+                exp = [CM.kernel_cost(k, hw, PRM_FILL) for k, _ in ks]
+                self.assertTrue(any(c["tile_iters"] for c in exp))
+                for r, c in zip(rows, exp):
+                    with self.subTest(model=key, system=system, idx=r["idx"], kind=r["kind"]):
+                        self.assertEqual(r["tile_iters"], c["tile_iters"])
+                        self.assertAlmostEqual(HI.row_cycles(r, hw, PRM_FILL), c["cycles"], delta=1e-9 * c["cycles"])
+                total = sum(m * c["cycles"] for (_, m), c in zip(ks, exp)) / 1e9
+                t = HI.system_time_l2(HI.split_rows(rows, frozenset()), 64, 51.2, 1.0, PRM_FILL)
+                self.assertAlmostEqual(t, total, delta=1e-9 * total)
+
+
 class Prefetch(unittest.TestCase):
     def test_prefetch_never_on_first_kernel(self):
         hw = hw_at(64, 256, policy="min_traffic")

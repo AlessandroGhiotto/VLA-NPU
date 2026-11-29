@@ -66,6 +66,43 @@ def gen():
     print(len(jobs), "jobs")
 
 
+def loops(stm):
+    """(tile M, N, K) the compiler used for a run, read from the generated tile-graph generator in the container's
+    compile cache (/workspace/PyTorchSim/outputs_<stem>/*/*_tog.py): the steps of the two outer loops and the
+    accumulation loop, in the order M, N, K (padded dims: M 50 is 56)."""
+    import re
+    import subprocess
+    txt = subprocess.run(["docker", "exec", "torchsim", "bash", "-c",
+                          f"cat /workspace/PyTorchSim/outputs_{stm}/*/*_tog.py"], capture_output=True, text=True,
+                         check=True).stdout
+    found = re.findall(r'"loop_end": (\d+),\s*"loop_step": (\d+),\s*"loop_type": "(outer_loop|accumulation_loop)"', txt)
+    assert len(found) == 3, (stm, found)
+    return tuple((int(e), int(st)) for e, st, _ in found)
+
+
+def applied():
+    """results/p3_mem/tile_applied.csv: per run, the forced tile, the compiled loop steps and whether they match."""
+    rows = []
+    for name, (M, N, K) in SHAPES.items():
+        for i, t in enumerate(pick(M, N, K)):
+            lp = loops(stem((M, N, K), i))
+            got = tuple(st for _, st in lp)
+            want = (t.m, t.n, t.k)
+            pm = mapping.pad(M, LANES)
+            # PyTorchSim pads M to a multiple of 8 when it fits one lane block: the tile M may be the padded M
+            ok = got[1:] == want[1:] and (got[0] == want[0] or (got[0] == min(want[0], pm)))
+            rows.append({"shape": f"{M}x{N}x{K}", "tile": f"{t.m}x{t.n}x{t.k}", "compiled_steps": "x".join(map(str, got)),
+                         "loop_ends": "x".join(str(e) for e, _ in lp),
+                         "iterations": -(-lp[0][0] // got[0]) * -(-lp[1][0] // got[1]) * -(-lp[2][0] // got[2]),
+                         "expected_iterations": -(-M // t.m) * -(-N // t.n) * -(-K // t.k), "tile_applied": ok})
+    with (REPO / "results" / "p3_mem" / "tile_applied.csv").open("w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    for r in rows:
+        print(r)
+
+
 def gemm_kernel(M, N, K):
     ops = [KM.Op(0, "mm.default", "gemm", M * N, [("I0", M * K * 4), ("W0", K * N * 4)], [("B0", M * N * 4)],
                  {"M": M, "N": N, "K": K})]
@@ -82,6 +119,8 @@ def compare():
     mid = CM.load_params(REPO / "configs" / "p3" / "cost_params_fill_noctile.json")    # fill, no c_tile
     new = CM.load_params(REPO / "configs" / "p3" / "cost_params_fill.json")            # fill + c_tile
     rows = []
+    ap_f = REPO / "results" / "p3_mem" / "tile_applied.csv"
+    app = {(r["shape"], r["tile"]): r["tile_applied"] == "True" for r in csv.DictReader(ap_f.open())}
     for name, (M, N, K) in SHAPES.items():
         for i, t in enumerate(pick(M, N, K)):
             f = REPO / "results" / stem((M, N, K), i) / "gemm" / "gemm_cycles.csv"
@@ -92,13 +131,17 @@ def compare():
             co, cm, cn = (model(M, N, K, t, p) for p in (old, mid, new))
             tr = sum(mapping.dram_bytes(M, N, K, t, 4).values())
             rows.append({"name": name, "shape": f"{M}x{N}x{K}", "tile": f"{t.m}x{t.n}x{t.k}", "tile_index": i,
+                         "tile_applied": app[(f"{M}x{N}x{K}", f"{t.m}x{t.n}x{t.k}")],
                          "dram_bytes": tr, "fill_bytes": cn["fill_bytes"], "model_old": round(co["cycles"]), "model_fill": round(cm["cycles"]),
                          "model_new": round(cn["cycles"]), "torchsim": sim,
                          "err_old": co["cycles"] / sim - 1, "err_fill": cm["cycles"] / sim - 1, "err_new": cn["cycles"] / sim - 1})
-    with OUT.open("w", newline="") as fh:
+    with OUT.open("w", newline="") as fh:   # all rows are written; statistics below use tile_applied rows only
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows({k: (f"{v:.4f}" if k.startswith("err") else v) for k, v in r.items()} for r in rows)
+    print("rows with the forced tile not applied (excluded from the statistics):",
+          sum(not r["tile_applied"] for r in rows))
+    rows = [r for r in rows if r["tile_applied"]]
     for r in rows:
         print(f"{r['shape']:>14s} {r['tile']:>12s} old {r['model_old']:>9,} fill {r['model_fill']:>9,} f+ct {r['model_new']:>9,} sim {r["torchsim"]:>9,}"
               f"  err old {r['err_old']:+.1%} fill {r['err_fill']:+.1%} fill+c_tile {r['err_new']:+.1%}")
@@ -119,4 +162,4 @@ def compare():
 
 
 if __name__ == "__main__":
-    {"gen": gen, "compare": compare}[sys.argv[1]]()
+    {"gen": gen, "compare": compare, "applied": applied}[sys.argv[1]]()

@@ -15,7 +15,8 @@ Per-kernel rows of one system (kernel_rows) with the terms that depend on neighb
 boundary_kernel: the conversion of the S2 -> S1 interface between two schemes' formats.
 Both are analytical terms (level "all"), not checked against the simulator.
 
-A row has: compute, by_buffer, bytes (= sum of by_buffer), fill_bytes, nodb_bytes, eta, lat, reps, kind, stage, first,
+A row has: compute, by_buffer, bytes (= sum of by_buffer), fill_bytes, nodb_bytes, eta, lat, tile_iters (GEMM / bmm tile iterations x batch, priced by prm.c_tile; the
+tiling does not change under prefetch or on-chip int32), reps, kind, stage, first,
 cls, idx (kernel index within its stage). row_cycles gives its cycles as cost_model.kernel_cost does.
 """
 import json
@@ -192,7 +193,7 @@ def _row(k, hw, prm, stage, idx, reps):
     c = CM.kernel_cost(k, hw, prm)
     return {"compute": c["compute"], "by_buffer": dict(c["by_buffer"]), "bytes": c["bytes"],
             "fill_bytes": c["fill_bytes"], "nodb_bytes": c["nodb_bytes"], "eta": CM.kernel_eta(k, prm),
-            "lat": CM.kernel_lat(k, prm), "reps": reps, "kind": k.kind, "cls": k.cls, "stage": stage, "idx": idx,
+            "lat": CM.kernel_lat(k, prm), "tile_iters": c["tile_iters"], "reps": reps, "kind": k.kind, "cls": k.cls, "stage": stage, "idx": idx,
             "first": idx == 0, "fill_by": fill_by_buffer(k, hw), "nodb_by": nodb_by_buffer(k, hw)}
 
 
@@ -247,7 +248,7 @@ def row_cycles(r, hw, prm):
     compute, nodb = r["compute"], r["nodb_bytes"]
     mem_t = (r["bytes"] - nodb) / bw
     hidden = 0.0 if prm.serial is None else prm.serial * min(compute, mem_t)
-    return max(compute, mem_t) + hidden + nodb / bw + (r["fill_bytes"] / bw if prm.fill else 0.0) + r["lat"]
+    return max(compute, mem_t) + hidden + nodb / bw + (r["fill_bytes"] / bw if prm.fill else 0.0) + prm.c_tile * r["tile_iters"] + r["lat"]
 
 
 def boundary_kernel(key, s2_scheme, s1_scheme):
@@ -455,7 +456,7 @@ def split_bytes(rows, plan):
 def system_time_l2(rows_split, lanes, bw_gbs, f_ghz, prm):
     """Seconds of one run of a system with an L2 (rows from split_rows), the part-3b cost model:
       sum reps ( max(compute, (dram - nodb) / (eta BW), l2 / (L2_BYTES_PER_LANE_CYCLE lanes))
-                 + serial term + (nodb + fill_dram [if prm.fill]) / (eta BW) + lat )  cycles / f.
+                 + serial term + (nodb + fill_dram [if prm.fill]) / (eta BW) + c_tile tile_iters + lat )  cycles / f.
     BW = bw_gbs / f_ghz bytes per cycle. With no pinned buffer it equals the sum of row_cycles."""
     bpc = bw_gbs / f_ghz
     total = 0.0
@@ -465,6 +466,6 @@ def system_time_l2(rows_split, lanes, bw_gbs, f_ghz, prm):
         l2_t = r["l2"] / (L2_BYTES_PER_LANE_CYCLE * lanes)
         hidden = 0.0 if prm.serial is None else prm.serial * min(r["compute"], mem_t)
         cyc = (max(r["compute"], mem_t, l2_t) + hidden + r["nodb_dram"] / bw
-               + (r["fill_dram"] / bw if prm.fill else 0.0) + r["lat"])
+               + (r["fill_dram"] / bw if prm.fill else 0.0) + prm.c_tile * r["tile_iters"] + r["lat"])
         total += r["reps"] * cyc
     return total / (f_ghz * 1e9)
