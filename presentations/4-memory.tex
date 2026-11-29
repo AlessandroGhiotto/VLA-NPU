@@ -146,18 +146,6 @@
     \end{itemize}
 \end{frame}
 
-\begin{frame}{The Scratchpad Split per Operand}
-    \begin{itemize}
-        \item The scratchpad holds a weight tile, an activation tile and an accumulator tile.
-        \item Old rule: each has two buffers, and all three fit in half of the scratchpad.
-        \vspace{0.6em}
-        \item New: each operand has \textbf{one or two buffers}.
-        \item One buffer leaves room for a larger tile, which moves fewer bytes.
-        \item But that operand's load is no longer hidden behind the computation.
-        \item A third tiling rule: the tile with the fewest DRAM bytes over all buffer choices. The sweep keeps the two old rules too.
-    \end{itemize}
-\end{frame}
-
 \begin{frame}{A Shared L2 Holds Pinned Tensors}
     \begin{itemize}
         \item One SRAM per chip, 0 to 32~MB, chosen by the design sweep.
@@ -264,45 +252,24 @@
     \begin{itemize}
         \item Two engines on one chip are usually \textbf{smaller} than two separate NPUs.
         \item The shared DRAM interface saves more area than the waiting costs.
-        \item System 1 waits for the DRAM about 10\% of its time (median).
+        \item System 1 is about 10\% slower than alone (median).
         \vspace{0.6em}
         \item Exception: TIC-VLA at $k = 8$ needs more bandwidth than the largest DRAM of the grid.
-    \end{itemize}
-\end{frame}
-
-\begin{frame}{Workload Options}
-    \begin{itemize}
-        \item Two exact changes to the computation, reported apart from the recorded models.
-        \item $\pi_{0.5}$: the norm modulation depends only on the denoising step, so it can be a table; about a quarter fewer expert weight bytes.
-        \item GR00T: the cross-attention keys and values come from the VLM features alone, so they can be computed once per chunk.
-        \vspace{0.6em}
-        \item Neither ever makes a design larger; they make 10 and 14 of their 26 designs smaller.
     \end{itemize}
 \end{frame}
 
 % =================================================
 \section{Takeaways}
 % =================================================
-\begin{frame}{What This Says About the Hardware}
-    \begin{itemize}
-        \item An L2 pays off only when it replaces DRAM bandwidth: a few MB re-read many times per period.
-        \item Pin System 1's weights first, then the System-2 output it reads at every step.
-        \item Share the DRAM on demand between the engines; a fixed half split wastes bandwidth when System 2 is idle.
-        \item One DRAM interface for both engines, unless the two systems together need more bandwidth than one DRAM gives.
-    \end{itemize}
-\end{frame}
 
-\begin{frame}{Takeaways and Limits}
+\begin{frame}{Takeaways, Hardware Remarks and Limits}
     \begin{itemize}
-        \item The first-tile load and a cost per tile make the model closer to PyTorchSim, and make some designs smaller and others larger.
-        \item Two engines on one chip are usually smaller than two NPUs; an L2 rarely pays off.
-        \vspace{0.6em}
-        \item Limits
-        \begin{itemize}
-            \item Prefetch and on-chip int32 are analytical only.
-            \item The bandwidth-sharing rule rests on one simulated point.
-            \item PyTorchSim can only check identical engines.
-        \end{itemize}
+        \item The first-tile load and a cost per tile bring the model closer to PyTorchSim; some designs get smaller, others larger.
+        \item Two engines on one chip with one shared DRAM interface are usually smaller than two NPUs.
+        \item Share the DRAM on demand between the engines; a fixed half split wastes bandwidth when System 2 is idle.
+        \item An L2 pays off only when it replaces DRAM bandwidth; pin System 1's weights first, then the System-2 output.
+        \vspace{0.4em}
+        \item Limits: prefetch and on-chip int32 are analytical; the sharing rule rests on one simulated point; PyTorchSim checks only identical engines.
         \item Next: engines of different sizes, layer fusion.
     \end{itemize}
 \end{frame}
@@ -413,6 +380,28 @@
     \end{itemize}
 \end{frame}
 
+\begin{frame}{The Scratchpad Split per Operand}
+    \begin{itemize}
+        \item The scratchpad holds a weight tile, an activation tile and an accumulator tile.
+        \item Old rule: each has two buffers, and all three fit in half of the scratchpad.
+        \vspace{0.6em}
+        \item New: each operand has \textbf{one or two buffers}.
+        \item One buffer leaves room for a larger tile, which moves fewer bytes.
+        \item But that operand's load is no longer hidden behind the computation.
+        \item A third tiling rule: the tile with the fewest DRAM bytes over all buffer choices. The sweep keeps the two old rules too.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Workload Options}
+    \begin{itemize}
+        \item Two exact changes to the computation, reported apart from the recorded models.
+        \item $\pi_{0.5}$: the norm modulation depends only on the denoising step, so it can be a table; about a quarter fewer expert weight bytes.
+        \item GR00T: the cross-attention keys and values come from the VLM features alone, so they can be computed once per chunk.
+        \vspace{0.6em}
+        \item Neither ever makes a design larger; they make 10 and 14 of their 26 designs smaller.
+    \end{itemize}
+\end{frame}
+
 \begin{frame}{Workload Options in Detail}
     \begin{itemize}
         \item $\pi_{0.5}$ adaRMS table: the modulation GEMMs and the time MLP depend only on the timestep; removed, consumers read a bf16 table. 27--28\% fewer expert weight bytes per step.
@@ -455,7 +444,7 @@
     \begin{itemize}
         \small
         \item mm$^2$. Two-engine columns: off = two NPUs with two DRAMs. --: no feasible design.
-        \item 121 cells: checked vs off smaller 35, equal 47, larger 39; all vs checked smaller 39, equal 82, never larger; all vs off 44 / 60 / 17.
+        \item 121 cells: checked vs off smaller 35, equal 32, larger 39, no design at either level 15; all vs checked smaller 39, equal 66, never larger, none 16; all vs off 44 / 45 / 17, none 15.
     \end{itemize}
 \end{frame}
 
@@ -476,7 +465,7 @@
         \item TIC-VLA lean, one NPU, $k = 24$, checked: 4~MB of the policy encoder's weights.
         \item SmolVLA at 100~ms, one NPU, $k = 2$, all: 1~MB of expert weights.
         \vspace{0.6em}
-        \item RoboDual $k = 32$: the 8~MB L2 (3.6~mm$^2$) halves the DRAM bandwidth from 204.8 to 102.4~GB/s and saves 4.8~mm$^2$ of DRAM interface (13.77 against 14.65~mm$^2$ at off).
+        \item RoboDual $k = 32$: the 8~MB L2 (3.6~mm$^2$) halves the DRAM bandwidth from 204.8 to 102.4~GB/s and saves 4.8~mm$^2$ of DRAM interface (13.77~mm$^2$ against 14.65 at off, a design that also differs in scheme and in the other terms).
         \item At level all the same point needs no L2 (10.17~mm$^2$).
     \end{itemize}
 \end{frame}
@@ -494,7 +483,7 @@
 
 \begin{frame}{One Chip against Two NPUs}
     \begin{itemize}
-        \item Checked, 56 two-engine cells: smaller than the two-NPU reference at 32, larger at 19, equal at 5.
+        \item Checked, 56 two-engine cells: smaller than the two-NPU reference at 32, larger at 19, no design on either side at 5.
         \item Examples: SmolVLA $k = 8$ 2.99 $\to$ 2.39~mm$^2$; RoboDual $k = 8$ 36.99 $\to$ 34.20.
         \item TIC-VLA $k = 8$: two NPUs use 409.6~GB/s for System 2 and 102.4~GB/s for System 1 (174.04~mm$^2$). One chip has at most 409.6~GB/s for both: no design at checked or all.
         \item Boundary conversion active in 14 of the 210 chosen designs at checked and all (mixed schemes, e.g.\ W8A8 and W4A16).
@@ -547,7 +536,7 @@
     \begin{itemize}
         \item Workload: 16 tokens, $x \leftarrow (x W_{\text{up}}) W_{\text{down}}$, two 3~MB weights; L2 0, 4, 16~MB.
         \item Warm launches: 100\% hits on pinned lines; DRAM bytes equal the model's exactly.
-        \item L2 bandwidth 117--128~B per cycle = 1.8--2.0~B per lane per cycle; TOGSim serves one 32~B request per DRAM channel per cycle.
+        \item L2 bandwidth 117--128~B per cycle on $W_{\text{up}}$, 105--114 on $W_{\text{down}}$ (1.6--2.0~B per lane per cycle); TOGSim serves one 32~B request per DRAM channel per cycle.
         \item Errors: pinned kernels $-1.0$ to $+9.9\%$, unpinned $+0.9$ to $+8.6\%$; blocks 4.1--8.8\%. Before the double-count fix, unpinned kernels were $+32$ to $+41\%$.
         \item Address bug: \texttt{Instruction.cc}, line 111, operator precedence; the first launch shows false hits.
         \item In-sample on pinned kernels: the bandwidth was measured on them.
