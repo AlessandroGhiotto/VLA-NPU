@@ -35,7 +35,7 @@
     \node[lab, spadc!60!black, anchor=south west] at (7.75, 7.6) {scratchpad (one SRAM)};
     \node[spad] (W) at (9.4, 5.2) {W: weight tile\\two buffers};
     \node[spad] (X) at (9.4, 3.5) {X: activation tile\\two buffers};
-    \node[spad] (C) at (9.4, 1.5) {C: accumulators\\int32, two buffers};
+    \node[spad, minimum height=1.5cm] (C) at (9.4, 1.5) {C: accumulators,\\two buffers\\{\scriptsize int32 (int8 MACs),}\\{\scriptsize else fp32}};
     \node[spad] (B) at (9.4, -0.1) {vector buffers};
     \draw[flow] (6.7, 5.2) -- (W.west);
     \draw[flow] (6.7, 3.5) -- (X.west);
@@ -48,7 +48,7 @@
     \draw[both] (A.south) -- (13.4, 1.8) -- (C.east |- 0, 1.8);
     \draw[both] (B.east) -- (V.west);
     \draw[ana] (C.east |- 0, 1.2) -- (12.6, 1.2) -- (12.6, 0.4);
-    \node[lab, text=conc!90!black, anchor=west] at (12.7, 0.95) {int32 kept\\on chip};
+    \node[lab, text=conc!90!black, anchor=west] at (12.7, 0.95) {accumulators kept\\on chip (int32)};
     % prefetch of the next kernel's weights into the idle W buffer
     \draw[ana] (6.7, 6.6) -- (9.4, 6.6) -- (W.north);
     \node[lab, text=conc!90!black, anchor=south west] at (6.8, 6.65) {prefetch of the next\\kernel's weights};
@@ -61,18 +61,21 @@
     \node[font=\normalsize] at (1, 6.9) {LPDDR};
     \draw[l2] (3.5, 0) rectangle (6.5, 7.4);
     \node[font=\normalsize] at (5, 6.9) {L2};
-    \node[lab] at (5, 1.2) {handoff buffer\\pinned or not};
+    \node[lab] at (5, 0.45) {handoff buffer:\\pinned or not};
     \node[unit, minimum width=3cm, minimum height=2.2cm] (S2) at (9.5, 5.5)
         {engine S2\\[1pt]{\scriptsize own scratchpad,}\\[-2pt]{\scriptsize array, vector unit}\\[1pt]{\scriptsize VLM prefix, decode}};
     \node[unit, minimum width=3cm, minimum height=2.2cm] (S1) at (9.5, 1.8)
         {engine S1\\[1pt]{\scriptsize own scratchpad,}\\[-2pt]{\scriptsize array, vector unit}\\[1pt]{\scriptsize action expert}};
     \draw[both] (2, 6.0) -- (3.5, 6.0);
     \draw[both] (6.5, 6.0) -- (S2.west |- 0, 6.0);
-    \draw[both] (2, 5.0) -- (3.5, 5.0);
-    \draw[both] (6.5, 2.4) -- (S1.west |- 0, 2.4) ;
-    \draw[both] (3.5, 2.4) -- (2, 2.4);
-    \draw[flow, line width=1.4pt, draw=prec!80!black] (S2.south) -- (9.5, 3.1) -- (9.5, 2.9);
-    \node[lab, text=prec!60!black, anchor=west] at (9.6, 3.55) {handoff S2 $\to$ S1\\(format conversion\\if the formats differ)};
+    \draw[both] (6.5, 1.3) -- (S1.west |- 0, 1.3);
+    \draw[both] (3.5, 1.3) -- (2, 1.3);
+    % the handoff buffer is written by S2 and read by S1 through the L2 (if pinned) or LPDDR; no direct link
+    \draw[flow, line width=1.4pt, draw=prec!80!black] (S2.west |- 0, 5.0) -- (6.5, 5.0);
+    \draw[flow, line width=1.4pt, draw=prec!80!black] (6.5, 2.3) -- (S1.west |- 0, 2.3);
+    \draw[flow, line width=1.4pt, draw=prec!80!black] (3.5, 5.0) -- (2, 5.0);
+    \draw[flow, line width=1.4pt, draw=prec!80!black] (2, 2.3) -- (3.5, 2.3);
+    \node[lab, text=prec!60!black] at (5, 3.7) {handoff S2 $\to$ S1:\\write, then read\\(format conversion\\if the formats differ)};
     \node[lab, gray!50!black, anchor=north] at (5, -0.15) {both engines share the LPDDR bandwidth;\\contention slows each by its share};
     \end{scope}
 \end{tikzpicture}

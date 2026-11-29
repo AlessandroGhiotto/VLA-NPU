@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Part 3b figures from the committed CSVs in results/p3_mem/ (host matplotlib) -> figures/plots/p3b/:
   mem_ablation    least area at hierarchy level off / checked / all, per model (main operating points)
-  mem_l2          chip area against the L2 size at the System-1 time of the chosen design (l2_curve.csv)
+  mem_l2          least feasible area with the L2 size fixed, per model and design kind (l2_curve.csv)
   mem_contention  slowdown of the two engines on one chip (model) and the two-core PyTorchSim check
   mem_checks      PyTorchSim checks: per-tile error of the old and the new model; L2 block cycles
-l2_curve.csv is written by src/p3_mem/l2_curve.py (needs the gitignored space.csv of dse_mem.py).
+l2_curve.csv is written by src/p3_mem/l2_curve.py (runs the dse_mem sweep, about 2 min).
 """
 import csv
 import sys
@@ -76,73 +76,76 @@ def fig_ablation():
 
 
 def fig_l2():
-    rows = rd("l2_curve.csv")
-    models = list(dict.fromkeys(r["model"] for r in rows))
-    cols = [BLUE, ORANGE, GREEN, YELLOW]
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.4))
-    for m, col in zip(models, cols):
-        r = [x for x in rows if x["model"] == m]
-        l2 = [float(x["l2_mb"]) for x in r]
-        a = np.array([float(x["area_mm2"]) for x in r])
-        axes[0].plot(l2, a / a[0], marker="o", ms=5, color=col, label=m)
-        axes[1].plot(l2, [float(x["bw_gbs"]) for x in r], marker="o", ms=5, color=col, label=m, alpha=0.9)
-        ch = float(r[0]["chosen_l2_mb"])
-        if ch:
-            axes[0].plot([ch], [a[l2.index(ch)] / a[0]], marker="*", ms=16, color=col, mec=S.INK)
-    axes[0].axhline(1, color=S.INK2, lw=0.8, ls="--")
-    axes[0].set_xscale("symlog", linthresh=1, base=2)
-    axes[0].set_xticks([0, 1, 2, 4, 8, 16, 32], ["0", "1", "2", "4", "8", "16", "32"])
-    axes[0].set_xlabel("L2 size (MB)")
-    axes[0].set_ylabel("least chip area, relative to no L2")
-    axes[0].set_title("Chip area at the System-1 time of the chosen design", loc="left")
-    axes[0].legend(fontsize=10)
-    axes[0].annotate("star: L2 of the chosen design", (0.03, 0.55), xycoords="axes fraction", fontsize=9)
-    axes[1].set_xscale("symlog", linthresh=1, base=2)
-    axes[1].set_xticks([0, 1, 2, 4, 8, 16, 32], ["0", "1", "2", "4", "8", "16", "32"])
-    axes[1].set_yscale("log", base=2)
-    axes[1].set_yticks([25.6, 51.2, 102.4, 204.8, 409.6], ["25.6", "51.2", "102", "205", "410"])
-    axes[1].minorticks_off()
-    axes[1].set_xlabel("L2 size (MB)")
-    axes[1].set_ylabel("DRAM bandwidth of that design (GB/s)")
-    axes[1].set_title("Bandwidth the least-area design needs", loc="left")
-    fig.tight_layout()
+    """Least feasible area with the L2 size fixed, through dse_mem's selection (l2_curve.csv), level all."""
+    rows = [r for r in rd("l2_curve.csv") if r["level"] == "all"]
+    kinds = [("one NPU, S2 every k", "one NPU"), ("two engines, one chip, S2 every k", "two engines on one chip")]
+    cols = [BLUE, ORANGE, GREEN, YELLOW, "#e87ba4", GREY]
+    grid = sorted({float(r["l2_mb"]) for r in rows})
+    fig, axes = plt.subplots(1, 2, figsize=(12.5, 4.6), sharey=True)
+    for ax, (dsn, title) in zip(axes, kinds):
+        for (m, p, short), col in zip(MAIN, cols):
+            r = {float(x["l2_mb"]): x for x in rows if x["model"] == m and x["point"] == p and x["design"] == dsn}
+            if not r:
+                continue
+            k = next(iter(r.values()))["k"]
+            xs = [g for g in grid if r[g]["feasible"] == "True"]
+            ys = [float(r[g]["area_mm2"]) for g in xs]
+            ax.plot(xs, ys, marker="o", ms=5, color=col, label=f"{short} (k = {k})", ls="--" if short == "TIC-VLA" else "-")
+            for g in grid:
+                if r[g]["feasible"] != "True":
+                    ax.plot([g], [1.0], marker="x", ms=7, color=col)
+        ax.set_yscale("log")
+        ax.set_ylim(0.9, 200)
+        ax.set_xscale("symlog", linthresh=1, base=2)
+        ax.set_xticks([0, 1, 2, 4, 8, 16, 32], ["0", "1", "2", "4", "8", "16", "32"])
+        ax.set_xlabel("L2 size (MB), fixed")
+        ax.set_title(title + ", level all", loc="left")
+    axes[0].set_ylabel("least feasible area (mm$^2$)")
+    h, l = axes[0].get_legend_handles_labels()
+    fig.legend(h, l, fontsize=9, loc="lower center", ncol=3, bbox_to_anchor=(0.5, 0.0))
+    fig.text(0.995, 0.125, "main point of each model; x: no feasible design at that L2 size. RoboDual (one NPU) overlaps TIC-VLA",
+             ha="right", fontsize=8, color=S.INK2)
+    fig.tight_layout(rect=(0, 0.17, 1, 1))
     save(fig, "mem_l2")
 
 
 def fig_contention():
-    d = [r for r in rd("designs.csv") if r["level"] == "checked" and r["options"] == "" and r["feasible"] == "True"
+    d = [r for r in rd("designs.csv") if r["level"] == "checked" and r["options"] == ""
          and r["design"] == "two engines, one chip, S2 every k" and r["k"] == "8"]
-    fig, axes = plt.subplots(1, 2, figsize=(13, 4.6), gridspec_kw={"width_ratios": [1.1, 1]})
+    fig, axes = plt.subplots(1, 2, figsize=(13.5, 4.8), gridspec_kw={"width_ratios": [1.1, 1]})
     ax = axes[0]
     cols = []
     for m, p, short in MAIN:
         r = [x for x in d if x["model"] == m and x["point"] == p]
-        if r:
-            cols.append((short, r[0]))
+        cols.append((short, r[0] if r and r[0]["feasible"] == "True" else None))
     w = 0.38
     for j, (key, alone, lab, col) in enumerate([("s1_ms", "s1_ms_alone", "System 1", BLUE),
                                                 ("s2_ms", "s2_ms_alone", "System 2", ORANGE)]):
-        v = [float(r[key]) / float(r[alone]) for _, r in cols]
-        ax.bar(np.arange(len(cols)) + (j - 0.5) * w, v, w * 0.92, color=col, label=lab)
+        for i, (_, r) in enumerate(cols):
+            if r is not None:
+                ax.bar(i + (j - 0.5) * w, float(r[key]) / float(r[alone]), w * 0.92, color=col, label=lab if i == 0 else None)
+    for i, (short, r) in enumerate(cols):
+        if r is None:
+            ax.text(i, 1.01, "no feasible\ndesign", ha="center", va="bottom", fontsize=9, color=S.INK2)
     ax.axhline(1, color=S.INK2, lw=0.8, ls="--")
     ax.set_xticks(range(len(cols)), [c[0] for c in cols], rotation=30, ha="right")
     ax.set_ylabel("time with contention / time alone")
-    ax.set_title("Two engines on one chip, k = 8 (model)", loc="left")
-    ax.set_ylim(0.9, 1.4)
-    ax.legend(fontsize=10)
+    ax.set_title("Model: chosen two-engine designs, k = 8\n(each engine streams only part of the time)", loc="left", fontsize=11)
+    ax.set_ylim(0, 1.4)
+    ax.legend(fontsize=10, loc="upper right")
     ax = axes[1]
     c = [r for r in rd("check_two_core.csv") if r["variant"] == "full" and r["params"] == "fill"
          and r["case"].endswith("throughout")]
-    labs = ["S1 (expert)\nwith S2 running", "S2 (Gemma)\nwith S1 running"]
-    ser = [("slowdown_measured", "PyTorchSim", S.INK), ("slowdown_fair_ualone", "fair share", BLUE),
-           ("slowdown_split_ualone", "split by demand", GREEN)]
+    labs = ["System 1 (expert)\nwith System 2 running", "System 2 (Gemma)\nwith System 1 running"]
+    ser = [("slowdown_measured", "PyTorchSim", S.INK), ("slowdown_fair_ualone", "fair: equal share of the bandwidth\nwhile both stream", BLUE),
+           ("slowdown_split_ualone", "split: a fixed half of the bandwidth\nfor each engine", GREEN)]
     for j, (key, lab, col) in enumerate(ser):
         ax.bar(np.arange(len(c)) + (j - 1) * 0.26, [float(r[key]) for r in c], 0.24, color=col, label=lab)
     ax.set_xticks(range(len(c)), [labs[0] if r["system"] == "S1" else labs[1] for r in c])
-    ax.set_ylabel("slowdown from running together")
-    ax.set_title("Two cores in PyTorchSim, one DRAM", loc="left")
-    ax.legend(fontsize=10, loc="upper left")
-    ax.set_ylim(0, 2.8)
+    ax.set_ylabel("time together / time alone")
+    ax.set_title("PyTorchSim check: two cores, both streaming\nall the time, one DRAM", loc="left", fontsize=11)
+    ax.legend(fontsize=9, loc="upper left")
+    ax.set_ylim(0, 3.4)
     fig.tight_layout()
     save(fig, "mem_contention")
 

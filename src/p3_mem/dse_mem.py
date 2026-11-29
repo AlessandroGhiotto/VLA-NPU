@@ -493,7 +493,8 @@ def _pareto(V):
     return idx[~dom]
 
 
-def _bundle_designs(space, key, opts, level, margin):
+def _bundle_designs(space, key, opts, level, margin, l2_only=None):
+    """l2_only: restrict the L2 size to this value (MB) in both design kinds (used by l2_curve.py); None = the sweep."""
     b = space.bundles[(key, opts, level)]
     hws = b["hws"]
     Hn, L = len(hws), (1 if level == "off" else len(L2_GRID))
@@ -506,6 +507,8 @@ def _bundle_designs(space, key, opts, level, margin):
     # one chip with one engine: area (H, S2, S1, L, BW)
     AR = np.array([[[[[one_chip_area(N, spad, bw, l2, a, c) for bw in BWS] for l2 in l2s] for c in SCHEMES4]
                     for a in SCHEMES4] for N, spad, _ in hws])
+    if l2_only is not None and level != "off":
+        AR = np.where(np.array(l2s)[None, None, None, :, None] == l2_only, AR, np.inf)
     m0 = RT.MODELS[key]
     out = []
 
@@ -600,6 +603,8 @@ def _bundle_designs(space, key, opts, level, margin):
             best = None
             for (bi, bw), (li, l2), (i, s2), (j, s1) in itertools.product(enumerate(BWS), enumerate(l2s),
                                                                          enumerate(SCHEMES4), enumerate(SCHEMES4)):
+                if l2_only is not None and l2 != l2_only:
+                    continue
                 c2, c1 = fronts[(bi, li, i, j)]
                 if not len(c2) or not len(c1):
                     continue
@@ -682,12 +687,15 @@ def _bundle_designs(space, key, opts, level, margin):
     return out
 
 
-def best_designs(space):
-    """Least-area feasible designs per (model, options, level) x operating point x k x kind."""
+def best_designs(space, l2_only=None, keys=None, levels=None):
+    """Least-area feasible designs per (model, options, level) x operating point x k x kind. l2_only / keys / levels
+    restrict the L2 size, the models and the levels."""
     margin = float(os.environ.get("DSE_TIME_MARGIN", 1))
     out = []
     for key, opts, level in space.bundles:
-        out += _bundle_designs(space, key, opts, level, margin)
+        if (keys is not None and key not in keys) or (levels is not None and level not in levels):
+            continue
+        out += _bundle_designs(space, key, opts, level, margin, l2_only)
     return out
 
 
