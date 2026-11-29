@@ -18,6 +18,7 @@ Both are analytical terms (level "all"), not checked against the simulator.
 A row has: compute, by_buffer, bytes (= sum of by_buffer), fill_bytes, nodb_bytes, eta, lat, reps, kind, stage, first,
 cls, idx (kernel index within its stage). row_cycles gives its cycles as cost_model.kernel_cost does.
 """
+import json
 import math
 import sys
 from dataclasses import dataclass
@@ -127,12 +128,72 @@ def onchip_candidates(ks, hw):
     return out
 
 
+def _add(d, name, v):
+    d[name] = d.get(name, 0) + v
+
+
+def fill_by_buffer(k, hw):
+    """{buffer: bytes} of the fill of a kernel, the split of cost_model's fill_bytes by operand (same tiles): GEMM /
+    bmm = first X tile, first W tile, last Y tile; flash = first Q tile, first K and V tiles, last O tile."""
+    out = {}
+    if k.kind in ("gemm", "bmm"):
+        d = k.dims
+        tile, _, xb, wb, _, yb = _gemm_info(k, hw)
+        tm, tn, tk = min(tile.m, d["M"]), min(tile.n, d["N"]), min(tile.k, d["K"])
+        x, w, _ = CM._gemm_roles(k.ops[0])
+        y = (k.ops[-1] if k.ops[-1].epilogue else k.ops[0]).outs[0][0]
+        for name, v in ((x, tm * tk * xb), (w, tk * tn * wb), (y, tm * tn * yb)):
+            _add(out, name, v)
+    elif k.kind == "attention":
+        d, ln = k.dims, hw.lanes
+        q, kk, v = (b for b, _ in k.ops[0].ins[:3])
+        y = k.ops[0].outs[0][0]
+        qb, kb, vb, yb = ((CM._fb(k, b) for b in (q, kk, v, y)) if k.fmts else (hw.elem_bytes,) * 4)
+        for name, n in ((q, min(ln, d["L"]) * d["E"] * qb), (y, min(ln, d["L"]) * d["E"] * yb),
+                        (kk, min(ln, d["S"]) * d["E"] * kb), (v, min(ln, d["S"]) * d["E"] * vb)):
+            _add(out, name, n)
+    return out
+
+
+def _first_tile_by(k, hw):
+    """{buffer: bytes} of what _first_tile_bytes counts."""
+    if k.kind in ("gemm", "bmm"):
+        _, w, _ = CM._gemm_roles(k.ops[0])
+        return {w: _first_tile_bytes(k, hw)}
+    if k.kind == "attention":
+        d, ln = k.dims, hw.lanes
+        kk, v = (b for b, _ in k.ops[0].ins[1:3])
+        kb, vb = ((CM._fb(k, kk), CM._fb(k, v)) if k.fmts else (hw.elem_bytes,) * 2)
+        out = {}
+        _add(out, kk, min(ln, d["S"]) * d["E"] * kb)
+        _add(out, v, min(ln, d["S"]) * d["E"] * vb)
+        return out
+    return {}
+
+
+def nodb_by_buffer(k, hw):
+    """{buffer: DRAM bytes} of the single-buffered operands of a GEMM / bmm: the split of cost_model's nodb_bytes."""
+    if k.kind not in ("gemm", "bmm"):
+        return {}
+    d = k.dims
+    tile, db, xb, wb, _, yb = _gemm_info(k, hw)
+    batch = d.get("batch", 1) if k.kind == "bmm" else 1
+    t = mapping.dram_bytes(d["M"], d["N"], d["K"], tile, op_bytes=(xb, wb, yb))
+    x, w, _ = CM._gemm_roles(k.ops[0])
+    y = (k.ops[-1] if k.ops[-1].epilogue else k.ops[0]).outs[0][0]
+    out = {}
+    for name, key, f in ((x, "X", db[0]), (w, "W", db[1]), (y, "Y", db[2])):
+        if not f:
+            _add(out, name, float(t[key]) * batch)
+    return out
+
+
 def _row(k, hw, prm, stage, idx, reps):
     c = CM.kernel_cost(k, hw, prm)
     return {"compute": c["compute"], "by_buffer": dict(c["by_buffer"]), "bytes": c["bytes"],
             "fill_bytes": c["fill_bytes"], "nodb_bytes": c["nodb_bytes"], "eta": CM.kernel_eta(k, prm),
             "lat": CM.kernel_lat(k, prm), "reps": reps, "kind": k.kind, "cls": k.cls, "stage": stage, "idx": idx,
-            "first": idx == 0}
+            "first": idx == 0, "fill_by": fill_by_buffer(k, hw), "nodb_by": nodb_by_buffer(k, hw)}
 
 
 def apply_stage_terms(ks, rows, hw, mem):
@@ -147,6 +208,8 @@ def apply_stage_terms(ks, rows, hw, mem):
         r["by_buffer"].pop(acc, None)
         rn["by_buffer"].pop(acc, None)
         r["fill_bytes"] -= min(tile.m, d["M"]) * min(tile.n, d["N"]) * yb
+        r["fill_by"].pop(acc, None)
+        r["nodb_by"].pop(acc, None)
         if not db[2]:
             r["nodb_bytes"] = mapping.nodb_bytes(d["M"], d["N"], d["K"], tile, (db[0], db[1], True),
                                                  (xb, wb, ab), yb) * d.get("batch", 1) if not all(db[:2]) else 0.0
@@ -160,6 +223,9 @@ def apply_stage_terms(ks, rows, hw, mem):
             tile_b = _first_tile_bytes(ks[i], hw)
             if tile_b and spad - footprint(ks[i - 1], hw, rows[i - 1]) >= tile_b:
                 rows[i]["fill_bytes"] = max(rows[i]["fill_bytes"] - tile_b, 0)
+                for n, v in _first_tile_by(ks[i], hw).items():
+                    if n in rows[i]["fill_by"]:
+                        rows[i]["fill_by"][n] = max(rows[i]["fill_by"][n] - v, 0)
 
 
 def kernel_rows(key, system, scheme, hw, prm, mem):
@@ -205,3 +271,200 @@ def boundary_rows(key, s2_scheme, s1_scheme, hw, prm):
     """The boundary conversion as a row list (empty for equal formats), reps 1: charged to every S1 run."""
     k = boundary_kernel(key, s2_scheme, s1_scheme)
     return [] if k is None else [{**_row(k, hw, prm, "boundary", 0, 1), "first": True}]
+
+
+# ------------------------------------------------------------------------------------------------ L2 pinning
+# One static pinned set per design: whole tensors that stay in the L2 (a shared on-chip SRAM between the scratchpad
+# and the DRAM). All of a pinned tensor's traffic, including the tiled re-reads inside a kernel and every
+# repetition of its stage, is served by the L2 at L2_BYTES_PER_LANE_CYCLE bytes per lane per cycle. Buffer names are
+# local to a stage, so a pinned tensor is the key (stage, name). The plan is a frozenset of such keys.
+
+L2_BYTES_PER_LANE_CYCLE = 4
+K_CONTROLLER = 8            # k assumed for models trained at k = 1 (it only orders the greedy)
+REF_LANES, REF_SPAD_PER_LANE = 64, 64 << 10     # reference hardware of the saved-bytes ranking (the DSE's default)
+
+
+def interface_pairs(key):
+    """{(s1 stage, input name): (s2 stage, output name) or None}: the System-2 tensors System 1 reads.
+    Matching rule (the recorded names differ between stages: an S1 stage names its external inputs I0, I1, ..., an S2
+    stage its outputs B<n>): take the S1 stages' external inputs `I*` (read by a kernel, written by none of the stage's
+    kernels, in index order) and
+      1. drop those equal in recorded bytes to an unused output of an earlier S1 stage (an S1 to S1 hand-over such as
+         TIC-VLA's policy_encode -> policy; not an interface);
+      2. match each remaining one to an unused S2 stage output of the same recorded bytes (S2 stages from the last
+         to the first, so GR00T's adapter output is taken before the identical-size prefix output);
+      3. an input still unmatched whose recorded bytes are within 5% of interface_elems * 4 is an interface without
+         a named S2 output (RoboDual's hidden states, a slice of the generalist's last layer; TIC-VLA's lean
+         variant, whose kv_forward is not recorded, 4.5% above its interface_elems): value None.
+    The sizes are scheme-independent (fp32 recordings)."""
+    systems = RT.stage_systems(key)
+    stg = ST.stage_kernels_q(key, "bf16")
+    with open(RT.WORK / RT.MODELS[key]["work"] / "stages.json") as f:
+        outs = json.load(f)
+    pool2, pool1, result = [], [], {}
+    for st in reversed(list(stg)):
+        if systems[st] == "S2":
+            w = {}
+            for k in stg[st][0]:
+                w.update(k.writes)
+            pool2 += [(st, n, w[n]) for n in outs[st]["outputs"] if n in w]
+    iface = RT.MODELS[key]["interface_elems"] * 4
+    for st, (ks, _) in stg.items():
+        if systems[st] != "S1":
+            continue
+        written, w = set(), {}
+        for k in ks:
+            written |= set(k.writes)
+            w.update(k.writes)
+        ext = {}
+        for k in ks:
+            for n, b in k.reads.items():
+                if n[0] == "I" and n not in written:
+                    ext[n] = b
+        for n, b in sorted(ext.items(), key=lambda x: int(x[0][1:])):
+            hit = next((j for j, (_, _, ob) in enumerate(pool1) if ob == b), None)
+            if hit is not None:
+                pool1.pop(hit)
+                continue
+            hit = next((j for j, (_, _, ob) in enumerate(pool2) if ob == b), None)
+            if hit is not None:
+                s2, o, _ = pool2.pop(hit)
+                result[(st, n)] = (s2, o)
+            elif abs(b - iface) <= 0.05 * iface:
+                result[(st, n)] = None
+        pool1 += [(st, n, w[n]) for n in outs[st]["outputs"] if n in w]
+    return result
+
+
+def _buf_bytes(k, name, recorded, eb):
+    """Compulsory bytes of a buffer recorded with `recorded` fp32 bytes in kernel k's format (`eb` bytes per element
+    when the kernel has no formats)."""
+    return recorded / 4 * (CM._fb(k, name) if k.fmts else eb)
+
+
+def _ref_hw(scheme):
+    import dse_quant as DQ
+    return CM.Hardware(REF_LANES, REF_SPAD_PER_LANE, 51.2, 1.0, DQ.elem_bytes(scheme), "heuristic", {}, False)
+
+
+def l2_items(key, s2_scheme, s1_scheme, hw=None, prm=None, k_ctl=None):
+    """Pinnable tensors of model `key`: dicts with name ("stage/buffer"), stage, system, bytes (compulsory size in its
+    format; an int8 / int4 weight includes its scales), saved_per_s (DRAM bytes per second that pinning removes) and
+    keys (the (stage, buffer) keys the plan holds for it).
+    Items: every weight buffer W* of every stage (System 2 under s2_scheme, System 1 under s1_scheme) and every
+    interface tensor (interface_pairs; counted as System 1 items, bytes in the S1 reader's format, saved bytes =
+    every S1 read plus the S2 write). Saved bytes are the cost model's by_buffer bytes (tiled re-reads included) on
+    the reference hardware `hw` (64 lanes, 64 KB per lane, heuristic tiles; one per system's scheme) times the stage's
+    multiplier, per second: S1 stages per period P1 = realtime.s1_period, S2 stages per k P1 (k = the model's trained
+    k when > 1, else K_CONTROLLER; the choice only orders the greedy). The per-chunk K/V option of GR00T (Task 10)
+    is not an item yet."""
+    prm = prm or CM.load_params()
+    m = RT.MODELS[key]
+    p1 = RT.s1_period(m)
+    k_ctl = k_ctl or (m["k_trained"] if m["k_trained"] > 1 else K_CONTROLLER)
+    systems = RT.stage_systems(key)
+    pair = interface_pairs(key)
+    rate = {"S1": 1 / p1, "S2": 1 / (k_ctl * p1)}
+    items, w_by_stage, itf_s1, itf_s2 = [], {}, {}, {}
+    hw_s = {}
+    for system, scheme in (("S2", s2_scheme), ("S1", s1_scheme)):
+        h = hw or _ref_hw(scheme)
+        hw_s[system] = h
+        stg = ST.stage_kernels_q(key, scheme)
+        eb = h.elem_bytes
+        for st, (ks, mult) in stg.items():
+            if systems[st] != system:
+                continue
+            size, scale = {}, {}
+            for k in ks:
+                for n, b in list(k.reads.items()) + list(k.writes.items()):
+                    if n[0] == "W" and n not in size:
+                        size[n] = _buf_bytes(k, n, b, eb)
+                if k.kind in ("gemm", "bmm") and k.fmts:
+                    x, w, _ = CM._gemm_roles(k.ops[0])
+                    d = k.dims
+                    sc = CM._scales_once(k, w, k.ops[0].outs[0][0], d["N"], d["K"])
+                    if sc and w not in scale:
+                        scale[w] = sc * (d.get("batch", 1) if k.kind == "bmm" else 1)
+            rows = [_row(k, h, prm, st, i, mult) for i, k in enumerate(ks)]
+            saved = {}
+            for r in rows:
+                for n, v in r["by_buffer"].items():
+                    saved[n] = saved.get(n, 0) + v * mult * rate[system]
+            for n, bts in size.items():
+                items.append({"name": f"{st}/{n}", "stage": st, "system": system, "bytes": bts + scale.get(n, 0),
+                              "saved_per_s": saved.get(n, 0.0), "keys": ((st, n),)})
+            if system == "S1":
+                itf_s1[st] = (ks, saved)
+            else:
+                itf_s2[st] = (ks, saved, mult)
+    for (st, n), src in pair.items():
+        ks, saved = itf_s1[st]
+        k0 = next(k for k in ks if n in k.reads)
+        rec = k0.reads[n]
+        keys, sv = [(st, n)], saved.get(n, 0.0)
+        if src is not None:
+            s2, o = src
+            keys.append((s2, o))
+            sv += itf_s2[s2][1].get(o, 0.0)
+        items.append({"name": f"{st}/{n}", "stage": st, "system": "S1",
+                      "bytes": _buf_bytes(k0, n, rec, hw_s["S1"].elem_bytes), "saved_per_s": sv, "keys": tuple(keys),
+                      "interface": True})
+    return items
+
+
+def l2_plan(items, l2_mb):
+    """Greedy pinned set: System-1 items first, each group by saved_per_s / bytes descending, whole tensors only, an
+    item that no longer fits is skipped; total bytes <= l2_mb * 2**20. Returns the frozenset of (stage, buffer) keys."""
+    cap, used, plan = l2_mb * 2 ** 20, 0.0, set()
+    for system in ("S1", "S2"):
+        grp = sorted((i for i in items if i["system"] == system and i["saved_per_s"] > 0),
+                     key=lambda i: -i["saved_per_s"] / max(i["bytes"], 1e-9))
+        for i in grp:
+            if used + i["bytes"] <= cap:
+                used += i["bytes"]
+                plan.update(i["keys"])
+    return frozenset(plan)
+
+
+def split_rows(rows, plan):
+    """Rows with the L2 split added: dram (bytes of unpinned buffers), l2 (bytes of pinned ones, all tiled re-reads
+    included), nodb_dram (single-buffered DRAM bytes of the unpinned operands) and fill_dram (fill of the unpinned
+    operands; a pinned operand's fill is an L2 read). A row with no pinned buffer keeps its own values exactly."""
+    out = []
+    for r in rows:
+        pinned = [n for n in r["by_buffer"] if (r["stage"], n) in plan]
+        if not pinned:
+            out.append({**r, "dram": r["bytes"], "l2": 0.0, "nodb_dram": r["nodb_bytes"],
+                        "fill_dram": r["fill_bytes"]})
+            continue
+        l2 = sum(r["by_buffer"][n] for n in pinned)
+        dram = r["bytes"] - l2
+        nodb = min(sum(v for n, v in r["nodb_by"].items() if n not in pinned), dram, r["nodb_bytes"])
+        fill = sum(v for n, v in r["fill_by"].items() if n not in pinned)
+        out.append({**r, "dram": dram, "l2": l2, "nodb_dram": nodb, "fill_dram": min(fill, r["fill_bytes"])})
+    return out
+
+
+def split_bytes(rows, plan):
+    """(dram_bytes, l2_bytes): per-kernel lists, the by_buffer bytes of unpinned and pinned buffers."""
+    sr = split_rows(rows, plan)
+    return [r["dram"] for r in sr], [r["l2"] for r in sr]
+
+
+def system_time_l2(rows_split, lanes, bw_gbs, f_ghz, prm):
+    """Seconds of one run of a system with an L2 (rows from split_rows), the part-3b cost model:
+      sum reps ( max(compute, (dram - nodb) / (eta BW), l2 / (L2_BYTES_PER_LANE_CYCLE lanes))
+                 + serial term + (nodb + fill_dram [if prm.fill]) / (eta BW) + lat )  cycles / f.
+    BW = bw_gbs / f_ghz bytes per cycle. With no pinned buffer it equals the sum of row_cycles."""
+    bpc = bw_gbs / f_ghz
+    total = 0.0
+    for r in rows_split:
+        bw = r["eta"] * bpc
+        mem_t = (r["dram"] - r["nodb_dram"]) / bw
+        l2_t = r["l2"] / (L2_BYTES_PER_LANE_CYCLE * lanes)
+        hidden = 0.0 if prm.serial is None else prm.serial * min(r["compute"], mem_t)
+        cyc = (max(r["compute"], mem_t, l2_t) + hidden + r["nodb_dram"] / bw
+               + (r["fill_dram"] / bw if prm.fill else 0.0) + r["lat"])
+        total += r["reps"] * cyc
+    return total / (f_ghz * 1e9)
