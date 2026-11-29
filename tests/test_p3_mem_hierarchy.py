@@ -107,6 +107,35 @@ class OnchipAcc(unittest.TestCase):
             self.assertEqual(sum(after[i]["by_buffer"].values()), after[i]["bytes"])
 
 
+def prefetch_case(spad_bytes, onchip):
+    """GEMM (int32 acc, 16 KB) -> vector -> GEMM with a 8 KB W tile; spad_bytes of scratchpad on 64 lanes."""
+    M = N = K = 64
+    ops = gemm_i32("I0", "A0", M, N, K) + [vec_op(1, ["A0", "I1"], "V0", M * N),
+           KM.Op(2, "mm.default", "gemm", M * N, [("V0", M * N * 4), ("W1", N * N * 4)], [("B1", M * N * 4)],
+                 {"M": M, "N": N, "K": K})]
+    fm = {"I0": "int8", "W0": "int8", "A0": "int32", "I1": "bf16", "V0": "bf16", "W1": "bf16", "B1": "bf16"}
+    ks = KM.group(ops, ("B1",), fm)
+    hw = CM.Hardware(64, spad_bytes // 64, 51.2, 1.0, 2, "heuristic", {}, False)
+    rows = [HI._row(k, hw, PRM, "s", i, 1) for i, k in enumerate(ks)]
+    off = [r["fill_bytes"] for r in rows]
+    HI.apply_stage_terms(ks, rows, hw, replace(HI.LEVELS["checked"], prefetch=True, onchip_acc=onchip))
+    return ks, rows, off, hw
+
+
+class PrefetchResident(unittest.TestCase):
+    def test_resident_buffer_alone_refuses_prefetch(self):
+        ks, rows, off, hw = prefetch_case(32 << 10, False)
+        self.assertLess(rows[2]["fill_bytes"], off[2])                  # prefetched without on-chip int32
+        ks, rows, off, hw = prefetch_case(32 << 10, True)
+        self.assertEqual(HI.onchip_candidates(ks, hw), [0])
+        self.assertEqual(rows[1]["resident"], 64 * 64 * 4)
+        self.assertEqual(rows[2]["fill_bytes"], off[2])                 # refused: resident + stream + tile > spad
+
+    def test_previous_footprint_alone_refuses_prefetch(self):
+        ks, rows, off, hw = prefetch_case(12 << 10, False)
+        self.assertEqual(rows[2]["fill_bytes"], off[2])
+
+
 class Boundary(unittest.TestCase):
     def test_boundary_none_for_equal_formats(self):
         for s in ("bf16", SCHEME, "W4A16"):

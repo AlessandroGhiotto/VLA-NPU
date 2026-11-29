@@ -84,7 +84,7 @@ def footprint(k, hw, row):
         qb, kb, vb, yb = ((CM._fb(k, b) for b in (q, kk, v, y)) if k.fmts else (hw.elem_bytes,) * 4)
         E = d["E"]
         return 2 * (min(ln, d["L"]) * E * (qb + yb) + min(ln, d["S"]) * E * (kb + vb)) + ln * ln * 4
-    return min(row["bytes"], spad // 2)
+    return min(row["bytes"], spad // 2) + row.get("resident", 0)
 
 
 def _first_tile_bytes(k, hw):
@@ -150,6 +150,7 @@ def apply_stage_terms(ks, rows, hw, mem):
         if not db[2]:
             r["nodb_bytes"] = mapping.nodb_bytes(d["M"], d["N"], d["K"], tile, (db[0], db[1], True),
                                                  (xb, wb, ab), yb) * d.get("batch", 1) if not all(db[:2]) else 0.0
+        rn["resident"] = d["M"] * d["N"] * d.get("batch", 1) * FORMAT_BYTES["int32"]    # held while rn runs
         for x in (r, rn):
             x["bytes"] = sum(x["by_buffer"].values())
         r["nodb_bytes"] = min(r["nodb_bytes"], r["bytes"])
