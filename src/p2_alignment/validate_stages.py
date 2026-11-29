@@ -17,6 +17,7 @@ forced tiling are never seen by the fit.
   -> configs/p2/cost_params.json, results/p2_alignment/stage_validation.csv (config x stage x class),
      results/p2_alignment/chunk_validation.csv (config: action-chunk ms and stage shares, model vs simulation)
 """
+import argparse
 import csv
 import json
 import math
@@ -86,19 +87,38 @@ def model(pts, prm):
     return [CM.stage_cost(ks, hw, prm) for _, _, _, hw, ks, _ in pts]
 
 
+def chunk_ratio(cfg, prm, stage_kernels):
+    """model / simulated action-chunk time of one config."""
+    hw = hardware(cfg)
+    pts = points([cfg], stage_kernels)
+    tot = defaultdict(lambda: [0, 0])
+    for (_, st, _, _, _, sim), m in zip(pts, model(pts, prm)):
+        tot[st][0] += round(m["cycles"])
+        tot[st][1] += sim[0]
+    return sum(MULT[st] * tot[st][0] for st in STAGES) / sum(MULT[st] * tot[st][1] for st in STAGES)
+
+
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--fill", action="store_true", help="part 3b: cost the exposed first-tile fill (Params.fill)")
+    ap.add_argument("--params-out", type=Path, default=PARAMS)
+    args = ap.parse_args()
+    params_out = args.params_out if args.params_out.is_absolute() else REPO / args.params_out
+    suffix = "_fill" if args.fill else ""
     stage_kernels = {st: KM.load_stage(WORK / f"ops_{st}.csv", WORK / "stages.json", st)[0] for st in STAGES}
     train = points(CALIBRATE, stage_kernels)
 
     def resid(x):
-        prm = CM.Params(*x)
+        prm = CM.Params(*x, fill=args.fill)
         return [math.log(m["cycles"] / s[0]) for m, (*_, s) in zip(model(train, prm), train)]
 
     fit = least_squares(resid, x0=[0.9, 0.7, 500, 1, 500, 0.5],
                         bounds=([0.1, 0.1, 0, 0.01, 0, 0], [1, 1, 1e5, 100, 1e4, 1]))
-    prm = CM.Params(*fit.x)
-    PARAMS.parent.mkdir(parents=True, exist_ok=True)
-    PARAMS.write_text(json.dumps({"calibrated_on": CALIBRATE, **dict(zip(NAMES, map(float, fit.x)))}, indent=1) + "\n")
+    prm = CM.Params(*fit.x, fill=args.fill)
+    params_out.parent.mkdir(parents=True, exist_ok=True)
+    extra = {"fill": True} if args.fill else {}
+    params_out.write_text(json.dumps({"calibrated_on": CALIBRATE, **dict(zip(NAMES, map(float, fit.x))), **extra},
+                                     indent=1) + "\n")
     print("fitted on", CALIBRATE, ", ".join(f"{n}={v:.3g}" for n, v in zip(NAMES, fit.x)))
 
     rows = []
@@ -109,7 +129,7 @@ def main():
                      "cycles_model": round(m["cycles"]), "cycles_sim": sim[0],
                      "mb_model": round(m["bytes"] / 1e6, 2), "mb_sim": round(sim[2], 2)})
     OUT.mkdir(parents=True, exist_ok=True)
-    with (OUT / "stage_validation.csv").open("w", newline="") as f:
+    with (OUT / f"stage_validation{suffix}.csv").open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
@@ -145,7 +165,7 @@ def main():
             for st in STAGES:
                 r[f"{st}_pct_{src}"] = round(100 * per[st] / total, 1)
         chunk.append(r)
-    with (OUT / "chunk_validation.csv").open("w", newline="") as f:
+    with (OUT / f"chunk_validation{suffix}.csv").open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(chunk[0]))
         w.writeheader()
         w.writerows(chunk)
@@ -153,8 +173,20 @@ def main():
     for r in chunk:
         sh = "  ".join(f"{st[:3]} {r[f'{st}_pct_model']:4.1f} ({r[f'{st}_pct_sim']:4.1f})" for st in STAGES)
         print(f"{r['config']:26s} {r['chunk_ms_model']:9.1f} / {r['chunk_ms_sim']:<8.1f}  {sh}")
-    print(f"wrote {PARAMS.relative_to(REPO)}, {(OUT / 'stage_validation.csv').relative_to(REPO)}, "
-          f"{(OUT / 'chunk_validation.csv').relative_to(REPO)}")
+    print(f"wrote {params_out.relative_to(REPO)}, {(OUT / f'stage_validation{suffix}.csv').relative_to(REPO)}, "
+          f"{(OUT / f'chunk_validation{suffix}.csv').relative_to(REPO)}")
+    if args.fill:
+        old = CM.load_params(PARAMS)
+        ref = REPO / "results" / "p3_mem" / "refit_fill.csv"
+        ref.parent.mkdir(parents=True, exist_ok=True)
+        with ref.open("w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["run", "err_old", "err_fill"])
+            print(f"\n{'chunk error':26s} {'old':>8s} {'fill':>8s}")
+            for cfg in CALIBRATE + VALIDATE:
+                eo, ef = (chunk_ratio(cfg, p, stage_kernels) - 1 for p in (old, prm))
+                w.writerow([cfg, f"{eo:.4f}", f"{ef:.4f}"])
+                print(f"{cfg:26s} {100 * eo:7.1f}% {100 * ef:7.1f}%")
 
 
 if __name__ == "__main__":

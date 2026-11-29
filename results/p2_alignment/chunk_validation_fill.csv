@@ -1,0 +1,8 @@
+config,role,chunk_ms_model,vision_pct_model,connector_pct_model,prefix_pct_model,denoise_pct_model,chunk_ms_sim,vision_pct_sim,connector_pct_sim,prefix_pct_sim,denoise_pct_sim
+edge_64x64_lpddr5,calibration,698.5,55.4,0.6,12.1,31.9,688.8,59.9,0.5,11.5,28.0
+sweep_bw_64x64_ch16,calibration,272.5,67.5,0.4,8.5,23.6,262.3,68.2,0.4,8.9,22.5
+edge_32x32_lpddr5,validation,959.1,69.2,0.4,8.8,21.6,1028.5,70.0,0.4,8.3,21.3
+sweep_sa_128x128_spad4m,validation,548.7,47.7,0.8,11.5,40.0,517.4,51.6,0.9,11.2,36.3
+sweep_bw_64x64_ch1,validation,2738.8,55.7,0.6,12.2,31.5,2881.6,60.2,0.8,11.8,27.2
+extmap_64x64_ch1,validation,2253.0,55.1,0.7,9.4,34.8,2411.2,55.7,1.1,8.9,34.3
+extmap_64x64_ch4,validation,577.1,54.8,0.7,9.3,35.2,577.2,58.8,0.6,8.9,31.8

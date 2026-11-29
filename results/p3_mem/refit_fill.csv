@@ -1,0 +1,8 @@
+run,err_old,err_fill
+edge_64x64_lpddr5,0.0158,0.0141
+sweep_bw_64x64_ch16,-0.0442,0.0390
+edge_32x32_lpddr5,-0.1583,-0.0675
+sweep_sa_128x128_spad4m,0.0432,0.0605
+sweep_bw_64x64_ch1,-0.0406,-0.0496
+extmap_64x64_ch1,-0.0387,-0.0656
+extmap_64x64_ch4,0.0188,-0.0002
