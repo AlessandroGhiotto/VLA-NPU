@@ -11,6 +11,10 @@ RULES = ("fair", "split")
 # measured S1 slowdown is x1.26: fair predicts x1.36 (+8%), split x1.98 (+58%). With full overlap (u = 1) the two rules
 # coincide (every fp32 layer there has rho ~ 1) and both err by about 15% per system, in opposite directions for the
 # two systems (S1 expert +15%, S2 Gemma layer -15%; TOGSim gives the more memory-bound core more than half the DRAM).
+# With u computed as the DSE does (from S2's time alone, without the contention stretch) fair errs by -1% on the
+# partial window. Limits: the choice rests on one partial-overlap point (u = 0.375), one layer pair, and TOGSim's
+# work-conserving DRAM controller (requests of both cores share every channel on demand); a real controller with a
+# static QoS split between the engines would behave like "split".
 DEFAULT_RULE = "fair"
 
 

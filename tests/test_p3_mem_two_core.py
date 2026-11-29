@@ -28,6 +28,21 @@ class TwoCoreTest(unittest.TestCase):
         self.assertEqual(T._busy([], 0, 10), 0)
         self.assertEqual(T._busy([(0, 100)], 10, 20), 10)
 
+    def test_timeline_csv_matches_log(self):
+        log = ("[x] [info] [Scheduler 1] Kernel 0 execution summary - Started at: 1 cycles, Total compute time: 9 cycles\n"
+               "[x] [info] [Scheduler 0] Kernel 2 execution summary - Started at: 20 cycles, Total compute time: 5 cycles\n")
+        meta = {"phases": [{"phase": "s1_alone", "first_kernel": 0, "end_kernel": 2},
+                           {"phase": "s2_alone", "first_kernel": 2, "end_kernel": 4}]}
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "stdout.log").write_text(log)
+            (d / "meta.json").write_text(__import__("json").dumps(meta))
+            from_log = T.timeline(d)
+            T.write_timeline(d)
+            (d / "stdout.log").unlink()            # kernels.csv alone must give the same timeline
+            self.assertEqual(T.timeline(d), from_log)
+            self.assertIn("s2_alone", (d / "kernels.csv").read_text())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -5,6 +5,9 @@
   docker exec torchsim bash -lc "cd /workspace/3-MDP && python3 src/p3_mem/check_two_core.py run --variant full"
   docker exec torchsim bash -lc "cd /workspace/3-MDP && python3 src/p3_mem/check_two_core.py run --variant partial"
   python3 src/p3_mem/check_two_core.py compare      # -> results/p3_mem/check_two_core.csv
+  python3 src/p3_mem/check_two_core.py timeline --variant full|partial   # kernels.csv from stdout.log (run does it)
+compare reads only committed files: meta.json, ops_S1.csv, ops_S2.csv and kernels.csv (the per-kernel timeline;
+stdout.log, gitignored, is the fallback).
 
 Hardware: configs/pytorchsim/p3b_c2_64x64.yml = two cores of edge_64x64_lpddr5.yml (64x64 array, 64 lanes x 64 KB,
 1 GHz) sharing one LPDDR5 x4 (51.2 GB/s). Stream i runs on partition i = core i.
@@ -25,7 +28,7 @@ S2 = span of its launch. Slowdown = concurrent / alone. u1 and u2 are measured a
 which the other core had a kernel running.
 Model (cost_model + kernels.group on the recorded ops of the same modules, Hardware as PyTorchSim: heuristic tiles,
 free weight preload): t = sum of kernel cycles, m = sum of kernel DRAM bytes / (eta BW) (the DRAM-busy time of
-contention.py). Predictions: fair  S1 t1 + u2 rho2 m1,  S2 t2 + u1 rho1 m1  (rho = m / t, contention.s1_time_shared
+contention.py). Predictions: fair  S1 t1 + u2 rho2 m1,  S2 t2 + u1 rho1 m2  (rho = m / t, contention.s1_time_shared
 with the measured u); split (beta = 0.5)  S1 t1 + m1,  S2 t2 + m2. Parameter sets: configs/p3/cost_params_fill.json (the
 part-3b refit) and configs/p2/cost_params.json (part 2, reference).
 """
@@ -108,6 +111,7 @@ def run(variant):
     C.require_stats(out / "stdout.log")
     (out / "meta.json").write_text(json.dumps({"config": str(CONFIG), "variant": variant, "layers": V["layers"], "streams": STREAM,
                                                "outputs": outs, "phases": phases}, indent=1))
+    write_timeline(out)
     print("[check_two_core] done", flush=True)
 
 
@@ -124,11 +128,39 @@ def _busy(intervals, lo, hi):
     return tot
 
 
+TIMELINE_FIELDS = ["phase", "partition", "kernel", "start", "cycles"]
+
+
+def write_timeline(d):
+    """kernels.csv next to meta.json: the per-kernel timeline of the run (committed; stdout.log is gitignored)."""
+    import parse_togsim
+    meta = json.loads((d / "meta.json").read_text())
+    rows = []
+    for k in parse_togsim.kernel_times(d / "stdout.log"):
+        ph = next((p["phase"] for p in meta["phases"] if p["first_kernel"] <= k["kernel"] < p["end_kernel"]), "")
+        rows.append({"phase": ph, **{f: k[f] for f in TIMELINE_FIELDS[1:]}})
+    with (d / "kernels.csv").open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=TIMELINE_FIELDS)
+        w.writeheader()
+        w.writerows(rows)
+    print(f"wrote {d / 'kernels.csv'} ({len(rows)} kernels)")
+
+
+def timeline(d):
+    """Per-kernel timeline [{'partition', 'kernel', 'start', 'cycles', 'end'}]: kernels.csv, else stdout.log."""
+    if (d / "kernels.csv").exists():
+        return [{"partition": int(r["partition"]), "kernel": int(r["kernel"]), "start": int(r["start"]),
+                 "cycles": int(r["cycles"]), "end": int(r["start"]) + int(r["cycles"])}
+                for r in csv.DictReader(open(d / "kernels.csv"))]
+    import parse_togsim
+    return parse_togsim.kernel_times(d / "stdout.log")
+
+
 def measure(d):
     """Per phase: the launches of each system as [start, end, kernels], from the per-kernel timeline."""
     import parse_togsim
     meta = json.loads((d / "meta.json").read_text())
-    ks = parse_togsim.kernel_times(d / "stdout.log")
+    ks = timeline(d)
     res = {}
     n_per = {}
     for ph in meta["phases"]:
@@ -199,13 +231,13 @@ def variant_rows(variant):
     cases = []
     if inside:
         u2_in = sum(_busy(s2_kern, l["start"], l["end"]) for l in inside) / span(inside)
-        cases.append(("S1", "S2 running throughout", len(inside), t1_alone, span(inside) / len(inside), u2_in, 1))
-    cases += [("S2", "S1 running throughout", n2, a2[-1]["end"] - a2[0]["start"], s2_hi - s2_lo, u1, n2),
-              ("S1", f"window of {n1} launches, S2 part of it", n1, n1 * t1_alone, w_hi - w_lo, u2_win, n1)]
+        cases.append(("S1", "S2 running throughout", len(inside), t1_alone, span(inside) / len(inside), u2_in, 1, n2))
+    cases += [("S2", "S1 running throughout", n2, a2[-1]["end"] - a2[0]["start"], s2_hi - s2_lo, u1, n2, n1),
+              ("S1", f"window of {n1} launches, S2 part of it", n1, n1 * t1_alone, w_hi - w_lo, u2_win, n1, n2)]
     rows = []
     for pname, ppath in PARAMS.items():
         tm = model_tm(d, meta, ppath)
-        for s, case, nl, alone, both, u, scale in cases:
+        for s, case, nl, alone, both, u, scale, n_o in cases:
             o = "S2" if s == "S1" else "S1"
             t, m, nk = tm[s][0] * scale, tm[s][1] * scale, tm[s][2]
             to, mo = tm[o][:2]
@@ -213,7 +245,11 @@ def variant_rows(variant):
             fair = CT.s1_time_shared(t, m, to, mo, 1, to / u, "fair")
             split = (CT.s1_time_shared(t, m, to, mo, 1, 1.0, "split", 0.5) if s == "S1"
                      else CT.s2_time_split(t, m, 0.5))
-            sd, sf, ss = both / alone, fair / t, split / t
+            # the DSE's u: min(1, t_other / (k p1)) from the other system's model time ALONE (all its launches in the
+            # phase) over this system's model window, without the stretch contention adds (split does not use u)
+            u_a = min(1.0, n_o * to / t)
+            fair_a = CT.s1_time_shared(t, m, to, mo, 1, to / u_a, "fair")
+            sd, sf, ss, sfa = both / alone, fair / t, split / t, fair_a / t
             rows.append({"variant": variant, "params": pname, "system": s, "layer": meta["layers"][s],
                          "other_layer": meta["layers"][o], "core": meta["streams"][s], "case": case,
                          "launches": nl, "cycles_alone": round(alone), "cycles_concurrent": round(both),
@@ -223,6 +259,9 @@ def variant_rows(variant):
                          "model_t_over_sim_alone": round(t / alone, 4),
                          "slowdown_fair": round(sf, 4), "slowdown_split": round(ss, 4),
                          "err_fair": round(sf / sd - 1, 4), "err_split": round(ss / sd - 1, 4),
+                         "u_other_alone_model": round(u_a, 4), "slowdown_fair_ualone": round(sfa, 4),
+                         "slowdown_split_ualone": round(ss, 4), "err_fair_ualone": round(sfa / sd - 1, 4),
+                         "err_split_ualone": round(ss / sd - 1, 4),
                          "cycles_fair_on_sim_alone": round(alone * sf), "cycles_split_on_sim_alone": round(alone * ss)})
     print(f"{variant}: S1 {n1} launches, {len(inside)} end before S2 ends; S2 run {s2_lo}..{s2_hi}, "
           f"S1 window {w_lo}..{w_hi}")
@@ -240,17 +279,23 @@ def compare():
         print(f"{r['variant']:>7s} {r['params']:>4s} {r['system']} {r['case']:>36s} alone {r['cycles_alone']:>11} conc "
               f"{r['cycles_concurrent']:>11} meas x{r['slowdown_measured']:.3f} (u {r['u_other_measured']:.3f})  "
               f"fair x{r['slowdown_fair']:.3f} ({r['err_fair']:+.1%})  split x{r['slowdown_split']:.3f} "
-              f"({r['err_split']:+.1%})  model t/sim {r['model_t_over_sim_alone']:.3f}")
+              f"({r['err_split']:+.1%})  u_alone {r['u_other_alone_model']:.3f} fair x{r['slowdown_fair_ualone']:.3f} "
+              f"({r['err_fair_ualone']:+.1%})  model t/sim {r['model_t_over_sim_alone']:.3f}")
     print(f"wrote {OUT.relative_to(REPO)}")
     return rows
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["run", "compare"])
+    ap.add_argument("cmd", choices=["run", "compare", "timeline"])
     ap.add_argument("--variant", choices=list(VARIANTS), default="full")
     a = ap.parse_args()
-    run(a.variant) if a.cmd == "run" else compare()
+    if a.cmd == "run":
+        run(a.variant)
+    elif a.cmd == "timeline":
+        write_timeline(run_dir(a.variant))
+    else:
+        compare()
 
 
 if __name__ == "__main__":
