@@ -33,6 +33,23 @@ def npu_area(N, spad_kb, bw, vec_mult, mac_formats, rescale_unit, dequantizer) -
             + (N * EN["rescale_lane_mm2"] if rescale_unit else 0) + (N * EN["dequant_lane_mm2"] if dequantizer else 0))
 
 
+def chip_area(engines, bw, l2_mb) -> float:
+    """mm2 of one chip: `engines` = list of (N, spad_kb, vec_mult, mac_formats, rescale_unit, dequantizer) (npu_area's
+    arguments without bw), one DRAM PHY for `bw` GB/s shared by all engines, and l2_mb of L2 SRAM. The first engine
+    is priced with npu_area(bw) and the others with bw = 0, so one engine and l2_mb = 0 gives npu_area exactly (same
+    arithmetic, adding 0.0 changes nothing)."""
+    total = npu_area(engines[0][0], engines[0][1], bw, *engines[0][2:])
+    for e in engines[1:]:
+        total += npu_area(e[0], e[1], 0, *e[2:])
+    return total + l2_mb * EN["sram_mm2_per_mb"]
+
+
+def l2_energy_j(l2_bytes) -> float:
+    """Joules of `l2_bytes` bytes moved to or from the L2 (energy.json l2_pj_per_byte). The caller scales it by V(f)^2 like the
+    other on-chip dynamic terms (system_energy_q)."""
+    return l2_bytes * EN["l2_pj_per_byte"] * 1e-12
+
+
 def _lane_ops(k):
     """(vector lane-ops, epilogue lane-ops) of a kernel; the epilogue (rescale at the array output) is counted apart."""
     vec = epi = 0

@@ -19,6 +19,7 @@ A row has: compute, by_buffer, bytes (= sum of by_buffer), fill_bytes, nodb_byte
 tiling does not change under prefetch or on-chip int32), reps, kind, stage, first,
 cls, idx (kernel index within its stage). row_cycles gives its cycles as cost_model.kernel_cost does.
 """
+import dataclasses
 import json
 import math
 import sys
@@ -229,11 +230,20 @@ def apply_stage_terms(ks, rows, hw, mem):
                         rows[i]["fill_by"][n] = max(rows[i]["fill_by"][n] - v, 0)
 
 
-def kernel_rows(key, system, scheme, hw, prm, mem):
-    """One row per kernel of the stages of `system` ("S1" or "S2") of model `key` under `scheme`, in stage order."""
+def stage_systems_opt(key, stg):
+    """RT.stage_systems(key) extended to the pseudo-stages of the workload options ("<stage>@<tag>" runs on the
+    system of "<stage>")."""
     systems = RT.stage_systems(key)
+    return {st: systems[st.split("@")[0]] for st in stg}
+
+
+def kernel_rows(key, system, scheme, hw, prm, mem, options=()):
+    """One row per kernel of the stages of `system` ("S1" or "S2") of model `key` under `scheme`, in stage order.
+    `options`: names of WORKLOAD_OPTIONS applied to the kernel lists first (default none = part 3a kernels)."""
+    stg = apply_options(key, ST.stage_kernels_q(key, scheme), options)
+    systems = stage_systems_opt(key, stg)
     rows = []
-    for st, (ks, mult) in ST.stage_kernels_q(key, scheme).items():
+    for st, (ks, mult) in stg.items():
         if systems[st] != system:
             continue
         sr = [_row(k, hw, prm, st, i, mult) for i, k in enumerate(ks)]
@@ -273,6 +283,138 @@ def boundary_rows(key, s2_scheme, s1_scheme, hw, prm):
     """The boundary conversion as a row list (empty for equal formats), reps 1: charged to every S1 run."""
     k = boundary_kernel(key, s2_scheme, s1_scheme)
     return [] if k is None else [{**_row(k, hw, prm, "boundary", 0, 1), "first": True}]
+
+
+# ------------------------------------------------------------------------------------------------ workload options
+# Exact edits of a model's kernel list, applied only when requested (kernel_rows / l2_items `options`). Each function
+# takes (key, {stage: (kernels, multiplier)}) and returns a new dict; the kernels of the input are never modified.
+
+def _writes(ks):
+    w = set()
+    for k in ks:
+        w |= set(k.writes)
+    return w
+
+
+def groot_kv_once(key, stg):
+    """GR00T: the K and V projections of the DiT's cross-attention layers run once per chunk, not once per step.
+    Evidence that their input is fixed over the denoising steps (external/Isaac-GR00T):
+      gr00t/model/gr00t_n1d7/gr00t_n1d7.py:394 `vl_embeds = backbone_features` is set before the loop
+      (`for t in range(self.num_inference_timesteps)`, line 439-ish) and only `action_features` / `timesteps_tensor`
+      change inside it; lines 495-510 pass the same `encoder_hidden_states=vl_embeds` every step;
+      gr00t/model/modules/dit.py:203-230 (BasicTransformerBlock.forward) applies the timestep (`temb`) only to
+      `norm1(hidden_states, temb)`, the query side, and attn1 computes K/V from `encoder_hidden_states` alone
+      (dit.py:405-440: cross-attention blocks get the unchanged `encoder_hidden_states`).
+    So K = Wk vl, V = Wv vl do not depend on the step.
+    Rule (robust to the scheme): in the stage "denoise", a GEMM whose X operand is a stage input (name I*, written by
+    no kernel of the stage) read only by GEMMs, at least two of them (K and V of each cross-attention layer; for GR00T
+    this is the backbone-feature buffer, 16 layers x 2 = 32 GEMMs), is moved with the vector kernel that follows it
+    when that kernel reads only the GEMM's int32 output (the dedicated rescale of the int8 schemes) into the
+    pseudo-stage "denoise@kv" with multiplier 1; the stage keeps the rest and reads K / V (or their int32 accumulator
+    when the rescale is fused into a bigger kernel) from DRAM every step."""
+    if key != "groot":
+        raise ValueError("groot_kv_once applies to the GR00T model only")
+    ks, mult = stg["denoise"]
+    written = _writes(ks)
+    cons = {}
+    for i, k in enumerate(ks):
+        for n in k.reads:
+            if n[0] == "I" and n not in written:
+                cons.setdefault(n, []).append(i)
+    xin = {n for n, idx in cons.items()
+           if len(idx) >= 2 and all(ks[i].kind == "gemm" and CM._gemm_roles(ks[i].ops[0])[0] == n for i in idx)}
+    if not xin:
+        raise ValueError("no cross-attention K/V input found")
+    move = set()
+    for n in xin:
+        for i in cons[n]:
+            move.add(i)
+            acc = next(iter(ks[i].writes))
+            if i + 1 < len(ks) and ks[i + 1].kind == "vector" and set(ks[i + 1].reads) == {acc}:
+                move.add(i + 1)
+    kv, rest = [], []
+    for i, k in enumerate(ks):
+        if i in move:
+            kv.append(dataclasses.replace(k, outputs=frozenset(k.writes)) if k.kind == "gemm" else k)
+        else:
+            rest.append(k)
+    # the moved kernels' own stage outputs: what the remaining kernels read
+    still = set().union(*(set(k.reads) for k in rest))
+    kv = [dataclasses.replace(k, outputs=frozenset(n for n in k.writes if n in still)) for k in kv]
+    out = {}
+    for st, v in stg.items():
+        if st == "denoise":
+            out["denoise@kv"] = (kv, 1)
+        out[st] = (rest, mult) if st == "denoise" else v
+    return out
+
+
+def pi05_adarms_table(key, stg):
+    """pi0.5: the adaRMS modulation Linears of the action expert become table reads.
+    In pi05's expert each adaRMS norm modulates with Linear(cond) -> 3 x width values (shift, scale, gate), and cond
+    depends on the flow time only (src/p2_workloads/record_pi05.py: `cond = silu(time_mlp_out(silu(time_mlp_in(temb))))`
+    with temb a sinusoid of t, line 163). The 10-step schedule is fixed, so those outputs are constants: per step
+    3 x 1024 values per norm (37 norms: 2 per layer x 18 + the final one).
+    Rule: the 'time closure' is the set of buffers computed only from weights and from the non-weight inputs of the
+    stage's first kernel (the timestep and the frequency table), a buffer matching by its name before the first '.'
+    (the int8 schemes' quantized copy B14.q of B14, written by a kernel that also holds other work); a modulation GEMM is a GEMM whose non-weight
+    reads are all in the closure and whose N = 3 K. Each is removed; its output buffer becomes an unwritten input of
+    its consumers, read from DRAM as bf16 (the table: the consumer's recorded element count at 2 bytes). The
+    time-embedding kernels that then feed nothing (sinusoid, the two time-MLP Linears) are removed too: they also
+    depend on t only and the table holds their result."""
+    if key != "pi05":
+        raise ValueError("pi05_adarms_table applies to the pi0.5 model only")
+    ks, mult = stg["denoise"]
+    closure = {n for n in ks[0].reads if n[0] != "W"}
+    in_closure = []
+    for k in ks:
+        nw = [n for n in k.reads if n[0] != "W"]
+        ok = bool(nw) and all(n.split(".")[0] in closure for n in nw)
+        in_closure.append(ok)
+        if ok:
+            closure |= {n.split(".")[0] for n in k.writes}
+    drop = set()
+    tab = {}
+    for i, k in enumerate(ks):
+        if k.kind == "gemm" and in_closure[i]:
+            d = k.dims
+            if d["N"] == 3 * d["K"]:
+                drop.add(i)
+                for n in k.writes:
+                    tab[n] = True
+    if not drop:
+        raise ValueError("no adaRMS modulation GEMM found")
+    # remove dead closure kernels (their outputs are read by no kept kernel and are no stage output)
+    changed = True
+    while changed:
+        changed = False
+        keep = [k for i, k in enumerate(ks) if i not in drop]
+        reads = set().union(*(set(k.reads) for k in keep))
+        for i, k in enumerate(ks):
+            if i not in drop and in_closure[i] and not (set(k.writes) & reads) and not (set(k.writes) & k.outputs):
+                drop.add(i)
+                changed = True
+    rest = []
+    for i, k in enumerate(ks):
+        if i in drop:
+            continue
+        if set(k.reads) & set(tab) and k.fmts:
+            f = dict(k.fmts)
+            for n in set(k.reads) & set(tab):
+                f[n] = "bf16"
+            k = dataclasses.replace(k, fmts=f)
+        rest.append(k)
+    return {**stg, "denoise": (rest, mult)}
+
+
+WORKLOAD_OPTIONS = {"groot_kv_once": groot_kv_once, "pi05_adarms_table": pi05_adarms_table}
+
+
+def apply_options(key, stg, options=()):
+    """`stg` ({stage: (kernels, multiplier)}) with the named WORKLOAD_OPTIONS applied; the same object when none."""
+    for name in options:
+        stg = WORKLOAD_OPTIONS[name](key, stg)
+    return stg
 
 
 # ------------------------------------------------------------------------------------------------ L2 pinning
@@ -356,7 +498,7 @@ def _ref_hw(scheme):
     return CM.Hardware(REF_LANES, REF_SPAD_PER_LANE, 51.2, 1.0, DQ.elem_bytes(scheme), "heuristic", {}, False)
 
 
-def l2_items(key, s2_scheme, s1_scheme, hw=None, prm=None, k_ctl=None):
+def l2_items(key, s2_scheme, s1_scheme, hw=None, prm=None, k_ctl=None, options=()):
     """Pinnable tensors of model `key`: dicts with name ("stage/buffer"), stage, system, bytes (compulsory size in its
     format; an int8 / int4 weight includes its scales), saved_per_s (DRAM bytes per second that pinning removes) and
     keys (the (stage, buffer) keys the plan holds for it).
@@ -365,21 +507,23 @@ def l2_items(key, s2_scheme, s1_scheme, hw=None, prm=None, k_ctl=None):
     every S1 read plus the S2 write). Saved bytes are the cost model's by_buffer bytes (tiled re-reads included) on
     the reference hardware `hw` (64 lanes, 64 KB per lane, heuristic tiles; one per system's scheme) times the stage's
     multiplier, per second: S1 stages per period P1 = realtime.s1_period, S2 stages per k P1 (k = the model's trained
-    k when > 1, else K_CONTROLLER; the choice only orders the greedy). The per-chunk K/V option of GR00T (Task 10)
-    is not an item yet."""
+    k when > 1, else K_CONTROLLER; the choice only orders the greedy). With the option "groot_kv_once" the per-chunk
+    K and V tensors (written by the pseudo-stage "denoise@kv", read by "denoise" every step) are items too
+    (`per_chunk_kv`, keys = both stage keys, saved = the write plus every step's read); the interface input moves
+    into the pseudo-stage and its saved bytes are summed over the stage and its pseudo-stages."""
     prm = prm or CM.load_params()
     m = RT.MODELS[key]
     p1 = RT.s1_period(m)
     k_ctl = k_ctl or (m["k_trained"] if m["k_trained"] > 1 else K_CONTROLLER)
-    systems = RT.stage_systems(key)
     pair = interface_pairs(key)
     rate = {"S1": 1 / p1, "S2": 1 / (k_ctl * p1)}
     items, w_by_stage, itf_s1, itf_s2 = [], {}, {}, {}
-    hw_s = {}
+    hw_s, kv_stages = {}, {}
     for system, scheme in (("S2", s2_scheme), ("S1", s1_scheme)):
         h = hw or _ref_hw(scheme)
         hw_s[system] = h
-        stg = ST.stage_kernels_q(key, scheme)
+        stg = apply_options(key, ST.stage_kernels_q(key, scheme), options)
+        systems = stage_systems_opt(key, stg)
         eb = h.elem_bytes
         for st, (ks, mult) in stg.items():
             if systems[st] != system:
@@ -405,20 +549,31 @@ def l2_items(key, s2_scheme, s1_scheme, hw=None, prm=None, k_ctl=None):
                               "saved_per_s": saved.get(n, 0.0), "keys": ((st, n),)})
             if system == "S1":
                 itf_s1[st] = (ks, saved)
+                if "@" in st:
+                    kv_stages[st] = (ks, saved)
             else:
                 itf_s2[st] = (ks, saved, mult)
     for (st, n), src in pair.items():
-        ks, saved = itf_s1[st]
-        k0 = next(k for k in ks if n in k.reads)
+        hosts = [h for h in itf_s1 if h.split("@")[0] == st and any(n in k.reads for k in itf_s1[h][0])]
+        k0 = next(k for h in hosts for k in itf_s1[h][0] if n in k.reads)
         rec = k0.reads[n]
-        keys, sv = [(st, n)], saved.get(n, 0.0)
+        keys, sv = [(h, n) for h in hosts], sum(itf_s1[h][1].get(n, 0.0) for h in hosts)
         if src is not None:
             s2, o = src
             keys.append((s2, o))
             sv += itf_s2[s2][1].get(o, 0.0)
-        items.append({"name": f"{st}/{n}", "stage": st, "system": "S1",
+        items.append({"name": f"{hosts[0]}/{n}", "stage": hosts[0], "system": "S1",
                       "bytes": _buf_bytes(k0, n, rec, hw_s["S1"].elem_bytes), "saved_per_s": sv, "keys": tuple(keys),
                       "interface": True})
+    for kst, (ks, saved) in kv_stages.items():
+        base = kst.split("@")[0]
+        cons_saved = itf_s1[base][1]
+        for k in ks:
+            for n in k.outputs:
+                items.append({"name": f"{kst}/{n}", "stage": kst, "system": "S1",
+                              "bytes": _buf_bytes(k, n, k.writes[n], hw_s["S1"].elem_bytes),
+                              "saved_per_s": saved.get(n, 0.0) + cons_saved.get(n, 0.0),
+                              "keys": ((kst, n), (base, n)), "per_chunk_kv": True})
     return items
 
 
