@@ -675,7 +675,7 @@ def _bundle_designs(space, key, opts, level, margin, l2_only=None):
                             "contention_rule": d["contention_rule"], "s2_clock_ghz": d["s2_clock_ghz"],
                             "s1_clock_ghz": d["s1_clock_ghz"], "s2_engine": d["s2_engine"],
                             "s1_engine": d["s1_engine"], "s2_mj": d["s2_mj"], "s1_mj": d["s1_mj"],
-                            "link_mb_s": round(link, 3), "s2_scheme": s2, "s1_scheme": s1, "vec_mult": 1,
+                            "link_mb_s": "" if design == CHIP else round(link, 3), "s2_scheme": s2, "s1_scheme": s1, "vec_mult": 1,
                             "bw_gbs": bw, "l2_mb": l2, "l2_mb_used": round(u, 3),
                             "l2_items": space.l2_names.get((key, opts, s2, s1, l2), "") if l2 else "",
                             "s2_dram_ms": d["s2_dram_ms"], "s1_dram_ms": d["s1_dram_ms"],

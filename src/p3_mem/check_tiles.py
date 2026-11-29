@@ -59,7 +59,7 @@ def gen():
     (CFG / "jobs" / "p3b_tiles.txt").write_text("# <gemm> <MxNxK> <config>; run by p3b_tiles.sh\n" + "\n".join(jobs) + "\n")
     (CFG / "jobs" / "p3b_tiles.sh").write_text(
         "#!/usr/bin/env bash\n# Lone GEMM jobs of p3b_tiles.txt, 2 at a time, in the torchsim container.\n"
-        "cd /home/ghi/Documents/HPC-PoliMi/3-MDP\n"
+        "cd \"$(dirname \"$0\")/../../..\"\n"
         "grep -v '^\\s*\\(#\\|$\\)' configs/pytorchsim/jobs/p3b_tiles.txt | "
         "xargs -P 2 -L 1 bash -c 'docker exec torchsim bash -lc \"cd /workspace/3-MDP && python3 "
         "src/p1_profiling/torchsim_gemm.py --config /workspace/3-MDP/$2 $1 > /dev/null 2>&1\"; echo $0 $1 $2 exit $?'\n")
@@ -143,7 +143,7 @@ def compare():
           sum(not r["tile_applied"] for r in rows))
     rows = [r for r in rows if r["tile_applied"]]
     for r in rows:
-        print(f"{r['shape']:>14s} {r['tile']:>12s} old {r['model_old']:>9,} fill {r['model_fill']:>9,} f+ct {r['model_new']:>9,} sim {r["torchsim"]:>9,}"
+        print(f"{r['shape']:>14s} {r['tile']:>12s} old {r['model_old']:>9,} fill {r['model_fill']:>9,} f+ct {r['model_new']:>9,} sim {r['torchsim']:>9,}"
               f"  err old {r['err_old']:+.1%} fill {r['err_fill']:+.1%} fill+c_tile {r['err_new']:+.1%}")
     for k in ("err_old", "err_fill", "err_new"):
         a = [abs(r[k]) for r in rows]

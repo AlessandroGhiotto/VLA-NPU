@@ -427,9 +427,6 @@ def apply_options(key, stg, options=()):
 # repetition of its stage, is served by the L2 at L2_BYTES_PER_LANE_CYCLE bytes per lane per cycle. Buffer names are
 # local to a stage, so a pinned tensor is the key (stage, name). The plan is a frozenset of such keys.
 
-# TOGSim's L2 delivers one 32 B request per DRAM channel per cycle (L2 sliced per channel, one interconnect node per
-# channel), = 2 B per lane per cycle at the checked 64 lanes x 4 channels; the per-lane form assumes the channel
-# count scales with the array.
 # 2 B per lane per cycle, measured on PyTorchSim (Task 8, src/p3_mem/check_l2.py, results/p3_mem/check_l2.csv): warm
 # launches with every weight line an L2 hit move 117 B/cycle (128 B/cycle once lat + c_tile are removed) on 64 lanes and
 # 4 LPDDR5 channels. TOGSim's interconnect delivers one 32 B request per memory node per cycle and the L2 sits per

@@ -74,6 +74,17 @@ class ByBuffer(unittest.TestCase):
                                           "W0": 4 * K * N * math.ceil(M / t.m), "B0": 4 * M * N})
 
 
+class ForcedTilesWithDse(unittest.TestCase):
+    def test_forced_tile_bytes_match_by_buffer_after_dse_import(self):
+        """dse.py replaces CM.gemm_cost by a cached version; it must still honour a forced tile (hw.tiles)."""
+        import dse  # noqa: F401  (monkeypatches CM.gemm_cost)
+        M, N, K = 50, 4096, 1024
+        forced = {f"{M}_{N}_{K}": {"TILE_M": 64, "TILE_N": 256, "TILE_K": 512}}
+        hw = CM.Hardware(64, 64 << 10, 51.2, 1.0, 4, "min_traffic", forced, False)
+        c = CM.kernel_cost(gemm_kernel(M, N, K), hw, PRM)
+        self.assertAlmostEqual(c["bytes"], sum(c["by_buffer"].values()), delta=1e-6 * c["bytes"])
+
+
 class Fill(unittest.TestCase):
     def test_fill_adds_first_tile_time(self):
         M, N, K = 50, 1024, 4096

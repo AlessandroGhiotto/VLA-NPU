@@ -134,19 +134,23 @@ class Levels(unittest.TestCase):
 
     def test_l2_zero_checked_time_equals_hierarchy(self):
         """A space time at level checked with no L2 equals hierarchy.system_time_l2 on kernel_rows (+ boundary)."""
+        for level in ("checked", "all"):
+            self._l2_zero(level)
+
+    def _l2_zero(self, level):
         space, _ = FULL()
-        prm = DM.params("checked")
+        prm = DM.params(level)
         for s2, s1 in (("bf16", "bf16"), ("bf16", "W8A8 static attn-int8 rescale-vector")):
             hw = CM.Hardware(64, 64 << 10, 51.2, 1.0, DQ.elem_bytes(s1), "min_traffic_any_db", {}, False)
-            rows = HI.kernel_rows("smolvla", "S1", s1, hw, prm, HI.LEVELS["checked"])
+            rows = HI.kernel_rows("smolvla", "S1", s1, hw, prm, HI.LEVELS[level])
             rows += HI.boundary_rows("smolvla", s2, s1, hw, prm)
             exp = HI.system_time_l2(HI.split_rows(rows, frozenset()), 64, 51.2, 1.0, prm)
-            got = space.time_s("smolvla", (), "checked", "S1", 64, 64, "min_traffic_any_db", s1, s2, 0, 51.2, 1.0)
+            got = space.time_s("smolvla", (), level, "S1", 64, 64, "min_traffic_any_db", s1, s2, 0, 51.2, 1.0)
             self.assertAlmostEqual(got, exp, delta=1e-9 * exp)
             items = HI.l2_items("smolvla", s2, s1)
             plan = HI.l2_plan(items, 4)
             exp4 = HI.system_time_l2(HI.split_rows(rows, plan), 64, 51.2, 1.0, prm)
-            got4 = space.time_s("smolvla", (), "checked", "S1", 64, 64, "min_traffic_any_db", s1, s2, 4, 51.2, 1.0)
+            got4 = space.time_s("smolvla", (), level, "S1", 64, 64, "min_traffic_any_db", s1, s2, 4, 51.2, 1.0)
             self.assertAlmostEqual(got4, exp4, delta=1e-9 * exp4)
             self.assertLessEqual(got4, got)
 

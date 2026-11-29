@@ -43,16 +43,13 @@ class L2Plan(unittest.TestCase):
         items = [i for i in HI.l2_items("robodual", SCHEME, SCHEME) if i["stage"] == "spec_denoise"]
         plan = HI.l2_plan(items, 16)
         self.assertTrue(plan)
-        tot_by, reread = 0.0, 0.0
+        tot_by = 0.0
         for r in rows:
             if r["stage"] != "spec_denoise":
                 continue
             for n, v in r["by_buffer"].items():
                 if ("spec_denoise", n) in plan:
                     tot_by += v
-        for i in items:
-            if i["keys"][0] in plan and i["name"].split("/")[1].startswith("W"):
-                reread += i["bytes"] * 20        # stage multiplier read once per repetition
         dram, l2 = HI.split_bytes(rows, plan)
         self.assertAlmostEqual(sum(l2[j] for j, r in enumerate(rows) if r["stage"] == "spec_denoise"), tot_by,
                                delta=1e-6 * tot_by)
@@ -101,8 +98,15 @@ class L2Plan(unittest.TestCase):
         self.assertLess(t16, t0)
 
 
-if __name__ == "__main__":
-    unittest.main()
+class InterfaceBytes(unittest.TestCase):
+    def test_matched_interface_equals_interface_elems(self):
+        """The S2 -> S1 tensors matched by hierarchy.interface_pairs add up to interface_elems (1 byte per element
+        scheme), except GR00T, whose matched tensors are 1536 elements larger (named exception)."""
+        extra = {"groot": 1536}
+        for key in RT.MODELS:
+            items = HI.l2_items(key, SCHEME, SCHEME)
+            got = sum(i["bytes"] for i in items if i.get("interface"))
+            self.assertAlmostEqual(got, RT.MODELS[key]["interface_elems"] + extra.get(key, 0), delta=1e-6, msg=key)
 
 
 class FillNodbDisjoint(unittest.TestCase):
@@ -123,3 +127,6 @@ class FillNodbDisjoint(unittest.TestCase):
                             self.assertAlmostEqual(sum(r["fill_by"].values()), r["fill_bytes"],
                                                    delta=1e-6 * max(r["fill_bytes"], 1))
         self.assertGreater(n_nodb, 0)
+
+if __name__ == "__main__":
+    unittest.main()

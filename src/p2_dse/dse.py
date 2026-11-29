@@ -70,8 +70,9 @@ def _gemm_cached(M, N, K, lanes, spl, eb, policy):
     return _gemm(M, N, K, CM.Hardware(lanes, spl, 1.0, 1.0, eb, policy, {}, False))
 
 
-CM.gemm_cost = lambda M, N, K, hw, forced=True: _gemm_cached(M, N, K, hw.lanes, hw.spad_per_lane, hw.elem_bytes,
-                                                              hw.policy)
+CM.gemm_cost = lambda M, N, K, hw, forced=True: (
+    _gemm(M, N, K, hw, forced) if forced and hw.tiles else
+    _gemm_cached(M, N, K, hw.lanes, hw.spad_per_lane, hw.elem_bytes, hw.policy))
 
 
 def macs(k):

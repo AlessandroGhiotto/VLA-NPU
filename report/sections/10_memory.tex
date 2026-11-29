@@ -49,11 +49,11 @@ Two terms cannot be shown by PyTorchSim, because TOGSim starts a kernel only aft
 Level & Terms \\
 \midrule
 off & none: the cost model of \cref{sec:quant} (exact reproduction) \\
-checked & exposed fill, $c_{\text{tile}}$ and the refitted parameters; double buffering per operand; L2; shared LPDDR with contention; boundary conversion \\
+checked & exposed fill, $c_{\text{tile}}$ and the refitted parameters; choice of single or double buffering per operand (analytical); L2; shared LPDDR with contention; boundary conversion \\
 all & checked + weight prefetch + int32 kept on chip (analytical, not simulator-checked) \\
 \bottomrule
 \end{tabularx}
-\caption{Hierarchy levels of the design sweep. ``checked'' holds the terms that PyTorchSim can show and that were checked on it.}
+\caption{Hierarchy levels of the design sweep. ``checked'' holds the terms that PyTorchSim can show and that were checked on it, except the per-operand single-buffer choice: PyTorchSim always double-buffers, so no run tested it. Its rule (single-buffered loads fully exposed, no overlap) is analytical and conservative; 193 of the 210 feasible checked and all designs use it.}
 \label{tab:mem-levels}
 \end{table}
 
@@ -146,9 +146,9 @@ TIC-VLA lean (100~ms) & -- & -- & -- & 33.86 & 64.26 & 33.86 & 40.96 & 39.23 & 3
 
 \Cref{tab:mem-ablation} and \cref{fig:mem-ablation} compare the three levels.
 \begin{dashlist}
-    \item \textbf{The checked terms make some designs smaller and others larger.} Against off, the checked design is smaller in 35 of the 121 cells, equal in 32 and larger in 39; 15 cells have no design at either level. The exposed fill and $c_{\text{tile}}$ make kernels slower and move some designs up one step of the grid: $\pi_{0.5}$ at 100~ms, one NPU, $k = 8$ from 14.97 to 24.25~mm$^2$; TIC-VLA lean, one NPU, $k = 8$ from 33.86 to 64.26; GR00T at 267~ms, one NPU, $k = 8$ from 3.37 to 4.43. The per-operand buffering and the shared PHY make others smaller: SmolVLA, two engines, $k = 8$ from 2.99 to 2.39; RoboDual, two engines, $k = 8$ from 36.99 to 34.20.
+    \item \textbf{The checked terms make some designs smaller and others larger.} Against off, the checked design is smaller in 35 of the 121 cells, equal in 32 and larger in 39; 15 cells have no design at either level. The exposed fill and $c_{\text{tile}}$ make kernels slower and move some designs up one step of the grid: $\pi_{0.5}$ at 100~ms, one NPU, $k = 8$ from 14.97 to 24.25~mm$^2$; TIC-VLA lean, one NPU, $k = 8$ from 33.86 to 64.26; GR00T at 267~ms, one NPU, $k = 8$ from 3.37 to 4.43. The per-operand buffering (analytical, not simulator-checked, see \cref{subsec:mem-limits}) and the shared PHY make others smaller: SmolVLA, two engines, $k = 8$ from 2.99 to 2.39; RoboDual, two engines, $k = 8$ from 36.99 to 34.20.
     \item \textbf{Level all is never larger than checked}: smaller in 39 cells, equal in 66, and 16 cells have no design at either level. Prefetch and int32 kept on chip often recover what the fill cost: $\pi_{0.5}$ at 100~ms goes back to 14.97 and TIC-VLA lean to 33.86. Against off, all is smaller in 44 cells, equal in 45 and larger in 17 (15 with no design at either level).
-    \item \textbf{Two engines on one chip are usually smaller than two NPUs.} At checked, the one-chip design is smaller than the two-NPU reference in 32 of the 56 two-engine cells and larger in 19; the other 5 have no design on either side. one PHY instead of two often saves more area than the contention costs.
+    \item \textbf{Two engines on one chip are usually smaller than two NPUs.} At checked, the one-chip design is smaller than the two-NPU reference in 32 of the 56 two-engine cells and larger in 19; the other 5 have no design on either side. One PHY instead of two often saves more area than the contention costs.
     \item \textbf{TIC-VLA at $k = 8$ has no design on one chip.} With two NPUs (level off), its System~2 has its own 409.6~GB/s and System~1 another 102.4~GB/s (174.04~mm$^2$). On one chip the two systems share at most the 409.6~GB/s of the grid's largest LPDDR, and that is not enough for both. This is the infeasible cell at checked and all in \cref{fig:mem-ablation}.
 \end{dashlist}
 
@@ -159,7 +159,7 @@ TIC-VLA lean (100~ms) & -- & -- & -- & 33.86 & 64.26 & 33.86 & 40.96 & 39.23 & 3
 \label{fig:mem-l2}
 \end{figure}
 
-\paragraph{The L2 is rarely chosen.} Of the 210 feasible designs at checked and all, 4 have an L2: RoboDual on one NPU at $k = 16$ and 32 (4 and 8~MB of its specialist's weights), TIC-VLA lean on one NPU at $k = 24$ (4~MB of the policy encoder's weights), all at checked, and SmolVLA at 100~ms on one NPU at $k = 2$ (1~MB) at all. In the case with the largest gain, RoboDual at $k = 32$, the 8~MB L2 (3.6~mm$^2$) halves the DRAM bandwidth from 204.8 to 102.4~GB/s, which saves 4.8~mm$^2$ of PHY. The checked design (13.77~mm$^2$) is smaller than the level-off one (14.65~mm$^2$), but the two also differ in scheme and in the other hierarchy terms, so the difference is not the effect of the L2 alone. With the analytical terms of level all, the same point needs no L2 and is smaller still (10.17~mm$^2$). \Cref{fig:mem-l2} fixes the L2 size and reruns the selection: at the main points the least area grows by exactly the area of the L2 at every step, so nothing else in the design gets cheaper. At 0.45~mm$^2$ per MB and 128~GB/s per engine, a step up in DRAM bandwidth (0.6~mm$^2$ of PHY per 12.8~GB/s) or in scratchpad is usually cheaper.
+\paragraph{The L2 is rarely chosen.} Of the 210 feasible designs at checked and all, 4 have an L2: RoboDual on one NPU at $k = 16$ and 32 (4 and 8~MB of its specialist's weights), TIC-VLA lean on one NPU at $k = 24$ (4~MB of the policy encoder's weights), all at checked, and SmolVLA at 100~ms on one NPU at $k = 2$ (1~MB) at all. In the case with the largest gain, RoboDual at $k = 32$, the 8~MB L2 (3.6~mm$^2$) halves the DRAM bandwidth from 204.8 to 102.4~GB/s, which saves 4.8~mm$^2$ of PHY. The checked design (13.77~mm$^2$) is smaller than the level-off one (14.65~mm$^2$), but the two also differ in scheme and in the other hierarchy terms, so the difference is not the effect of the L2 alone. With the analytical terms of level all, the same point needs no L2 and is smaller still (10.17~mm$^2$). \Cref{fig:mem-l2} fixes the L2 size and reruns the selection: at the main points the least area grows by exactly the area of the L2 at every step in 11 of the 12 curves, so nothing else in the design gets cheaper. In the twelfth, GR00T on two engines, the rest of the design gets cheaper with an L2 but not by enough: at 1~MB the least area rises from 4.19 to 4.37~mm$^2$, less than the L2's own area. At 0.45~mm$^2$ per MB and 128~GB/s per engine, a step up in DRAM bandwidth (0.6~mm$^2$ of PHY per 12.8~GB/s) or in scratchpad is usually cheaper.
 
 \begin{figure}[tp]
 \centering
@@ -180,7 +180,7 @@ TIC-VLA lean (100~ms) & -- & -- & -- & 33.86 & 64.26 & 33.86 & 40.96 & 39.23 & 3
 The results support four simple remarks about the hardware.
 \begin{dashlist}
     \item \textbf{When an L2 pays off.} Only when it replaces a step of DRAM bandwidth: a few MB of weights that a system reads many times per period, such as RoboDual's specialist, which runs 20 passes per System-1 run. The action experts of SmolVLA, GR00T and $\pi_{0.5}$ have about 0.1 to 1~GB of System-1 weights, far more than an L2 of the grid holds.
-    \item \textbf{Which tensors to pin.} System-1 weights first, because System~1 reads them at every denoising step and has the deadline. Then the System-2 to System-1 interface (0.1--8.5~MB, read once per step). System-2 weights are read once per System-2 run and save little per byte of L2.
+    \item \textbf{Which tensors to pin.} The System-2 to System-1 interface first (0.1--8.5~MB, read at every denoising step): for SmolVLA, $\pi_{0.5}$ and GR00T it saves the most bytes per byte of L2 (ratios of about 20, 20 and 480, against at most about 20 for weights). Then System-1 weights that are read many times per period, such as RoboDual's specialist. System-2 weights are read once per System-2 run and save little per byte of L2.
     \item \textbf{How the bandwidth is split between the engines.} A shared controller that gives each engine the bandwidth the other is not using costs System~1 about 10\% of its time in the chosen designs. A fixed half split would cost much more when System~2 streams only part of the time ($\times1.98$ against $\times1.26$ measured in the partial check).
     \item \textbf{One PHY for both engines.} Sharing one DRAM interface usually saves more area than the contention costs. The exception is a model whose two systems together need more bandwidth than one LPDDR of the grid gives (TIC-VLA at $k = 8$).
 \end{dashlist}
@@ -189,10 +189,11 @@ The results support four simple remarks about the hardware.
 \label{subsec:mem-limits}
 
 \begin{dashlist}
+    \item \textbf{The single-buffer choice and its exposure rule are analytical}, not simulator-checked: PyTorchSim always double-buffers, and all 16 tile-check runs were double-buffered. The rule exposes every single-buffered load fully (no overlap), so it is conservative. 193 of the 210 feasible checked and all designs use it.
     \item \textbf{Prefetch and int32 kept on chip are analytical}, not checked in a simulator (\cref{subsec:mem-model}). Their sources are TPUv1, Gemmini and Stream.
     \item \textbf{The contention rule rests on one discriminating point} (one layer pair, $u_2 = 0.375$) and on TOGSim's work-conserving DRAM controller. The loss of total DRAM throughput when two streams interleave is not modelled. System~2's slowdown uses the same rule with the roles swapped; the check measured it only at full overlap.
     \item \textbf{The engines do not share the L2 bandwidth}: each engine gets its own 2~bytes per lane per cycle. The per-lane value was measured at 64 lanes and 4 DRAM channels only.
-    \item \textbf{The L2 check covers one workload shape}, warm launches only, with an in-sample agreement on pinned kernels. A pinned operand's fill is folded into the overlapped L2 term, which is slightly optimistic; a weight shared by two stages is pinned per stage, which is conservative.
+    \item \textbf{The L2 check covers one workload shape}, warm launches only, with an in-sample agreement on pinned kernels. A pinned operand's fill, and the bytes of a pinned single-buffered operand, are folded into the overlapped L2 term, which is slightly optimistic; a weight shared by two stages is pinned per stage, which is conservative.
     \item \textbf{$c_{\text{tile}}$ misses tiles with few K steps and a small N tile} by up to 24\%, and edge $32\times32$ stays at $-15\%$ on the chunk.
     \item \textbf{Footprints at level all are assumptions}: a vector or copy kernel occupies $\min(\text{bytes}, \text{scratchpad}/2)$; the int32 buffer kept on chip sits next to GEMM tiles that were chosen without it.
     \item \textbf{The scratchpad SRAM energy uses the byte counts before the hierarchy terms}; the L2 and DRAM energy use the bytes after them.

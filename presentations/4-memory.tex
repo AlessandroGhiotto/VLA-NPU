@@ -232,7 +232,7 @@
         \item Checked: about a third of the designs get smaller, a third larger.
         \begin{itemize}
             \item Larger: the first-tile load and the cost per tile slow the kernels.
-            \item Smaller: one buffer per operand, one shared DRAM interface.
+            \item Smaller: one buffer per operand (analytical, not simulator-checked), one shared DRAM interface.
         \end{itemize}
         \item All: never larger than checked; prefetch and on-chip sums \textbf{recover} most of the increase.
     \end{itemize}
@@ -241,7 +241,7 @@
 \begin{frame}{The L2 Is Rarely Chosen}
     \begin{itemize}
         \item 4 of the 210 chosen designs have an L2.
-        \item With the L2 size fixed, the least area grows by exactly the L2's own area.
+        \item With the L2 size fixed, the least area grows by exactly the L2's own area in 11 of 12 curves (GR00T on two engines: less, 4.19 to 4.37 mm$^2$ at 1 MB).
         \vspace{0.6em}
         \item An L2 pays off only when it lets the chip use a slower DRAM: RoboDual's small specialist, read 20 times per System-1 run.
         \item The action experts of the other models have far more weights than an L2 of a few MB holds.
@@ -267,7 +267,7 @@
         \item The first-tile load and a cost per tile bring the model closer to PyTorchSim; some designs get smaller, others larger.
         \item Two engines on one chip with one shared DRAM interface are usually smaller than two NPUs.
         \item Share the DRAM on demand between the engines; a fixed half split wastes bandwidth when System 2 is idle.
-        \item An L2 pays off only when it replaces DRAM bandwidth; pin System 1's weights first, then the System-2 output.
+        \item An L2 pays off only when it replaces DRAM bandwidth; pin the System-2 output (interface) first, then System-1 weights read many times per period.
         \vspace{0.4em}
         \item Limits: prefetch and on-chip int32 are analytical; the sharing rule rests on one simulated point; PyTorchSim checks only identical engines.
         \item Next: engines of different sizes, layer fusion.
@@ -322,7 +322,7 @@
         Level & Terms \\
         \midrule
         off & none (part 3a, exact reproduction) \\
-        checked & first-tile load, cost per tile, refitted parameters; one or two buffers per operand; L2; shared DRAM with contention; boundary conversion \\
+        checked & first-tile load, cost per tile, refitted parameters; one or two buffers per operand (analytical, not simulator-checked); L2; shared DRAM with contention; boundary conversion \\
         all & checked + weight prefetch + int32 kept on chip (analytical) \\
         \bottomrule
     \end{tabularx}
@@ -387,7 +387,7 @@
         \vspace{0.6em}
         \item New: each operand has \textbf{one or two buffers}.
         \item One buffer leaves room for a larger tile, which moves fewer bytes.
-        \item But that operand's load is no longer hidden behind the computation.
+        \item But that operand's load is no longer hidden behind the computation (assumed fully exposed; PyTorchSim always double-buffers, so this is not simulator-checked).
         \item A third tiling rule: the tile with the fewest DRAM bytes over all buffer choices. The sweep keeps the two old rules too.
     \end{itemize}
 \end{frame}
@@ -567,9 +567,9 @@
 \begin{frame}{All Limits}
     \begin{itemize}
         \small
-        \item Prefetch and int32 kept on chip are analytical (TPUv1, Gemmini, Stream).
-        \item Contention rule: one partial-overlap point, one layer pair, TOGSim's on-demand DRAM controller. System 2's slowdown measured only at full overlap.
-        \item The engines do not share the L2 bandwidth; the per-lane value was measured at 64 lanes and 4 channels only.
+        \item Not simulator-checked: single-buffer choice (PyTorchSim always double-buffers; conservative; 193 of 210 designs use it), prefetch, on-chip int32.
+        \item Contention rule: one partial-overlap point; System 2's slowdown measured only at full overlap.
+        \item No shared L2 bandwidth; per-lane value measured at 64 lanes, 4 channels only.
         \item L2 check: one workload shape, warm launches only. A pinned operand's first load is folded into the L2 term (slightly optimistic); a weight used by two stages is pinned per stage (conservative).
         \item Cost per tile misses few-K, narrow-N tiles by up to 24\%; edge $32\times32$ stays at $-15\%$.
         \item Level all: a vector kernel occupies min(bytes, half the scratchpad); the on-chip int32 buffer sits next to tiles chosen without it.
