@@ -37,6 +37,7 @@ Double-buffered os / is (`os_db`, `is_db`; closed forms only, SCALE-Sim has no s
 accumulator per PE, so the finished outputs shift out while the next fold accumulates (a fold every max(K, R)
 cycles); is keeps a second input register, the mirror of double-buffered ws (a fold every max(N, R) cycles).
 """
+import itertools
 import math
 from dataclasses import dataclass
 
@@ -61,14 +62,18 @@ def _divisors(n):
     return [d for d in range(1, n + 1) if n % d == 0]
 
 
-def candidates(M, N, K, lanes, spad_per_lane, elem_bytes=4, n_extra=0, n_prologue=0, op_bytes=None):
+def candidates(M, N, K, lanes, spad_per_lane, elem_bytes=4, n_extra=0, n_prologue=0, op_bytes=None,
+               db=(True, True, True)):
     """Feasible tiles in gemm_combination_mapping's loop order (K, M, N), with the scratchpad bytes each uses.
 
     n_extra: extra output-sized buffers of fused epilogues; n_prologue: extra input-sized buffers of prologues.
     op_bytes: (X, W, output tile) bytes per element instead of elem_bytes for all three (part 3a: int8 X and W with
-    an int32 accumulator is (1, 1, 4))."""
+    an int32 accumulator is (1, 1, 4)).
+    db: which of (X, W, Y) are double-buffered; an operand holds (1 + db) copies, and the tile is feasible iff all
+    copies fit the scratchpad (the default is the half-scratchpad rule, exactly)."""
     xb, wb, yb = op_bytes or (elem_bytes,) * 3
-    half_spad, half_lane = spad_per_lane * lanes // 2, spad_per_lane // 2
+    cx, cw, cy = (1 + bool(d) for d in db)
+    spad, lane_cap = spad_per_lane * lanes, spad_per_lane
     K = max(K, 8)
     Mp, Np, Kp = pad(M, lanes), pad(N, lanes), pad(K, lanes)
     rng = lambda X, Xp: [d * lanes for d in _divisors(Xp // lanes)] if X > lanes else [Xp]
@@ -80,7 +85,11 @@ def candidates(M, N, K, lanes, spad_per_lane, elem_bytes=4, n_extra=0, n_prologu
                 used = tm * tk * (1 + n_prologue) * xb + tk * tn * wb + tm * tn * (1 + n_extra) * yb
                 lane = (per_lane(tk, tn) * wb + per_lane(tm * (1 + n_prologue), tk) * xb
                         + per_lane(tm * (1 + n_extra), tn) * yb)
-                if used < half_spad and lane < half_lane:
+                used_c = (tm * tk * (1 + n_prologue) * xb * cx + tk * tn * wb * cw
+                          + tm * tn * (1 + n_extra) * yb * cy)
+                lane_c = (per_lane(tk, tn) * wb * cw + per_lane(tm * (1 + n_prologue), tk) * xb * cx
+                          + per_lane(tm * (1 + n_extra), tn) * yb * cy)
+                if used_c < spad and lane_c < lane_cap:
                     out.append((used, Tile(tm, tn, tk)))
     return out
 
@@ -118,6 +127,28 @@ def min_traffic_tile(M, N, K, lanes, spad_per_lane, elem_bytes=4, n_extra=0, n_p
         dram = (op_bytes[0], op_bytes[1], op_bytes[2] if out_bytes is None else out_bytes)
     return min((t for _, t in c),
                key=lambda t: (sum(dram_bytes(M, N, K, t, elem_bytes, dram).values()), -t.k, -t.m * t.n))
+
+
+def nodb_bytes(M, N, K, tile, db, op_bytes):
+    """DRAM bytes of the single-buffered operands (X, W, Y with db False): their loads are not overlapped."""
+    d = dram_bytes(M, N, K, tile, op_bytes=op_bytes)
+    return float(sum(d[o] for o, f in zip("XWY", db) if not f))
+
+
+def min_traffic_any_db(M, N, K, lanes, spad_per_lane, elem_bytes=4, op_bytes=None, out_bytes=None,
+                       n_extra=0, n_prologue=0):
+    """Least DRAM traffic over all eight double-buffering patterns of (X, W, Y): (Tile, db). Ties prefer more
+    double-buffered operands, then min_traffic_tile's order (fewer K steps, larger M x N tile)."""
+    dram = None
+    if op_bytes:
+        dram = (op_bytes[0], op_bytes[1], op_bytes[2] if out_bytes is None else out_bytes)
+    best = None
+    for db in itertools.product((True, False), repeat=3):
+        for _, t in candidates(M, N, K, lanes, spad_per_lane, elem_bytes, n_extra, n_prologue, op_bytes, db):
+            key = (sum(dram_bytes(M, N, K, t, elem_bytes, dram).values()), -sum(db), -t.k, -t.m * t.n)
+            if best is None or key < best[0]:
+                best = (key, t, db)
+    return (Tile(lanes, lanes, lanes), (True,) * 3) if best is None else (best[1], best[2])
 
 
 def streamed_rows(M, tile, lanes):
