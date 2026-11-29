@@ -1,0 +1,78 @@
+% Memory hierarchy of the part-3b model, in the style of fig_datapath_hw.tex. Panel (a): one engine. Shared LPDDR,
+% the L2 with the pinned tensors, the scratchpad regions of one engine (weights W, activations X, accumulators C,
+% each with two buffers unless the tile mapping makes it single) and the array / vector unit. Panel (b): two
+% engines on one chip behind one LPDDR interface and one L2; the System-2 -> System-1 handoff goes through the L2
+% when the buffer is pinned and through LPDDR otherwise. Dashed = analytical only (not checked in PyTorchSim):
+% the prefetch of the next kernel's weights into the idle weight buffer, and int32 accumulators kept on chip for
+% the vector unit's rescale. Colours visc/conc/prec/denc/spadc as in fig_datapath_hw.tex.
+% With \def\datapathstacked{} before \input the two panels are stacked (report); the default is side by side (deck).
+\begin{tikzpicture}[x=1cm, y=1cm, font=\small,
+        unit/.style={draw=gray!70!black, fill=gray!8, rounded corners=2pt, align=center},
+        l2/.style={draw=visc!75!black, fill=visc!12, rounded corners=2pt, align=center},
+        spad/.style={draw=spadc!75!black, fill=spadc!14, align=center, minimum width=2.6cm,
+                     minimum height=0.95cm, font=\footnotesize},
+        flow/.style={-{Stealth}, thick},
+        both/.style={{Stealth}-{Stealth}, thick},
+        ana/.style={-{Stealth}, thick, dashed, draw=conc!90!black},
+        lab/.style={font=\scriptsize, align=center, inner sep=1.5pt}]
+    \providecolor{visc}{HTML}{2A78D6}
+    \providecolor{conc}{HTML}{EB6834}
+    \providecolor{prec}{HTML}{1BAF7A}
+    \providecolor{denc}{HTML}{EDA100}
+    \providecolor{spadc}{HTML}{8A63C2}
+
+    % ---------------- panel (a): one engine ----------------
+    \node[font=\normalsize\bfseries, anchor=west] at (0, 8.2) {(a) one engine};
+    \draw[unit] (0, 0) rectangle (2, 7.4);
+    \node[font=\normalsize] at (1, 6.9) {LPDDR};
+    \node[lab, gray!50!black] at (1, 3.7) {shared by\\all engines\\on the chip,\\one PHY};
+    \draw[l2] (3.7, 0) rectangle (6.7, 7.4);
+    \node[font=\normalsize] at (5.2, 6.9) {L2};
+    \node[lab] at (5.2, 4.2) {pinned for the run:\\[2pt]small-expert weights,\\System-2 $\to$ System-1\\interface buffer,\\prefix K/V read by\\the denoise steps\\[3pt]other tensors pass\\through, not kept};
+    \draw[both] (2, 3.7) -- (3.7, 3.7) node[lab, midway, above] {all\\tensors};
+    % scratchpad regions of one engine
+    \draw[spadc!75!black, rounded corners=2pt] (7.7, -0.85) rectangle (11.1, 7.65);
+    \node[lab, spadc!60!black, anchor=south west] at (7.75, 7.6) {scratchpad (one SRAM)};
+    \node[spad] (W) at (9.4, 5.2) {W: weight tile\\two buffers};
+    \node[spad] (X) at (9.4, 3.5) {X: activation tile\\two buffers};
+    \node[spad] (C) at (9.4, 1.5) {C: accumulators\\int32, two buffers};
+    \node[spad] (B) at (9.4, -0.1) {vector buffers};
+    \draw[flow] (6.7, 5.2) -- (W.west);
+    \draw[flow] (6.7, 3.5) -- (X.west);
+    \draw[both] (6.7, 1.5) -- (C.west) node[lab, midway, above] {finished\\tiles};
+    \draw[both] (6.7, -0.1) -- (B.west);
+    \node[unit, minimum width=2.4cm, minimum height=2.4cm] (A) at (13.4, 4.4) {array\\$N \times N$};
+    \node[unit, minimum width=2.4cm, minimum height=1.0cm] (V) at (13.4, -0.1) {vector unit};
+    \draw[flow] (W.east) -- (11.1, 5.2) -- (11.1, 4.9) -- (12.2, 4.9);
+    \draw[flow] (X.east) -- (11.1, 3.5) -- (11.1, 3.9) -- (12.2, 3.9);
+    \draw[both] (A.south) -- (13.4, 1.8) -- (C.east |- 0, 1.8);
+    \draw[both] (B.east) -- (V.west);
+    \draw[ana] (C.east |- 0, 1.2) -- (12.6, 1.2) -- (12.6, 0.4);
+    \node[lab, text=conc!90!black, anchor=west] at (12.7, 0.95) {int32 kept\\on chip};
+    % prefetch of the next kernel's weights into the idle W buffer
+    \draw[ana] (6.7, 6.6) -- (9.4, 6.6) -- (W.north);
+    \node[lab, text=conc!90!black, anchor=south west] at (6.8, 6.65) {prefetch of the next\\kernel's weights};
+
+    % ---------------- panel (b): two engines ----------------
+    \ifdefined\datapathstacked \begin{scope}[yshift=-10.4cm]\else \begin{scope}[xshift=17.6cm]\fi
+    \node[font=\normalsize\bfseries, anchor=west] at (0, 8.2) {(b) two engines, one chip};
+    \ifdefined\datapathstacked \def\hy{4.4}\else \def\hy{7.4}\fi
+    \draw[unit] (0, 0) rectangle (2, 7.4);
+    \node[font=\normalsize] at (1, 6.9) {LPDDR};
+    \draw[l2] (3.5, 0) rectangle (6.5, 7.4);
+    \node[font=\normalsize] at (5, 6.9) {L2};
+    \node[lab] at (5, 1.2) {handoff buffer\\pinned or not};
+    \node[unit, minimum width=3cm, minimum height=2.2cm] (S2) at (9.5, 5.5)
+        {engine S2\\[1pt]{\scriptsize own scratchpad,}\\[-2pt]{\scriptsize array, vector unit}\\[1pt]{\scriptsize VLM prefix, decode}};
+    \node[unit, minimum width=3cm, minimum height=2.2cm] (S1) at (9.5, 1.8)
+        {engine S1\\[1pt]{\scriptsize own scratchpad,}\\[-2pt]{\scriptsize array, vector unit}\\[1pt]{\scriptsize action expert}};
+    \draw[both] (2, 6.0) -- (3.5, 6.0);
+    \draw[both] (6.5, 6.0) -- (S2.west |- 0, 6.0);
+    \draw[both] (2, 5.0) -- (3.5, 5.0);
+    \draw[both] (6.5, 2.4) -- (S1.west |- 0, 2.4) ;
+    \draw[both] (3.5, 2.4) -- (2, 2.4);
+    \draw[flow, line width=1.4pt, draw=prec!80!black] (S2.south) -- (9.5, 3.1) -- (9.5, 2.9);
+    \node[lab, text=prec!60!black, anchor=west] at (9.6, 3.55) {handoff S2 $\to$ S1\\(format conversion\\if the formats differ)};
+    \node[lab, gray!50!black, anchor=north] at (5, -0.15) {both engines share the LPDDR bandwidth;\\contention slows each by its share};
+    \end{scope}
+\end{tikzpicture}
