@@ -1,0 +1,9 @@
+{
+  "config": "/workspace/3-MDP/configs/pytorchsim/p3b_tile_50x4096x1024_3.yml",
+  "launches": [
+    {
+      "shape": "50x4096x1024",
+      "first_kernel": 0
+    }
+  ]
+}

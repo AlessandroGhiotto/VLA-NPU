@@ -91,6 +91,26 @@ class Fill(unittest.TestCase):
         self.assertEqual(b["bytes"], a["bytes"])
         self.assertAlmostEqual(b["cycles"] - a["cycles"], expect / (0.5 * 51.2), places=6)
 
+    def test_c_tile_per_tile_iteration(self):
+        M, N, K = 50, 1024, 4096
+        forced = {f"{M}_{N}_{K}": {"TILE_M": 64, "TILE_N": 256, "TILE_K": 512}}
+        hw = CM.Hardware(64, 64 << 10, 51.2, 1.0, 4, "min_traffic", forced, False)
+        k = gemm_kernel(M, N, K)
+        base = CM.Params(eta=0.5, lat=100.0)
+        on = CM.Params(eta=0.5, lat=100.0, c_tile=300.0)
+        a, b = CM.kernel_cost(k, hw, base), CM.kernel_cost(k, hw, on)
+        iters = 1 * 4 * 8                                  # ceil(50/64) * ceil(1024/256) * ceil(4096/512)
+        self.assertEqual(a["tile_iters"], iters)
+        self.assertAlmostEqual(b["cycles"] - a["cycles"], 300.0 * iters, places=6)
+        self.assertEqual(b["bytes"], a["bytes"])
+        self.assertEqual(CM.Params().c_tile, 0.0)
+        # a bmm multiplies by its batch; vector kernels and flash attention get none
+        ks, _ = ST.stage_kernels_q("pi05", "bf16")["vision"]
+        hw2 = CM.Hardware(64, 64 << 10, 51.2, 1.0, 4, "min_traffic", {}, False)
+        for kk in ks:
+            if kk.kind in ("vector", "copy", "attention"):
+                self.assertEqual(CM.kernel_cost(kk, hw2, on)["cycles"], CM.kernel_cost(kk, hw2, base)["cycles"])
+
     def test_vector_fill_zero_and_attention_fill(self):
         hw = CM.Hardware(64, 64 << 10, 51.2, 1.0, 4, "min_traffic", {}, False)
         ks, _ = ST.stage_kernels_q("pi05", "bf16")["vision"]

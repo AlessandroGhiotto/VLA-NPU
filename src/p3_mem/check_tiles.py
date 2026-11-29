@@ -8,7 +8,8 @@
 Each (shape, tile) is one config (its stem names the results dir and the compile cache) with the tile forced
 through codegen_mapping_strategy: external-then-heuristic. Tiles are PyTorchSim-feasible in fp32 (mapping.candidates)
 and span the feasible range, from the smallest to the largest scratchpad use.
-Model old: configs/p2/cost_params.json (fill off); model new: configs/p3/cost_params_fill.json (fill on)."""
+Model old: configs/p2/cost_params.json (fill off); fill: cost_params_fill_noctile.json (fill, refit); new = fill+c_tile:
+configs/p3/cost_params_fill.json (fill and the per-tile term c_tile)."""
 import csv
 import json
 import statistics
@@ -78,7 +79,8 @@ def model(M, N, K, t, prm):
 
 def compare():
     old = CM.load_params(REPO / "configs" / "p2" / "cost_params.json")
-    new = CM.load_params(REPO / "configs" / "p3" / "cost_params_fill.json")
+    mid = CM.load_params(REPO / "configs" / "p3" / "cost_params_fill_noctile.json")    # fill, no c_tile
+    new = CM.load_params(REPO / "configs" / "p3" / "cost_params_fill.json")            # fill + c_tile
     rows = []
     for name, (M, N, K) in SHAPES.items():
         for i, t in enumerate(pick(M, N, K)):
@@ -87,24 +89,24 @@ def compare():
                 print("missing", f)
                 continue
             sim = int(next(csv.DictReader(f.open()))["cycles"])
-            co, cn = model(M, N, K, t, old), model(M, N, K, t, new)
+            co, cm, cn = (model(M, N, K, t, p) for p in (old, mid, new))
             tr = sum(mapping.dram_bytes(M, N, K, t, 4).values())
             rows.append({"name": name, "shape": f"{M}x{N}x{K}", "tile": f"{t.m}x{t.n}x{t.k}", "tile_index": i,
-                         "dram_bytes": tr, "fill_bytes": cn["fill_bytes"], "model_old": round(co["cycles"]),
+                         "dram_bytes": tr, "fill_bytes": cn["fill_bytes"], "model_old": round(co["cycles"]), "model_fill": round(cm["cycles"]),
                          "model_new": round(cn["cycles"]), "torchsim": sim,
-                         "err_old": co["cycles"] / sim - 1, "err_new": cn["cycles"] / sim - 1})
+                         "err_old": co["cycles"] / sim - 1, "err_fill": cm["cycles"] / sim - 1, "err_new": cn["cycles"] / sim - 1})
     with OUT.open("w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows({k: (f"{v:.4f}" if k.startswith("err") else v) for k, v in r.items()} for r in rows)
     for r in rows:
-        print(f"{r['shape']:>14s} {r['tile']:>12s} old {r['model_old']:>9,} new {r['model_new']:>9,} sim {r['torchsim']:>9,}"
-              f"  err old {r['err_old']:+.1%} new {r['err_new']:+.1%}")
-    for k in ("err_old", "err_new"):
+        print(f"{r['shape']:>14s} {r['tile']:>12s} old {r['model_old']:>9,} fill {r['model_fill']:>9,} f+ct {r['model_new']:>9,} sim {r["torchsim"]:>9,}"
+              f"  err old {r['err_old']:+.1%} fill {r['err_fill']:+.1%} fill+c_tile {r['err_new']:+.1%}")
+    for k in ("err_old", "err_fill", "err_new"):
         a = [abs(r[k]) for r in rows]
         print(f"{k}: median |err| {statistics.median(a):.1%}  worst {max(a):.1%}")
     # trend: per shape, relative spread of the cycles across tiles (rank correlation of model with simulator)
-    for k in ("model_old", "model_new"):
+    for k in ("model_old", "model_fill", "model_new"):
         ok = tot = 0
         for name in SHAPES:
             rs = [r for r in rows if r["name"] == name]

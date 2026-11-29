@@ -12,6 +12,9 @@ Part 3b (memory hierarchy; every term is off by default and then the model above
   nodb: DRAM bytes of the operands the tile search left single-buffered (policy "min_traffic_any_db"): their loads
         cannot overlap compute. fill: bytes of the first input tiles and the last output tile (the pipeline's start
         and end, not hidden by double buffering), added only when Params.fill is set.
+  + c_tile * (tile iterations of a GEMM / bmm: ceil(M/tm) ceil(N/tn) ceil(K/tk), times the batch): DMA issue and
+        synchronisation per tile, fixed cycles (not divided by the bandwidth). Flash attention gets none, its c_sm0 is
+        already per tile pair. Default 0.
   kernel_cost also returns fill_bytes, nodb_bytes and by_buffer ({buffer: DRAM bytes}, tiled re-reads included).
   GEMM       tile from the shared mapping (src/common/mapping.py, or a forced-tiling JSON); bytes = tiled traffic
              (weight re-reads per M tile, input re-reads per N tile) + bias; compute = WS array cycles of the tiling
@@ -77,6 +80,8 @@ class Params:
     eta_copy: float = None              # DRAM efficiency of copy kernels (None: same as eta_vec)
     serial: float = None                # fraction of the shorter of compute and DRAM time not overlapped (None: 0)
     fill: bool = False                  # part 3b: expose the first-tile loads and the last-tile store of every kernel
+    c_tile: float = 0.0                 # part 3b: cycles per GEMM / bmm tile iteration (DMA issue, sync); fixed, not
+                                        # divided by the bandwidth. Flash attention gets none: c_sm0 is already per tile pair
 
 
 @lru_cache(maxsize=500000)
@@ -139,7 +144,7 @@ def _scales_once(k, w, acc, N, K):
 
 
 def _gemm_extras(k, hw):
-    """(fill_bytes, nodb_bytes, by_buffer) of a GEMM / bmm kernel under the hardware's tile (same tile as _gemm_parts).
+    """(fill_bytes, nodb_bytes, by_buffer, tile_iterations) of a GEMM / bmm kernel under the hardware's tile (same tile as _gemm_parts).
     fill: first X tile + first W tile + last Y tile (clipped to M, N, K) in their formats; nodb: mapping.nodb_bytes of
     the operands the tile leaves single-buffered; by_buffer: X per N tile, W (with its scales) per M tile, Y and bias
     once, times the batch of a bmm."""
@@ -169,7 +174,8 @@ def _gemm_extras(k, hw):
                     (w, wb * K * N * math.ceil(M / tile.m) * batch + scales),
                     (y, yb * M * N * batch)) + (((bias, bias_b),) if bias is not None else ()):
         by[name] = by.get(name, 0) + v
-    return fill, nodb, by
+    iters = math.ceil(M / tile.m) * math.ceil(N / tile.n) * math.ceil(K / tile.k) * batch
+    return fill, nodb, by, iters
 
 
 def _gemm_parts(k, hw):
@@ -256,20 +262,20 @@ def _buffer_bytes(k, b, n, hw):
 def kernel_cost(k, hw, prm):
     """{'compute', 'bytes', 'cycles', 'fill_bytes', 'nodb_bytes', 'by_buffer'} of one kernels.Kernel."""
     d = k.dims
-    fill_bytes, nodb, by_buffer = 0, 0.0, None
+    fill_bytes, nodb, by_buffer, iters = 0, 0.0, None, 0
     if k.kind == "gemm" and not k.fmts:
         compute, nbytes = gemm_cost(d["M"], d["N"], d["K"], hw)
         if k.ops[0].base == "addmm":
             nbytes += d["N"] * hw.elem_bytes
-        fill_bytes, nodb, by_buffer = _gemm_extras(k, hw)
+        fill_bytes, nodb, by_buffer, iters = _gemm_extras(k, hw)
     elif k.kind == "bmm" and not k.fmts:
         c, b = gemm_cost(d["M"], d["N"], d["K"], hw, forced=False)
         compute, nbytes = c * d["batch"], b * d["batch"]
-        fill_bytes, nodb, by_buffer = _gemm_extras(k, hw)
+        fill_bytes, nodb, by_buffer, iters = _gemm_extras(k, hw)
     elif k.kind in ("gemm", "bmm"):
         compute, p = _gemm_parts(k, hw)
         nbytes = p["tiled"] + p["bias"] + p["scales"]
-        fill_bytes, nodb, by_buffer = _gemm_extras(k, hw)
+        fill_bytes, nodb, by_buffer, iters = _gemm_extras(k, hw)
     elif k.kind == "attention":
         array, vector, nbytes, _ = _attention_parts(k, hw, prm)
         fill_bytes, by_buffer = _attention_extras(k, hw)
@@ -288,8 +294,8 @@ def kernel_cost(k, hw, prm):
     bw = kernel_eta(k, prm) * hw.bytes_per_cycle
     mem = (nbytes - nodb) / bw
     hidden = 0.0 if prm.serial is None else prm.serial * min(compute, mem)
-    cycles = max(compute, mem) + hidden + nodb / bw + (fill_bytes / bw if prm.fill else 0.0) + kernel_lat(k, prm)
-    return {"compute": compute, "bytes": nbytes, "cycles": cycles, "fill_bytes": fill_bytes, "nodb_bytes": nodb,
+    cycles = max(compute, mem) + hidden + nodb / bw + (fill_bytes / bw if prm.fill else 0.0) + prm.c_tile * iters + kernel_lat(k, prm)
+    return {"compute": compute, "bytes": nbytes, "cycles": cycles, "fill_bytes": fill_bytes, "tile_iters": iters, "nodb_bytes": nodb,
             "by_buffer": by_buffer}
 
 
@@ -370,5 +376,5 @@ def load_params(path=None):
     path = path or os.environ.get("COST_PARAMS") or Path(__file__).resolve().parents[2] / "configs" / "p2" / "cost_params.json"
     d = json.loads(Path(path).read_text())
     return Params(**{k: d[k] for k in ("eta", "eta_vec", "lat", "c_vec", "c_sm0", "overlap", "lat_vec", "eta_copy",
-                                              "serial", "fill")
+                                              "serial", "fill", "c_tile")
                    if k in d})
