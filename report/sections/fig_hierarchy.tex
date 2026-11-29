@@ -5,7 +5,8 @@
 % when the buffer is pinned and through LPDDR otherwise. Dashed = analytical only (not checked in PyTorchSim):
 % the prefetch of the next kernel's weights into the idle weight buffer, and int32 accumulators kept on chip for
 % the vector unit's rescale. Colours visc/conc/prec/denc/spadc as in fig_datapath_hw.tex.
-% With \def\datapathstacked{} before \input the two panels are stacked (report); the default is side by side (deck).
+% With \def\datapathstacked{} before \input the two panels are stacked (report); the default is side by side.
+% \def\hieronlya{} or \def\hieronlyb{} before \input draws only panel (a) or (b) (deck, one panel per slide).
 \begin{tikzpicture}[x=1cm, y=1cm, font=\small,
         unit/.style={draw=gray!70!black, fill=gray!8, rounded corners=2pt, align=center},
         l2/.style={draw=visc!75!black, fill=visc!12, rounded corners=2pt, align=center},
@@ -22,6 +23,7 @@
     \providecolor{spadc}{HTML}{8A63C2}
 
     % ---------------- panel (a): one engine ----------------
+    \ifdefined\hieronlyb\else
     \node[font=\normalsize\bfseries, anchor=west] at (0, 8.2) {(a) one engine};
     \draw[unit] (0, 0) rectangle (2, 7.4);
     \node[font=\normalsize] at (1, 6.9) {LPDDR};
@@ -53,8 +55,10 @@
     \draw[ana] (6.7, 6.6) -- (9.4, 6.6) -- (W.north);
     \node[lab, text=conc!90!black, anchor=south west] at (6.8, 6.65) {prefetch of the next\\kernel's weights};
 
+    \fi
     % ---------------- panel (b): two engines ----------------
-    \ifdefined\datapathstacked \begin{scope}[yshift=-10.4cm]\else \begin{scope}[xshift=17.6cm]\fi
+    \ifdefined\hieronlya\else
+    \ifdefined\hieronlyb \begin{scope}\else\ifdefined\datapathstacked \begin{scope}[yshift=-10.4cm]\else \begin{scope}[xshift=17.6cm]\fi\fi
     \node[font=\normalsize\bfseries, anchor=west] at (0, 8.2) {(b) two engines, one chip};
     \ifdefined\datapathstacked \def\hy{4.4}\else \def\hy{7.4}\fi
     \draw[unit] (0, 0) rectangle (2, 7.4);
@@ -78,4 +82,5 @@
     \node[lab, text=prec!60!black] at (5, 3.7) {handoff S2 $\to$ S1:\\write, then read\\(format conversion\\if the formats differ)};
     \node[lab, gray!50!black, anchor=north] at (5, -0.15) {both engines share the LPDDR bandwidth;\\contention slows each by its share};
     \end{scope}
+    \fi
 \end{tikzpicture}

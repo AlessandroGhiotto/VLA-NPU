@@ -1,0 +1,200 @@
+% !TEX root = ../main.tex
+
+\section{Memory Hierarchy and Data Movement}
+\label{sec:mem}
+
+Up to \cref{sec:quant}, every kernel cost $\max(\text{compute}, \text{bytes}/(\eta B)) + \ell$. Behind this formula are four assumptions: one scratchpad holds all operands, double buffering is free, every kernel reads its inputs from DRAM and writes its output back, and the System-2 output reaches System~1 over a link at an average rate. This section models how the data moves through the memory hierarchy and how the tiling hides that movement. The architecture stays the same: a weight-stationary array, a vector unit, a scratchpad and DRAM. Two engines, one per system, can now sit on one chip and share its LPDDR (\texttt{src/p3\_mem/}, \texttt{results/p3\_mem/}). Each new term that PyTorchSim can show was checked on it. The quantization schemes of \cref{sec:quant} are kept as they are.
+
+\subsection{What the model adds}
+\label{subsec:mem-model}
+
+\begin{figure}[tp]
+\centering
+\resizebox{\textwidth}{!}{\def\datapathstacked{}\input{sections/fig_hierarchy}}
+\caption{Memory hierarchy of the model. (a) One engine: the LPDDR, the shared L2 with the tensors pinned for the whole run, the scratchpad regions of the engine and its array and vector unit. (b) Two engines on one chip, behind one LPDDR interface and one L2. System~2 writes the handoff buffer to the L2 if it is pinned, otherwise to the LPDDR, and System~1 reads it back. Dashed: terms that are analytical only (not checked in PyTorchSim).}
+\label{fig:mem-hierarchy}
+\end{figure}
+
+\Cref{fig:mem-hierarchy} shows the hierarchy. The terms below are added to the per-kernel cost; with all of them off, every stage time, byte count and design of \cref{sec:quant} is reproduced exactly (tests).
+\begin{dashlist}
+    \item \textbf{Scratchpad regions with double buffering per operand.} The scratchpad holds a weight tile W, an activation tile X and an accumulator tile Y, each with one or two buffers. A tile is feasible if every region holds its copies. The old rule (all three double-buffered, the tile in half of the scratchpad) is the default. A third tiling rule takes the tile with the fewest DRAM bytes over all eight buffer choices, so it may leave an operand with a single buffer; the sweep keeps the two old rules as well. The load of a single-buffered operand cannot overlap the computation, so its bytes are added to the time.
+    \item \textbf{Exposed fill.} Before the first tile can be computed, its inputs must be loaded, and the last output tile is written after the computation ends. Following MAESTRO~\cite{kwon2019maestro}, the first iteration is added to the time and the steady state takes the maximum. With $C$ the compute cycles, $B$ the DRAM bytes, $B_1$ the bytes of the single-buffered operands, $F$ the fill (first X and W tiles plus the last Y tile), $\eta B_c$ the usable bytes per cycle, $n$ the number of tile iterations and $f$ the clock:
+    \begin{equation}
+        T = \frac{1}{f}\left[\max\!\Big(C,\ \frac{B - B_1 - F}{\eta B_c}\Big) + \frac{B_1 + F}{\eta B_c} + c_{\text{tile}}\, n + \ell\right].
+        \label{eq:mem-kernel}
+    \end{equation}
+    Large tiles cut the traffic but make the fill longer, which the old formula did not show.
+    \item \textbf{Cost per tile.} $c_{\text{tile}}$ is a fixed number of cycles per tile iteration ($\lceil M/T_M \rceil \lceil N/T_N \rceil \lceil K/T_K \rceil$, times the batch of a batched matmul). Its physical cause is the issue and synchronisation of the DMA transfers of each tile. It was added after the tile check below showed that small tiles are much slower in PyTorchSim than the model predicted, and it is fitted on the calibration runs only (\cref{subsec:mem-refit}).
+    \item \textbf{Shared L2.} One SRAM per chip, from 0 to 32~MB (0, 1, 2, 4, 8, 16, 32). It holds whole tensors pinned for the whole run, chosen once per design: System-1 tensors first (System~1 has the deadline), then System-2 tensors, each ranked by the DRAM bytes it saves per second per byte of L2. Every read of a pinned tensor, including the re-reads caused by tiling, costs L2 bandwidth instead of DRAM bandwidth. The L2 delivers 2~bytes per lane per cycle per engine (128~GB/s at 64 lanes and 1~GHz), the value measured in PyTorchSim (\cref{subsec:mem-checks}). Area 0.45~mm$^2$ per MB, energy 3~pJ per byte (Horowitz's 1~MB SRAM read~\cite{horowitz2014energy}, scaled by $1/4$ like the other SRAM constants).
+    \item \textbf{Shared LPDDR and contention.} The two engines of one chip share one LPDDR bandwidth and one DRAM interface (PHY), whose area is counted once. System~1 runs while System~2 runs in the background ($L = k$ timing, unchanged). With the \emph{fair} rule, chosen by the two-core check below, System~1's time alone $t_1$ grows to
+    \begin{equation}
+        t_1' = t_1 + u_2\, \rho_2\, m_1, \qquad u_2 = \min\!\Big(1, \frac{t_2}{k P_1}\Big), \quad \rho_2 = \frac{m_2}{t_2},
+        \label{eq:mem-fair}
+    \end{equation}
+    where $m_i$ is the time system $i$ keeps the DRAM busy and $u_2$ the fraction of the period during which System~2 runs. System~2 is slowed in the same way by System~1.
+    \item \textbf{Handoff and boundary conversion.} System~2 writes the interface (the prefix keys and values, or the hidden states) to the L2 if it is pinned, otherwise to the LPDDR, and System~1 reads it at every denoising step. When the two systems use schemes with different interface formats, a conversion kernel runs once per System-1 run. Part~3a did not cost this conversion (\cref{subsec:quant-limits}); it is costed here.
+\end{dashlist}
+
+Two terms cannot be shown by PyTorchSim, because TOGSim starts a kernel only after the previous one ends and every kernel boundary goes through DRAM. They are used in the designs, because both are established in the literature, and they are labelled \textbf{analytical, not simulator-checked}:
+\begin{dashlist}
+    \item \textbf{Weight prefetch across kernels.} The first weight tile of kernel $i+1$ (or its first K and V tiles) is loaded while kernel $i$ computes, if the scratchpad has room for it next to kernel $i$'s buffers; its fill then disappears. This follows TPUv1's double-buffered weight FIFO~\cite{jouppi2017datacenter} and Stream's memory manager~\cite{symons2022stream}. The first kernel of each stage run gets no prefetch, because System~1 may interrupt System~2 between stages.
+    \item \textbf{int32 accumulators kept on chip.} With the rescale on the vector unit, an int8 GEMM writes int32 sums. When only the next kernel reads them, that kernel is the rescale, and the whole buffer fits in half of the scratchpad, the sums stay on chip instead of making a DRAM round trip. This follows the TPUv1 accumulators feeding its activation unit~\cite{jouppi2017datacenter} and Gemmini's accumulator scratchpad~\cite{genc2021gemmini}. It removes the 3a limit ``int32 outputs through DRAM''. In one denoising step of $\pi_{0.5}$ (W8A8, rescale on the vector unit, $64\times64$, 256~KB per lane), 148 of the 680 kernels keep their sums on chip, which saves 93~MB, 8.9\% of the step's DRAM bytes.
+\end{dashlist}
+
+\begin{table}[tp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X}
+\toprule
+Level & Terms \\
+\midrule
+off & none: the cost model of \cref{sec:quant} (exact reproduction) \\
+checked & exposed fill, $c_{\text{tile}}$ and the refitted parameters; double buffering per operand; L2; shared LPDDR with contention; boundary conversion \\
+all & checked + weight prefetch + int32 kept on chip (analytical, not simulator-checked) \\
+\bottomrule
+\end{tabularx}
+\caption{Hierarchy levels of the design sweep. ``checked'' holds the terms that PyTorchSim can show and that were checked on it.}
+\label{tab:mem-levels}
+\end{table}
+
+\Cref{tab:mem-levels} groups the terms into three levels. Two exact workload options are reported apart from the recorded workloads. For $\pi_{0.5}$, the adaRMS modulation of the action expert depends only on the timestep, so it can be computed once and read as a table; this removes 27--28\% of the expert's weight bytes per step. For GR00T, the cross-attention keys and values of the action head are computed from the VLM features alone (\texttt{gr00t\_n1d7.py}, \texttt{dit.py} of Isaac-GR00T), so they can be computed once per chunk instead of at every step.
+
+\subsection{Refit of the parameters}
+\label{subsec:mem-refit}
+
+With the fill and $c_{\text{tile}}$ in the formula, the parameters of \cref{subsec:al-cost} were fitted again on the same two calibration runs ($64\times64$ at 51.2 and 205~GB/s; \texttt{configs/p3/cost\_params\_fill.json}). \Cref{tab:mem-refit} gives the parameters and the chunk error on every SmolVLA configuration.
+
+\begin{table}[tp]
+\centering
+\small
+\begin{tabular}{l r r @{\hspace{2.5em}} l r r r}
+\toprule
+Parameter & part 2 & 3b & Configuration & part 2 & fill & fill + $c_{\text{tile}}$ \\
+\midrule
+$\eta$ (GEMM) & 0.80 & 0.83 & edge $64\times64$ (cal.) & $+1.6$ & $+1.1$ & $-0.3$ \\
+$\eta$ (vector) & 0.66 & 0.66 & $64\times64$, 205~GB/s (cal.) & $-4.4$ & $-3.0$ & $-3.2$ \\
+$\ell$ (cycles) & 2312 & 1921 & edge $32\times32$ & $-15.8$ & $-15.3$ & $-15.2$ \\
+$c_{\text{vec}}$ & 0.88 & 0.90 & $128\times128$, 4~MB & $+4.3$ & $+3.8$ & $+2.5$ \\
+$c_{\text{sm0}}$ (cycles) & 398 & 398 & $64\times64$, 12.8~GB/s & $-4.1$ & $-4.7$ & $-6.1$ \\
+overlap & 0.65 & 0.65 & forced tiling, 12.8~GB/s & $-3.9$ & $-4.4$ & $-5.7$ \\
+$c_{\text{tile}}$ (cycles) & -- & 153 & forced tiling, 51.2~GB/s & $+1.9$ & $+1.5$ & $+0.6$ \\
+\bottomrule
+\end{tabular}
+\caption{Left: the cost-model parameters of part~2 and of part~3b. Right: SmolVLA chunk error (model over PyTorchSim, \%) with the part-2 model, with the fill only, and with the fill and $c_{\text{tile}}$ (the 3b model; \texttt{results/p3\_mem/refit\_fill.csv}). cal.: calibration run.}
+\label{tab:mem-refit}
+\end{table}
+
+\begin{dashlist}
+    \item \textbf{The chunk errors stay within the part-2 bounds.} Five configurations improve. The worst one, edge $32\times32$, stays at $-15.2\%$ against $-15.8\%$ in part~2. The two configurations at 12.8~GB/s get slightly worse ($-4.1$ to $-6.1\%$ and $-3.9$ to $-5.7\%$).
+    \item \textbf{The fill moved into $\eta$ and $\ell$.} $\eta$ rises from 0.80 to 0.83 and the fixed start-up time $\ell$ falls from 2312 to 1921 cycles: part of what $\ell$ used to cover is now the fill and the per-tile cost.
+    \item \textbf{A first version counted the fill twice}, inside the maximum and again as an exposed term. The L2 check found it: memory-bound kernels without a pinned tensor were $32$--$41\%$ too slow. The corrected form is \cref{eq:mem-kernel}. The first refit had brought edge $32\times32$ to $-6.2\%$; that gain came from the double count and disappeared with the correction.
+\end{dashlist}
+
+\subsection{Checks on PyTorchSim}
+\label{subsec:mem-checks}
+
+\begin{figure}[tp]
+\centering
+\includegraphics[width=\textwidth]{p3b/mem_checks.pdf}
+\caption{Left: error of the part-3a model and of the 3b model on 16 lone fp32 GEMMs with forced tiles (edge $64\times64$, 51.2~GB/s). Right: cycles of one block of two weight GEMMs at L2 sizes of 0, 4 and 16~MB, warm launches.}
+\label{fig:mem-checks}
+\end{figure}
+
+Three checks ran in the container on the edge $64\times64$ NPU (51.2~GB/s, fp32), within the laptop's memory limits (\cref{fig:mem-checks}).
+
+\paragraph{Tiles, fill and $c_{\text{tile}}$.} Four GEMMs of the models ($\pi_{0.5}$'s expert up projection, a slice of its prefix MLP, TIC-VLA's decode up projection and SigLIP's up projection) ran with four forced tiles each, from the smallest to the largest scratchpad use (\texttt{src/p3\_mem/check\_tiles.py}). The compiled loop bounds confirm that all 16 forced tiles were applied. These runs were not used in the fit. The median error goes from 11.9\% (part~3a) to 7.0\%, the worst from 26.5\% to 23.6\%, and the model orders 23 of the 24 pairs of tiles like PyTorchSim, against 21. With the fill alone and no $c_{\text{tile}}$ the median is 11.0\%: without a per-tile cost, the model misses how much slower small tiles are. The worst remaining rows are tiles with few K steps and a small N tile (56$\times$64$\times$512 at $-21\%$, 8$\times$64$\times$448 at $-24\%$). In PyTorchSim the K tile barely matters (56$\times$64$\times$64 and 56$\times$64$\times$512 differ by 1.6\%), so its overhead looks like a cost per output tile. A $c_{\text{tile}}$ per output tile, also fitted on the calibration runs only, had a larger held-out median error (8.8\% against 6.1\% with the formula of that time), so the cost per tile iteration was kept. These 16 runs therefore informed this one structural choice and are not fully held out for it.
+
+\paragraph{L2.} PyTorchSim's L2 caches only the address ranges that are listed in its SRAM plan, which the runner fills with \texttt{TOGSimulator.sram\_alloc}. The workload is a denoising loop over one MLP block shaped like RoboDual's specialist MLP and scaled up so that the L2 sizes bracket the weights: 16 tokens, $x \leftarrow (x W_{\text{up}}) W_{\text{down}}$, two 3~MB weights, at L2 sizes of 0, 4 and 16~MB with none, one or both weights pinned (\texttt{src/p3\_mem/check\_l2.py}). A TOGSim address bug (operator precedence in \texttt{Instruction.cc}, line 111) makes the tiles of one tensor overlap in the simulated address space. The first (cold) launch is therefore unreliable, and only the warm launches 2--4 are compared. In the warm launches every pinned line hits, and the DRAM bytes equal the model's split exactly. The measured L2 bandwidth is 117--128 bytes per cycle, 1.8--2.0 bytes per lane per cycle, half the 4 that the plan had assumed, so the model uses 2. In TOGSim the L2 delivers one 32-byte request per DRAM channel per cycle, so the per-lane value holds at the checked 64 lanes and 4 channels and is an assumption elsewhere. Kernels with a pinned weight are within $-1.0$ to $+9.9\%$, unpinned ones within $+0.9$ to $+8.6\%$, and the warm blocks within 4.1--8.8\%. The agreement on pinned kernels is in-sample, because the L2 bandwidth was measured on the same kernels. Not covered: eviction, tiled re-reads of a pinned tensor (16 tokens are one M tile), pinned keys and values or interface buffers, and activation functions.
+
+\paragraph{Two engines on one LPDDR.} PyTorchSim's lanes, scratchpad and clock are chip-global, so only identical engines can be checked. The configuration \texttt{p3b\_c2\_64x64} has two cores, one LPDDR5 x4 and one interconnect; System~2 runs on core~0 and System~1 on core~1 (\texttt{src/p3\_mem/check\_two\_core.py}). In the \emph{full} variant, 32 launches of a $\pi_{0.5}$ expert layer run next to one Gemma layer of its prefix (768 tokens), so each system streams while the other is running. The two rules then predict nearly the same slowdown, about $\times2$, because every fp32 layer on this NPU keeps the DRAM busy almost all the time ($\rho \approx 1$). PyTorchSim gives the expert $\times1.72$ (fair $+14.6\%$) and the Gemma layer $\times2.33$ (fair $-15.5\%$): its DRAM controller gives the more memory-bound core more than half the bandwidth. In the \emph{partial} variant, System~2 runs during 37.5\% of eight expert launches. This is the case that separates the rules: PyTorchSim gives $\times1.26$, the fair rule $\times1.36$ ($+8.2\%$) and a static half split $\times1.98$ ($+57.5\%$). With $u_2$ computed from the model's times alone, as the design sweep does, the fair rule is within $1.3\%$ on this window and $8.9\%$ low on the full window. The choice of the fair rule rests on this one partial point, one layer pair and TOGSim's work-conserving DRAM controller, which serves both cores from every channel on demand. A controller with a static split between the engines would behave like the split rule. The two cores together also reach less DRAM throughput than the expert alone (39 against 44~GB/s), which neither rule models.
+
+\subsection{Design sweep}
+\label{subsec:mem-dse}
+
+The sweep reruns \cref{sec:quant}'s design search with the schemes that 3a chose (W8A8 static with int8 attention and the rescale on the vector unit or the array, W4A16) plus bf16, a vector unit as wide as the array, the five models, TIC-VLA lean and the common 100~ms points, at the three levels (\texttt{src/p3\_mem/dse\_mem.py}). The L2 size and the per-operand buffering are new knobs. At \emph{checked} and \emph{all}, the kinds are \textbf{one NPU, $k = 1$}, \textbf{one NPU, S2 every $k$} (one engine on a chip with its L2) and \textbf{two engines, one chip, S2 every $k$}, where the engines share the LPDDR, the PHY and the L2 and each has its own array, scratchpad, tiling, clock and scheme. The old \textbf{two NPUs, S2 every $k$} (separate DRAMs) is kept as the reference at level off. Each level has 121 cells (model, operating point, $k$, kind); a full run takes about two minutes.
+
+\begin{table}[tp]
+\centering
+\small
+\begin{tabular}{l r r r r r r r r r}
+\toprule
+& \multicolumn{3}{c}{one NPU, $k = 1$} & \multicolumn{3}{c}{one NPU, $k = 8$} & \multicolumn{3}{c}{two engines, $k = 8$} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
+Model (deadline) & off & ch. & all & off & ch. & all & off & ch. & all \\
+\midrule
+SmolVLA (500~ms) & 3.39 & 3.23 & 3.23 & 1.49 & 1.49 & 1.49 & 2.99 & 2.39 & 2.39 \\
+SmolVLA (100~ms) & 14.65 & 14.97 & 14.65 & 4.59 & 4.59 & 4.43 & 4.87 & 4.35 & 4.27 \\
+GR00T N1.7 (267~ms) & 4.59 & 4.59 & 4.59 & 3.37 & 4.43 & 3.76 & 4.05 & 4.19 & 4.19 \\
+GR00T N1.7 (100~ms) & 14.65 & 14.65 & 14.65 & 6.99 & 6.99 & 6.83 & 7.64 & 7.72 & 7.72 \\
+$\pi_{0.5}$ (500~ms) & 9.85 & 9.85 & 9.85 & 4.43 & 4.43 & 4.43 & 4.12 & 4.19 & 4.19 \\
+$\pi_{0.5}$ (100~ms) & 64.26 & 64.26 & 64.26 & 14.97 & 24.25 & 14.97 & 19.08 & 17.00 & 16.68 \\
+RoboDual (50~ms) & -- & -- & -- & 33.86 & 33.86 & 33.86 & 36.99 & 34.20 & 34.20 \\
+TIC-VLA (100~ms) & -- & -- & -- & -- & -- & -- & 174.04 & -- & -- \\
+TIC-VLA lean (100~ms) & -- & -- & -- & 33.86 & 64.26 & 33.86 & 40.96 & 39.23 & 38.59 \\
+\bottomrule
+\end{tabular}
+\caption{Least chip area (mm$^2$) at the three hierarchy levels (ch.: checked). In the two-engine columns, off is the reference with two NPUs and two DRAMs. --: no feasible design. \texttt{results/p3\_mem/ablation.csv}.}
+\label{tab:mem-ablation}
+\end{table}
+
+\begin{figure}[tp]
+\centering
+\includegraphics[width=\textwidth]{p3b/mem_ablation.pdf}
+\caption{Least chip area at the three levels, per model, at the papers' deadlines. Right panel: the off bars are the reference with two NPUs.}
+\label{fig:mem-ablation}
+\end{figure}
+
+\Cref{tab:mem-ablation} and \cref{fig:mem-ablation} compare the three levels.
+\begin{dashlist}
+    \item \textbf{The checked terms make some designs smaller and others larger.} Against off, the checked design is smaller in 35 of the 121 cells, equal in 47 and larger in 39. The exposed fill and $c_{\text{tile}}$ make kernels slower and move some designs up one step of the grid: $\pi_{0.5}$ at 100~ms, one NPU, $k = 8$ from 14.97 to 24.25~mm$^2$; TIC-VLA lean, one NPU, $k = 8$ from 33.86 to 64.26; GR00T at 267~ms, one NPU, $k = 8$ from 3.37 to 4.43. The per-operand buffering and the shared PHY make others smaller: SmolVLA, two engines, $k = 8$ from 2.99 to 2.39; RoboDual, two engines, $k = 8$ from 36.99 to 34.20.
+    \item \textbf{Level all is never larger than checked}: smaller in 39 cells, equal in 82. Prefetch and int32 kept on chip often recover what the fill cost: $\pi_{0.5}$ at 100~ms goes back to 14.97 and TIC-VLA lean to 33.86. Against off, all is smaller in 44 cells, equal in 60 and larger in 17.
+    \item \textbf{Two engines on one chip are usually smaller than two NPUs.} At checked, the one-chip design is smaller than the two-NPU reference in 32 of the 56 two-engine cells, larger in 19 and equal in 5: one PHY instead of two often saves more area than the contention costs.
+    \item \textbf{TIC-VLA at $k = 8$ has no design on one chip.} With two NPUs (level off), its System~2 has its own 409.6~GB/s and System~1 another 102.4~GB/s (174.04~mm$^2$). On one chip the two systems share at most the 409.6~GB/s of the grid's largest LPDDR, and that is not enough for both. This is the infeasible cell at checked and all in \cref{fig:mem-ablation}.
+\end{dashlist}
+
+\begin{figure}[tp]
+\centering
+\includegraphics[width=\textwidth]{p3b/mem_l2.pdf}
+\caption{Least feasible chip area with the L2 size fixed, through the full design selection with every constraint, at each model's main operating point ($k = 8$; TIC-VLA $k = 20$), level all. Left: one NPU; right: two engines on one chip.}
+\label{fig:mem-l2}
+\end{figure}
+
+\paragraph{The L2 is rarely chosen.} Of the 210 feasible designs at checked and all, 4 have an L2: RoboDual on one NPU at $k = 16$ and 32 (4 and 8~MB of its specialist's weights), TIC-VLA lean on one NPU at $k = 24$ (4~MB of the policy encoder's weights), all at checked, and SmolVLA at 100~ms on one NPU at $k = 2$ (1~MB) at all. In the case with the largest gain, RoboDual at $k = 32$, the 8~MB L2 (3.6~mm$^2$) halves the DRAM bandwidth from 204.8 to 102.4~GB/s, which saves 4.8~mm$^2$ of PHY. With the analytical terms of level all, the same point needs no L2 and is smaller still (10.17~mm$^2$). \Cref{fig:mem-l2} fixes the L2 size and reruns the selection: at the main points the least area grows by exactly the area of the L2 at every step, so nothing else in the design gets cheaper. At 0.45~mm$^2$ per MB and 128~GB/s per engine, a step up in DRAM bandwidth (0.6~mm$^2$ of PHY per 12.8~GB/s) or in scratchpad is usually cheaper.
+
+\begin{figure}[tp]
+\centering
+\includegraphics[width=\textwidth]{p3b/mem_contention.pdf}
+\caption{Left: time with contention over time alone for the chosen two-engine designs at $k = 8$ (model). Right: the two-core PyTorchSim check with both cores streaming all the time, against the fair and split rules.}
+\label{fig:mem-contention}
+\end{figure}
+
+\paragraph{Contention.} Over the 100 feasible two-engine designs at checked and all, contention slows System~1 by $\times1.02$ to $\times1.49$ (median $\times1.10$) and System~2 by $\times1.03$ to $\times1.50$ (median $\times1.14$) (\cref{fig:mem-contention}). The slowdown is smaller than in the PyTorchSim check, where both cores stream all the time, because in the chosen designs each engine keeps the DRAM busy only part of its period.
+
+\paragraph{Boundary conversion and schemes.} The chosen schemes are those of \cref{sec:quant}: mostly W8A8 static with int8 attention, and W4A16 where weight bytes dominate. The boundary conversion is active in 14 of the 210 designs at checked and all, all with mixed schemes (e.g.\ W8A8 for System~2 and W4A16 for System~1).
+
+\paragraph{Workload options.} At level all, neither option ever makes a design larger. The $\pi_{0.5}$ adaRMS table makes 10 of its 26 cells smaller ($k = 1$ at 100~ms: 64.26 to 37.46~mm$^2$; one NPU, $k = 32$ at 500~ms: 3.29 to 2.17). Computing GR00T's cross-attention keys and values once per chunk makes 14 of its 26 cells smaller (one NPU, $k = 8$ at 267~ms: 3.76 to 2.56; two engines: 4.19 to 3.46).
+
+\subsection{Architecture remarks}
+\label{subsec:mem-arch}
+
+The results support four simple remarks about the hardware.
+\begin{dashlist}
+    \item \textbf{When an L2 pays off.} Only when it replaces a step of DRAM bandwidth: a few MB of weights that a system reads many times per period, such as RoboDual's specialist, which runs 20 passes per System-1 run. The action experts of SmolVLA, GR00T and $\pi_{0.5}$ have about 0.1 to 1~GB of System-1 weights, far more than an L2 of the grid holds.
+    \item \textbf{Which tensors to pin.} System-1 weights first, because System~1 reads them at every denoising step and has the deadline. Then the System-2 to System-1 interface (0.1--8.5~MB, read once per step). System-2 weights are read once per System-2 run and save little per byte of L2.
+    \item \textbf{How the bandwidth is split between the engines.} A shared controller that gives each engine the bandwidth the other is not using costs System~1 about 10\% of its time in the chosen designs. A fixed half split would cost much more when System~2 streams only part of the time ($\times1.98$ against $\times1.26$ measured in the partial check).
+    \item \textbf{One PHY for both engines.} Sharing one DRAM interface usually saves more area than the contention costs. The exception is a model whose two systems together need more bandwidth than one LPDDR of the grid gives (TIC-VLA at $k = 8$).
+\end{dashlist}
+
+\subsection{Limits}
+\label{subsec:mem-limits}
+
+\begin{dashlist}
+    \item \textbf{Prefetch and int32 kept on chip are analytical}, not checked in a simulator (\cref{subsec:mem-model}). Their sources are TPUv1, Gemmini and Stream.
+    \item \textbf{The contention rule rests on one discriminating point} (one layer pair, $u_2 = 0.375$) and on TOGSim's work-conserving DRAM controller. The loss of total DRAM throughput when two streams interleave is not modelled. System~2's slowdown uses the same rule with the roles swapped; the check measured it only at full overlap.
+    \item \textbf{The engines do not share the L2 bandwidth}: each engine gets its own 2~bytes per lane per cycle. The per-lane value was measured at 64 lanes and 4 DRAM channels only.
+    \item \textbf{The L2 check covers one workload shape}, warm launches only, with an in-sample agreement on pinned kernels. A pinned operand's fill is folded into the overlapped L2 term, which is slightly optimistic; a weight shared by two stages is pinned per stage, which is conservative.
+    \item \textbf{$c_{\text{tile}}$ misses tiles with few K steps and a small N tile} by up to 24\%, and edge $32\times32$ stays at $-15\%$ on the chunk.
+    \item \textbf{Footprints at level all are assumptions}: a vector or copy kernel occupies $\min(\text{bytes}, \text{scratchpad}/2)$; the int32 buffer kept on chip sits next to GEMM tiles that were chosen without it.
+    \item \textbf{The scratchpad SRAM energy uses the byte counts before the hierarchy terms}; the L2 and DRAM energy use the bytes after them.
+    \item \textbf{One static L2 plan per design}, with no repartitioning at run time.
+\end{dashlist}
