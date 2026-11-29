@@ -148,7 +148,8 @@ def _scales_once(k, w, acc, N, K):
 
 def _gemm_extras(k, hw):
     """(fill_bytes, nodb_bytes, by_buffer, tile_iterations) of a GEMM / bmm kernel under the hardware's tile (same tile as _gemm_parts).
-    fill: first X tile + first W tile + last Y tile (clipped to M, N, K) in their formats; nodb: mapping.nodb_bytes of
+    fill: first X tile + first W tile + last Y tile (clipped to M, N, K) in their formats, double-buffered operands
+    only (a single-buffered operand's loads are all in nodb); nodb: mapping.nodb_bytes of
     the operands the tile leaves single-buffered; by_buffer: X per N tile, W (with its scales) per M tile, Y and bias
     once, times the batch of a bmm."""
     d, o = k.dims, k.ops[0]
@@ -170,7 +171,8 @@ def _gemm_extras(k, hw):
         ops_b, out_b, scales = (xb,) * 3, None, 0
         bias_b = N * xb if bias is not None else 0
     tm, tn, tk = min(tile.m, M), min(tile.n, N), min(tile.k, K)
-    fill = tm * tk * xb + tk * tn * wb + tm * tn * yb
+    # a single-buffered operand has no fill: all of its loads / stores are already in nodb (exposed)
+    fill = tm * tk * xb * db[0] + tk * tn * wb * db[1] + tm * tn * yb * db[2]
     nodb = 0.0 if all(db) else mapping.nodb_bytes(M, N, K, tile, db, ops_b, out_b) * batch
     by = {}
     for name, v in ((x, xb * M * K * math.ceil(N / tile.n) * batch),

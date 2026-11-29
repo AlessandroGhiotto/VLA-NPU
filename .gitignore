@@ -67,3 +67,4 @@ reports/
 .agents/
 skills-lock.json
 results/p3_quant/space.csv
+results/p3_mem/space.csv

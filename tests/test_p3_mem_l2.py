@@ -103,3 +103,23 @@ class L2Plan(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FillNodbDisjoint(unittest.TestCase):
+    """A single-buffered operand's loads are all in nodb, so it has no fill (task 11 ruling 1)."""
+
+    def test_fill_by_and_nodb_by_disjoint(self):
+        n_nodb = 0
+        for scheme in (SCHEME, "bf16", "W4A16"):
+            hw = CM.Hardware(64, 64 << 10, 51.2, 1.0, DQ.elem_bytes(scheme), "min_traffic_any_db", {}, False)
+            for lvl in ("checked", "all"):
+                for key in ("pi05", "smolvla"):
+                    for system in ("S1", "S2"):
+                        for r in HI.kernel_rows(key, system, scheme, hw, PRM, HI.LEVELS[lvl]):
+                            for n, v in r["nodb_by"].items():
+                                if v > 0:
+                                    n_nodb += 1
+                                    self.assertEqual(r["fill_by"].get(n, 0), 0, (key, system, r["stage"], r["idx"], n))
+                            self.assertAlmostEqual(sum(r["fill_by"].values()), r["fill_bytes"],
+                                                   delta=1e-6 * max(r["fill_bytes"], 1))
+        self.assertGreater(n_nodb, 0)

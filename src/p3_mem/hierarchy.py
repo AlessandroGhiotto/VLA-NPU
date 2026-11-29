@@ -136,16 +136,17 @@ def _add(d, name, v):
 
 def fill_by_buffer(k, hw):
     """{buffer: bytes} of the fill of a kernel, the split of cost_model's fill_bytes by operand (same tiles): GEMM /
-    bmm = first X tile, first W tile, last Y tile; flash = first Q tile, first K and V tiles, last O tile."""
+    bmm = first X tile, first W tile, last Y tile of the double-buffered operands; flash = first Q tile, first K and V tiles, last O tile."""
     out = {}
     if k.kind in ("gemm", "bmm"):
         d = k.dims
-        tile, _, xb, wb, _, yb = _gemm_info(k, hw)
+        tile, db, xb, wb, _, yb = _gemm_info(k, hw)
         tm, tn, tk = min(tile.m, d["M"]), min(tile.n, d["N"]), min(tile.k, d["K"])
         x, w, _ = CM._gemm_roles(k.ops[0])
         y = (k.ops[-1] if k.ops[-1].epilogue else k.ops[0]).outs[0][0]
-        for name, v in ((x, tm * tk * xb), (w, tk * tn * wb), (y, tm * tn * yb)):
-            _add(out, name, v)
+        for name, v, f in ((x, tm * tk * xb, db[0]), (w, tk * tn * wb, db[1]), (y, tm * tn * yb, db[2])):
+            if f:                       # a single-buffered operand has no fill: its loads are all in nodb
+                _add(out, name, v)
     elif k.kind == "attention":
         d, ln = k.dims, hw.lanes
         q, kk, v = (b for b, _ in k.ops[0].ins[:3])
@@ -209,7 +210,8 @@ def apply_stage_terms(ks, rows, hw, mem):
         r, rn = rows[i], rows[i + 1]
         r["by_buffer"].pop(acc, None)
         rn["by_buffer"].pop(acc, None)
-        r["fill_bytes"] -= min(tile.m, d["M"]) * min(tile.n, d["N"]) * yb
+        if db[2]:                       # a single-buffered Y has no fill (cost_model._gemm_extras)
+            r["fill_bytes"] -= min(tile.m, d["M"]) * min(tile.n, d["N"]) * yb
         r["fill_by"].pop(acc, None)
         r["nodb_by"].pop(acc, None)
         if not db[2]:
@@ -224,10 +226,12 @@ def apply_stage_terms(ks, rows, hw, mem):
         for i in range(1, len(ks)):
             tile_b = _first_tile_bytes(ks[i], hw)
             if tile_b and spad - footprint(ks[i - 1], hw, rows[i - 1]) >= tile_b:
-                rows[i]["fill_bytes"] = max(rows[i]["fill_bytes"] - tile_b, 0)
+                # only the tile's part still in the fill leaves it (a single-buffered W has no fill)
                 for n, v in _first_tile_by(ks[i], hw).items():
                     if n in rows[i]["fill_by"]:
-                        rows[i]["fill_by"][n] = max(rows[i]["fill_by"][n] - v, 0)
+                        cut = min(rows[i]["fill_by"][n], v)
+                        rows[i]["fill_by"][n] -= cut
+                        rows[i]["fill_bytes"] = max(rows[i]["fill_bytes"] - cut, 0)
 
 
 def stage_systems_opt(key, stg):
