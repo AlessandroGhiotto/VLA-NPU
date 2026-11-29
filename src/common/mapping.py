@@ -129,9 +129,10 @@ def min_traffic_tile(M, N, K, lanes, spad_per_lane, elem_bytes=4, n_extra=0, n_p
                key=lambda t: (sum(dram_bytes(M, N, K, t, elem_bytes, dram).values()), -t.k, -t.m * t.n))
 
 
-def nodb_bytes(M, N, K, tile, db, op_bytes):
-    """DRAM bytes of the single-buffered operands (X, W, Y with db False): their loads are not overlapped."""
-    d = dram_bytes(M, N, K, tile, op_bytes=op_bytes)
+def nodb_bytes(M, N, K, tile, db, op_bytes, out_bytes=None):
+    """DRAM bytes of the single-buffered operands (X, W, Y with db False): their loads are not overlapped.
+    out_bytes: bytes per element of Y written to DRAM (default op_bytes[2], the accumulator width)."""
+    d = dram_bytes(M, N, K, tile, op_bytes=(op_bytes[0], op_bytes[1], op_bytes[2] if out_bytes is None else out_bytes))
     return float(sum(d[o] for o, f in zip("XWY", db) if not f))
 
 
