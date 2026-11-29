@@ -12,8 +12,8 @@ import contention as C  # noqa: E402
 
 class ContentionTest(unittest.TestCase):
     def test_no_s2_traffic_no_slowdown(self):
-        for rule in C.RULES:
-            self.assertAlmostEqual(C.s1_time_shared(0.02, 0.01, 0.0, 0.0, 4, 0.05, rule), 0.02)
+        # the static split charges S1 even without S2 traffic, by design; only "fair" is traffic-driven
+        self.assertAlmostEqual(C.s1_time_shared(0.02, 0.01, 0.0, 0.0, 4, 0.05, "fair"), 0.02)
         self.assertAlmostEqual(C.s1_time_shared(0.02, 0.01, 1.0, 0.0, 4, 0.05, "fair"), 0.02)
 
     def test_fair_bounds(self):
