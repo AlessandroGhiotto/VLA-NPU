@@ -52,7 +52,7 @@
 \begin{frame}{What Part 3a Does}
     \begin{itemize}
         \item Part 2 treated int8 as one byte per element and a smaller PE, with no conversions.
-        \item Part 3a models quantization: every tensor has a format, and every conversion is an operation with its own cost.
+        \item Part 3a \textbf{models quantization}: every tensor has a format, and every conversion is an operation with its own cost.
         \vspace{0.8em}
         \item Accuracy is not evaluated; we use schemes the literature reports to work.
         \item The conversions are checked on PyTorchSim.
@@ -137,12 +137,12 @@
 
 \begin{frame}{What Happens After an int8 GEMM}
     \begin{itemize}
-        \item The array sums int8 products in int32: four bytes per element.
+        \item The array sums int8 products in int32.
         \item A rescale turns the sum into int8 if the next operation is a GEMM, into bf16 if it is a norm, a softmax, an activation or a residual add.
         \item Non-linear operations run in bf16 on the vector unit; a bf16 tensor is quantized before the next GEMM.
         \vspace{0.8em}
-        \item Rescale on the vector unit: the int32 output goes to DRAM and back.
-        \item Rescale unit at the array output: the int32 sums stay on chip.
+        \item Rescale on the vector unit: the int32 output goes \textbf{to DRAM and back}.
+        \item Rescale unit at the array output: the int32 sums \textbf{stay on chip}.
         \item In $\pi_{0.5}$'s action expert the conversions add about three vector kernels per layer.
     \end{itemize}
 \end{frame}
@@ -179,7 +179,7 @@
         \item New: the scheme of each system, and the vector unit 1, 2 or 4 times as wide as the array.
         \item For every combination: the time of each system from the cost model, and the area as the sum of its units (PEs, SRAM, vector lanes, DRAM interface).
         \vspace{0.8em}
-        \item The winner is the least-area design that meets the deadlines.
+        \item The winner is the \textbf{least-area} design that meets the deadlines.
     \end{itemize}
 \end{frame}
 
@@ -188,8 +188,8 @@
 % =================================================
 \begin{frame}{Which Scheme for Which System}
     \begin{itemize}
-        \item System 2: W8A8, static scales, int8 attention, almost everywhere.
-        \item System 1: the same, except GR00T, whose large expert takes W4A16.
+        \item System 2: \textbf{W8A8}, static scales, \textbf{int8 attention}, almost everywhere.
+        \item System 1: the same, except GR00T, whose large expert takes \textbf{W4A16}.
         \item Rescale on the vector unit or on the array: both are chosen often; which one depends on the design point.
         \vspace{0.8em}
         \item Not chosen at any design point: dynamic scales, bf16 attention, W8A16.
@@ -203,7 +203,7 @@
     \end{figure}
     \small
     \begin{itemize}
-        \item With conversions, the NPUs are about as small as with part 2's free int8, and about half the size of bf16 ones.
+        \item With conversions, the NPUs are \textbf{about as small} as with part 2's free int8, and about half the size of bf16 ones.
         \item Smaller than part 2 only with int4 weights: GR00T's System 1 on two NPUs.
         \item The exception is TIC-VLA on two NPUs.
     \end{itemize}
@@ -217,7 +217,7 @@
     \small
     \begin{itemize}
         \item $\pi_{0.5}$ on the part-1 NPU ($64 \times 64$, 4~MB, 51.2~GB/s, 1~GHz).
-        \item The rescale on the array halves the conversion time.
+        \item The rescale on the array \textbf{halves} the conversion time.
         \item On the chosen one-NPU designs at $k = 1$, conversions take a few percent to a fifth of a system's time.
     \end{itemize}
 \end{frame}
@@ -227,7 +227,7 @@
 % =================================================
 \begin{frame}{Takeaways and Limits}
     \begin{itemize}
-        \item With the conversions counted, integer weights still give the smallest NPUs.
+        \item With the conversions counted, \textbf{integer weights} still give the smallest NPUs.
         \item W8A8 with static scales and int8 attention for most systems; W4A16 for a large, weight-bound expert.
         \item A vector unit as wide as the array is usually enough.
         \vspace{0.6em}
