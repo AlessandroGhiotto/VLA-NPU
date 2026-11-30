@@ -42,7 +42,6 @@
 \setdepartment{}
 
 \begin{document}
-
 \begin{frame}[plain]
     \titlepage
 \end{frame}
@@ -123,6 +122,155 @@
     \end{itemize}
 \end{frame}
 
+\begin{frame}{What Changed in the Kernel Time}
+    \begin{itemize}
+        \item The \textbf{first tile's load} is not hidden: it is added before the steady state (MAESTRO's rule).
+        \item A fixed \textbf{cost per tile}: every tile issues and waits for its own DMA transfers, so small tiles cost more.
+        \item Each operand has \textbf{one or two buffers}: one buffer leaves room for a larger tile, but its load is not hidden.
+        \item A \textbf{pinned tensor} is read from the L2 after its first read.
+        \item Two engines \textbf{share the DRAM}: while both stream, each gets half.
+        \vspace{0.6em}
+        \item With all of these off, part 3a is reproduced exactly.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Checked or Taken from the Literature}
+    \small
+    \begin{columns}[T]
+        \begin{column}{0.48\textwidth}
+            \textbf{Checked on PyTorchSim}
+            \begin{itemize}
+                \item First-tile load and cost per tile: 16 forced tiles, median error 7\%.
+                \item L2: every pinned access hits; bandwidth measured.
+                \item Two cores on one DRAM: the fair rule is close, a fixed split is not.
+            \end{itemize}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \textbf{Analytical, from the literature}
+            \begin{itemize}
+                \item Weight prefetch across kernels: TPUv1, Stream.
+                \item int32 sums kept on chip for the rescale: TPUv1, Gemmini.
+                \item One buffer per operand: PyTorchSim always uses two.
+            \end{itemize}
+        \end{column}
+    \end{columns}
+    \vspace{1em}
+    \begin{itemize}
+        \item PyTorchSim cannot show the right column: each kernel starts after the previous one ends and goes through DRAM.
+    \end{itemize}
+\end{frame}
+
+% =================================================
+\section{What the Results Say}
+% =================================================
+\begin{frame}{System 2 Is Like Prefill, System 1 Is Not Like Decode}
+    \begin{center}
+    \includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{p3b/mem_intensity.pdf}
+    \end{center}
+    \begin{itemize}
+        \item LLM prefill reads each weight once for hundreds of tokens; decode reads it for one token (Splitwise, DistServe).
+        \item Our decode stages sit 10 to 90 times lower than the other stages. System 1's denoise sits in between.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The L2 Is Faster, but Rarely Worth Its Area}
+    \begin{itemize}
+        \item A pinned tensor is read at L2 bandwidth instead of DRAM bandwidth: the kernel gets faster.
+        \item But the sweep keeps the \textbf{smallest chip that meets the deadline}; finishing earlier is worth nothing.
+        \item 1~MB of L2 costs the area of 9.6~GB/s of DRAM interface.
+        \vspace{0.6em}
+        \item System 1 re-reads the expert's weights at every denoising step, about 10 times per run: too few reads for hundreds of MB.
+        \item LLM decode re-reads its weights at every token; LLM servers raise the rows per pass by batching requests, not with a cache.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{When an L2 Pays}
+    \begin{center}
+    \includegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{p3b/mem_tensor_map.pdf}
+    \end{center}
+    \begin{itemize}
+        \item Expert weights: too large and read too rarely. The System-2 output: small, but worth it only where it is read hundreds of times per second.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Area or Power}
+    \begin{center}
+    \includegraphics[width=\textwidth,height=0.6\textheight,keepaspectratio]{p3b/mem_objective.pdf}
+    \end{center}
+    \begin{itemize}
+        \item Least power: slower clocks, larger arrays, W4A16. Power $-17\%$, area $\times1.64$ (median).
+        \item An L2 appears in GR00T and RoboDual, but gives only 1--5\% of the saving.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{One Chip or Two NPUs}
+    \begin{itemize}
+        \item Two engines on one chip are usually \textbf{smaller} than two separate NPUs.
+        \item The shared DRAM interface saves more area than the waiting costs.
+        \item System 1 is about 10\% slower than alone (median).
+        \vspace{0.6em}
+        \item Exception: TIC-VLA at $k = 8$ needs more bandwidth than the largest DRAM of the grid.
+    \end{itemize}
+\end{frame}
+
+% =================================================
+\section{Design Rules}
+% =================================================
+\begin{frame}{Design Rules}
+    \begin{enumerate}
+        \item The DRAM interface is about \textbf{half the chip area}: cut DRAM bytes and bandwidth first.
+        \item Size the \textbf{System-1 engine for its deadline}; System 2 has $k$ periods and can use a smaller engine.
+        \item Put both engines on \textbf{one chip} and share the DRAM on demand.
+        \item Add an \textbf{L2 only for tensors read often for their size}; pin the System-2 output first.
+        \item Avoid tiny tiles: the first load and the cost per tile are not hidden.
+        \item Change the \textbf{workload} before the hardware: tables and values computed once per chunk.
+        \item Choose the \textbf{objective} first: area means fast clocks and small arrays; power means slow clocks, larger arrays and some L2.
+    \end{enumerate}
+\end{frame}
+
+% worked example: the user decides whether it stays in the main slides
+\begin{frame}{Worked Example: $\pi_{0.5}$ at 100~ms, $k = 8$}
+    \small
+    \begin{itemize}
+        \item System 1: 10 denoising steps every 100~ms; 80~ms alone, 59 of them on DRAM. \\
+              $\to$ $128\times128$ engine, 4~MB, the chip's 204.8~GB/s set by System 1 (rules 1, 2).
+        \item System 2: 800~ms available. $\to$ $64\times64$ engine, 2~MB (rule 2).
+        \item One chip: System 1 92~ms, System 2 685~ms with sharing; one DRAM interface, 9.6 of 17.0~mm$^2$ (rules 1, 3).
+        \item No L2: the expert has 412~MB and is read 20 times per second (rule 4).
+        \item adaRMS table: same area, power from 4.83 to 4.45~W at level all (rule 6).
+        \item Least power instead: System-2 engine $128\times128$, 16~MB at 0.5~GHz; 25.7~mm$^2$, 4.16 instead of 4.69~W (rule 7).
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Takeaways and Limits}
+    \begin{itemize}
+        \item The model now follows the data from DRAM to the array; every term PyTorchSim can show was checked.
+        \item Data movement sets the chip: the DRAM interface is half the area, and an L2 rarely replaces it.
+        \item System 1 sits between prefill and decode: its weights are re-read too rarely for a cache, too often to ignore.
+        \vspace{0.6em}
+        \item Limits: prefetch, on-chip int32 and one buffer per operand are analytical; the sharing rule rests on one simulated point; the two engines are sized separately, but PyTorchSim checks only identical ones; power rests on rough energy constants.
+        \item Next: a simulator check of engines of different sizes (patch PyTorchSim), layer fusion.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[plain, noframenumbering]
+    \vfill
+    \begin{center}
+        {\Huge \textbf{Thank you for your attention!}}
+
+        \vspace{1.5em}
+
+        {\Large Questions \& Discussion}
+    \end{center}
+    \vfill
+\end{frame}
+
+\appendix
+% Notes: details and plots kept as a record of the project; the report (section 10) has the full text.
+
+% =================================================
+\section{Notes: Method}
+% =================================================
 \begin{frame}{The First Tile Is Not Hidden}
     \begin{itemize}
         \item Before the first tile can be computed, its inputs must be loaded. The last output tile is written after the computation ends.
@@ -186,112 +334,6 @@
     \end{itemize}
 \end{frame}
 
-% =================================================
-\section{Checks on PyTorchSim}
-% =================================================
-\begin{frame}{Check 1: Forced Tiles}
-    \begin{itemize}
-        \item Four GEMMs of the models, four forced tiles each, on the $64 \times 64$ NPU.
-        \item These runs were not used in the fit.
-        \vspace{0.6em}
-        \item With the first-tile load and the cost per tile, the median error falls from about 12\% to \textbf{7\%}.
-        \item The model now orders almost every pair of tiles like PyTorchSim.
-        \item Still missed: tiles with few K steps and a narrow N tile, up to about a quarter too fast.
-    \end{itemize}
-\end{frame}
-
-\begin{frame}{Check 2: The L2}
-    \begin{itemize}
-        \item A denoising loop over two weight GEMMs, with none, one or both weights marked for the L2.
-        \item Every pinned access hits, and the DRAM bytes equal the model's to the byte.
-        \item Measured L2 bandwidth: \textbf{half} of what we had assumed; the model now uses the measured value.
-        \vspace{0.6em}
-        \item Only repeated launches are usable: a TOGSim address bug makes the first launch unusable.
-        \item This check also found a bug in our formula: the first-tile load was counted twice.
-    \end{itemize}
-\end{frame}
-
-\begin{frame}{Check 3: Two Engines on One DRAM}
-    \begin{itemize}
-        \item Two identical cores, one DRAM: System 2 on one core, System 1 on the other.
-        \item When both stream all the time, the fair rule and a fixed half split predict the same.
-        \item When System 2 runs during part of System 1's window, only the \textbf{fair} rule is close.
-        \vspace{0.6em}
-        \item This rests on one such point and one layer pair.
-        \item A DRAM controller with a fixed split per engine would behave like the split rule.
-    \end{itemize}
-\end{frame}
-
-% =================================================
-\section{Results}
-% =================================================
-\begin{frame}{Designs at the Three Levels}
-    \begin{itemize}
-        \item Three levels: off (part 3a), checked (terms PyTorchSim can show), all (checked + the two analytical terms).
-        \vspace{0.6em}
-        \item Checked: about a third of the designs get smaller, a third larger.
-        \begin{itemize}
-            \item Larger: the first-tile load and the cost per tile slow the kernels.
-            \item Smaller: one buffer per operand (analytical, not simulator-checked), one shared DRAM interface.
-        \end{itemize}
-        \item All: never larger than checked; prefetch and on-chip sums \textbf{recover} most of the increase.
-    \end{itemize}
-\end{frame}
-
-\begin{frame}{The L2 Is Rarely Chosen}
-    \begin{itemize}
-        \item 4 of the 210 chosen designs have an L2.
-        \item With the L2 size fixed, the least area grows by exactly the L2's own area in 11 of 12 curves (GR00T on two engines: less, 4.19 to 4.37 mm$^2$ at 1 MB).
-        \vspace{0.6em}
-        \item An L2 pays off only when it lets the chip use a slower DRAM: RoboDual's small specialist, read 20 times per System-1 run.
-        \item The action experts of the other models have far more weights than an L2 of a few MB holds.
-    \end{itemize}
-\end{frame}
-
-\begin{frame}{One Chip or Two NPUs}
-    \begin{itemize}
-        \item Two engines on one chip are usually \textbf{smaller} than two separate NPUs.
-        \item The shared DRAM interface saves more area than the waiting costs.
-        \item System 1 is about 10\% slower than alone (median).
-        \vspace{0.6em}
-        \item Exception: TIC-VLA at $k = 8$ needs more bandwidth than the largest DRAM of the grid.
-    \end{itemize}
-\end{frame}
-
-% =================================================
-\section{Takeaways}
-% =================================================
-
-\begin{frame}{Takeaways, Hardware Remarks and Limits}
-    \begin{itemize}
-        \item The first-tile load and a cost per tile bring the model closer to PyTorchSim; some designs get smaller, others larger.
-        \item Two engines on one chip with one shared DRAM interface are usually smaller than two NPUs.
-        \item Share the DRAM on demand between the engines; a fixed half split wastes bandwidth when System 2 is idle.
-        \item An L2 pays off only when it replaces DRAM bandwidth; pin the System-2 output (interface) first, then System-1 weights read many times per period.
-        \vspace{0.4em}
-        \item Limits: prefetch and on-chip int32 are analytical; the sharing rule rests on one simulated point; the two engines are sized separately, but PyTorchSim checks only identical ones.
-        \item Next: a simulator check of engines of different sizes (patch PyTorchSim), layer fusion.
-    \end{itemize}
-\end{frame}
-
-\begin{frame}[plain, noframenumbering]
-    \vfill
-    \begin{center}
-        {\Huge \textbf{Thank you for your attention!}}
-
-        \vspace{1.5em}
-
-        {\Large Questions \& Discussion}
-    \end{center}
-    \vfill
-\end{frame}
-
-\appendix
-% Notes: details and plots kept as a record of the project; the report (section 10) has the full text.
-
-% =================================================
-\section{Notes: Method}
-% =================================================
 \begin{frame}{The Kernel Time in Detail}
     \[ T = \frac{1}{f}\left[\max\!\Big(C,\ \frac{B - B_1 - F}{\eta B_c}\Big) + \frac{B_1 + F}{\eta B_c} + c_{\text{tile}}\, n + \ell\right] \]
     \begin{itemize}
@@ -413,6 +455,29 @@
 % =================================================
 \section{Notes: Results}
 % =================================================
+\begin{frame}{Designs at the Three Levels}
+    \begin{itemize}
+        \item Three levels: off (part 3a), checked (terms PyTorchSim can show), all (checked + the two analytical terms).
+        \vspace{0.6em}
+        \item Checked: about a third of the designs get smaller, a third larger.
+        \begin{itemize}
+            \item Larger: the first-tile load and the cost per tile slow the kernels.
+            \item Smaller: one buffer per operand (analytical, not simulator-checked), one shared DRAM interface.
+        \end{itemize}
+        \item All: never larger than checked; prefetch and on-chip sums \textbf{recover} most of the increase.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The L2 Is Rarely Chosen}
+    \begin{itemize}
+        \item 4 of the 210 chosen designs have an L2.
+        \item With the L2 size fixed, the least area grows by exactly the L2's own area in 11 of 12 curves (GR00T on two engines: less, 4.19 to 4.37 mm$^2$ at 1 MB).
+        \vspace{0.6em}
+        \item An L2 pays off only when it lets the chip use a slower DRAM: RoboDual's small specialist, read 20 times per System-1 run.
+        \item The action experts of the other models have far more weights than an L2 of a few MB holds.
+    \end{itemize}
+\end{frame}
+
 \begin{frame}{Least Area at the Three Levels}
     \begin{figure}
         \centering
@@ -470,6 +535,17 @@
     \end{itemize}
 \end{frame}
 
+\begin{frame}{L2 and Power: Numbers}
+    \begin{itemize}
+        \item Area: 1~MB of L2 (0.45~mm$^2$) = 9.6~GB/s of DRAM interface (0.6~mm$^2$ per 12.8~GB/s). A pinned MB pays if read about 9,600 times per second while System 1 runs.
+        \item Power: 1~MB leaks 4.5~mW (0.01~W/mm$^2$) and saves 29~pJ per byte read (32~pJ DRAM, 3~pJ L2). It pays if read about 155 times per second on average.
+        \item Least power, level checked: L2 in 35 of 105 designs (every GR00T design, 1~MB; every RoboDual design, 16~MB), against 3 for least area.
+        \item L2 forced to zero: power up about 0.02~W (1\%) for GR00T and 0.1~W (1.5--5\%) for RoboDual.
+        \item DRAM interface share of chip area, least-area designs: median 56\% (quartiles 47\% and 62\%).
+        \item \texttt{results/p3\_mem/\{objective,tensor\_map,stage\_intensity\}.csv}, \texttt{breakeven.json}.
+    \end{itemize}
+\end{frame}
+
 \begin{frame}{Contention: Model and Check}
     \begin{figure}
         \centering
@@ -507,6 +583,39 @@
 % =================================================
 \section{Notes: Checks}
 % =================================================
+\begin{frame}{Check 1: Forced Tiles}
+    \begin{itemize}
+        \item Four GEMMs of the models, four forced tiles each, on the $64 \times 64$ NPU.
+        \item These runs were not used in the fit.
+        \vspace{0.6em}
+        \item With the first-tile load and the cost per tile, the median error falls from about 12\% to \textbf{7\%}.
+        \item The model now orders almost every pair of tiles like PyTorchSim.
+        \item Still missed: tiles with few K steps and a narrow N tile, up to about a quarter too fast.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Check 2: The L2}
+    \begin{itemize}
+        \item A denoising loop over two weight GEMMs, with none, one or both weights marked for the L2.
+        \item Every pinned access hits, and the DRAM bytes equal the model's to the byte.
+        \item Measured L2 bandwidth: \textbf{half} of what we had assumed; the model now uses the measured value.
+        \vspace{0.6em}
+        \item Only repeated launches are usable: a TOGSim address bug makes the first launch unusable.
+        \item This check also found a bug in our formula: the first-tile load was counted twice.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Check 3: Two Engines on One DRAM}
+    \begin{itemize}
+        \item Two identical cores, one DRAM: System 2 on one core, System 1 on the other.
+        \item When both stream all the time, the fair rule and a fixed half split predict the same.
+        \item When System 2 runs during part of System 1's window, only the \textbf{fair} rule is close.
+        \vspace{0.6em}
+        \item This rests on one such point and one layer pair.
+        \item A DRAM controller with a fixed split per engine would behave like the split rule.
+    \end{itemize}
+\end{frame}
+
 \begin{frame}{Tile and L2 Checks}
     \begin{figure}
         \centering
