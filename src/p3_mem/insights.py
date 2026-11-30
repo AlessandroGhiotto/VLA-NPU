@@ -4,7 +4,8 @@
                        64x64 hardware under SCHEME, and M of the stage's largest GEMM (prefill-like vs decode-like)
   tensor_map.csv       every L2 candidate (hierarchy.l2_items) and per-model groups: size (MB) and reads per second
   breakeven.json       when 1 MB of L2 pays: in area (reads/s during the System-1 run) and in power (average reads/s),
-                       from configs/p2/energy.json; the largest L2 of the sweep; the ridge of the 64x64 edge NPU
+                       from configs/p2/energy.json; the largest L2 of the sweep; the ridge of the 64x64 edge NPU;
+                       the range of System 1's duty T_S1 / P1 in the least-area designs (needs designs.csv)
 """
 import csv
 import json
@@ -78,12 +79,25 @@ def breakeven():
     en = dse.EN
     mb_gbs = en["sram_mm2_per_mb"] / en["dram_phy_mm2_per_12_8_gbs"] * 12.8
     saved_j_per_byte = (en["dram_pj_per_byte"] - en["l2_pj_per_byte"]) * 1e-12
+    mb = 2**20                                       # bytes per MB of L2 (hierarchy.py sizes the L2 in 2**20 B)
     return {"area_mb_equiv_gbs": mb_gbs,
-            "area_reads_per_s_run": mb_gbs * 1e3,
-            # leakage of 1 MB of L2 over the DRAM energy saved by reading 1e6 bytes from it instead
-            "power_reads_per_s": en["leakage_w_per_mm2"] * en["sram_mm2_per_mb"] / (1e6 * saved_j_per_byte),
+            # reads per second of a pinned MB that move as many bytes as mb_gbs of DRAM bandwidth
+            "area_reads_per_s_run": mb_gbs * 1e9 / mb,
+            # leakage of 1 MB of L2 over the DRAM energy saved by reading its bytes from it instead
+            "power_reads_per_s": en["leakage_w_per_mm2"] * en["sram_mm2_per_mb"] / (mb * saved_j_per_byte),
             "l2_max_mb": max(DM.L2_GRID),
             "ridge_macs_per_byte": RIDGE_LANES * RIDGE_LANES / RIDGE_GBS}
+
+
+def s1_duty_range(designs="designs.csv"):
+    """(min, max) of T_S1 / P1 over the feasible least-area designs at level checked without workload options, each
+    row divided by the period of its own operating point (dse_quant.operating_points)."""
+    import dse_quant as DQ
+    p1 = {(m["name"], point): RT.s1_period(mp) for m in RT.MODELS.values() for point, mp in DQ.operating_points(m)}
+    with (OUT / designs).open() as f:
+        d = [float(r["s1_ms"]) / 1e3 / p1[(r["model"], r["point"])] for r in csv.DictReader(f)
+             if r["feasible"] == "True" and r["level"] == "checked" and not r["options"]]
+    return min(d), max(d)
 
 
 def _write(name, rows):
@@ -100,7 +114,9 @@ def main():
     for r in rows:
         r["mb"], r["reads_per_s"] = round(r["mb"], 6), round(r["reads_per_s"], 4)
     _write("tensor_map.csv", rows)
-    (OUT / "breakeven.json").write_text(json.dumps(breakeven(), indent=1) + "\n")
+    lo, hi = s1_duty_range()
+    (OUT / "breakeven.json").write_text(json.dumps({**breakeven(), "s1_duty_min": lo, "s1_duty_max": hi}, indent=1)
+                                        + "\n")
     for r in _read_back():
         print(r)
 

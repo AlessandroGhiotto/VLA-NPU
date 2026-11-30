@@ -163,7 +163,7 @@
 % =================================================
 \section{What the Results Say}
 % =================================================
-\begin{frame}{System 2 Is Like Prefill, System 1 Is Not Like Decode}
+\begin{frame}{System 2's Prefix Is Prefill, System 1 Is Not Decode}
     \begin{center}
     \includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{p3b/mem_intensity.pdf}
     \end{center}
@@ -180,7 +180,7 @@
         \item 1~MB of L2 costs the area of 9.6~GB/s of DRAM interface.
         \vspace{0.6em}
         \item System 1 re-reads the expert's weights at every denoising step, about 10 times per run: too few reads for hundreds of MB.
-        \item LLM decode re-reads its weights at every token; LLM servers raise the rows per pass by batching requests, not with a cache.
+        \item LLM decode re-reads its weights at every token; LLM servers raise the rows per pass by batching requests, not with an on-chip weight cache.
     \end{itemize}
 \end{frame}
 
@@ -198,8 +198,8 @@
     \includegraphics[width=\textwidth,height=0.6\textheight,keepaspectratio]{p3b/mem_objective.pdf}
     \end{center}
     \begin{itemize}
-        \item Least power: slower clocks, larger arrays, W4A16. Power $-17\%$, area $\times1.64$ (median).
-        \item An L2 appears in GR00T and RoboDual, but gives only 1--5\% of the saving.
+        \item Least power: slower clocks, larger arrays, more W4A16. Power $-17\%$, area $\times1.64$ (median).
+        \item An L2 appears only in GR00T and RoboDual: about a tenth of GR00T's saving, up to all of RoboDual's small one.
     \end{itemize}
 \end{frame}
 
@@ -236,7 +236,7 @@
               $\to$ $128\times128$ engine, 4~MB, the chip's 204.8~GB/s set by System 1 (rules 1, 2).
         \item System 2: 800~ms available. $\to$ $64\times64$ engine, 2~MB (rule 2).
         \item One chip: System 1 92~ms, System 2 685~ms with sharing; one DRAM interface, 9.6 of 17.0~mm$^2$ (rules 1, 3).
-        \item No L2: the expert has 412~MB and is read 20 times per second (rule 4).
+        \item No L2: the expert has 412~MB, read 100 times per second here (rule 4).
         \item adaRMS table: same area, power from 4.83 to 4.45~W at level all (rule 6).
         \item Least power instead: System-2 engine $128\times128$, 16~MB at 0.5~GHz; 25.7~mm$^2$, 4.16 instead of 4.69~W (rule 7).
     \end{itemize}
@@ -248,7 +248,7 @@
         \item Data movement sets the chip: the DRAM interface is half the area, and an L2 rarely replaces it.
         \item System 1 sits between prefill and decode: its weights are re-read too rarely for a cache, too often to ignore.
         \vspace{0.6em}
-        \item Limits: prefetch, on-chip int32 and one buffer per operand are analytical; the sharing rule rests on one simulated point; the two engines are sized separately, but PyTorchSim checks only identical ones; power rests on rough energy constants.
+        \item Limits: prefetch, on-chip int32 and one buffer per operand are analytical; the sharing rule rests on one simulated point; the two engines are sized separately, but PyTorchSim checks only identical ones; area and power rest on assumed constants (DRAM interface, SRAM, energy).
         \item Next: a simulator check of engines of different sizes (patch PyTorchSim), layer fusion.
     \end{itemize}
 \end{frame}
@@ -537,10 +537,10 @@
 
 \begin{frame}{L2 and Power: Numbers}
     \begin{itemize}
-        \item Area: 1~MB of L2 (0.45~mm$^2$) = 9.6~GB/s of DRAM interface (0.6~mm$^2$ per 12.8~GB/s). A pinned MB pays if read about 9,600 times per second while System 1 runs.
-        \item Power: 1~MB leaks 4.5~mW (0.01~W/mm$^2$) and saves 29~pJ per byte read (32~pJ DRAM, 3~pJ L2). It pays if read about 155 times per second on average.
+        \item Area: 1~MB of L2 (0.45~mm$^2$) = 9.6~GB/s of DRAM interface (0.6~mm$^2$ per 12.8~GB/s). A pinned MB pays if read about 9,200 times per second while System 1 runs.
+        \item Power: 1~MB leaks 4.5~mW (0.01~W/mm$^2$) and saves 29~pJ per byte read (32~pJ DRAM, 3~pJ L2). It pays if read about 150 times per second on average.
         \item Least power, level checked: L2 in 35 of 105 designs (every GR00T design, 1~MB; every RoboDual design, 16~MB), against 3 for least area.
-        \item L2 forced to zero: power up about 0.02~W (1\%) for GR00T and 0.1~W (1.5--5\%) for RoboDual.
+        \item L2 forced to zero: power up about 0.02~W for GR00T (saving 0.12--0.79~W) and 0.1~W for RoboDual (saving 0.09--0.79~W).
         \item DRAM interface share of chip area, least-area designs: median 56\% (quartiles 47\% and 62\%).
         \item \texttt{results/p3\_mem/\{objective,tensor\_map,stage\_intensity\}.csv}, \texttt{breakeven.json}.
     \end{itemize}

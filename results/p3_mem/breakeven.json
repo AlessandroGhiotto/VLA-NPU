@@ -1,7 +1,9 @@
 {
  "area_mb_equiv_gbs": 9.600000000000001,
- "area_reads_per_s_run": 9600.000000000002,
- "power_reads_per_s": 155.17241379310346,
+ "area_reads_per_s_run": 9155.273437500002,
+ "power_reads_per_s": 147.9839456492457,
  "l2_max_mb": 32,
- "ridge_macs_per_byte": 80.0
+ "ridge_macs_per_byte": 80.0,
+ "s1_duty_min": 0.26143,
+ "s1_duty_max": 0.9994574999999999
 }

@@ -23,8 +23,9 @@ class Breakeven(unittest.TestCase):
     def test_breakeven_values(self):
         b = IN.breakeven()
         self.assertAlmostEqual(b["area_mb_equiv_gbs"], 9.6, places=6)
-        self.assertAlmostEqual(b["area_reads_per_s_run"], 9600, places=3)
-        self.assertLess(abs(b["power_reads_per_s"] - 155.17), 1)
+        # L2 sizes are in 2**20 bytes per MB (hierarchy.py): 9.6e9 / 2**20 and 4.5 mW / (2**20 B x 29 pJ)
+        self.assertAlmostEqual(b["area_reads_per_s_run"], 9.6e9 / 2**20, places=3)
+        self.assertLess(abs(b["power_reads_per_s"] - 147.98), 0.1)
         self.assertEqual(b["ridge_macs_per_byte"], 80.0)
         self.assertEqual(b["l2_max_mb"], 32)
 
@@ -36,6 +37,13 @@ class Breakeven(unittest.TestCase):
             self.assertAlmostEqual(IN.breakeven()["power_reads_per_s"], base / 2, places=6)
         finally:
             dse.EN["leakage_w_per_mm2"] = old
+
+
+class Duty(unittest.TestCase):
+    def test_s1_duty_uses_each_points_period(self):
+        lo, hi = IN.s1_duty_range()
+        self.assertGreater(lo, 0.2)      # with the default P1 for every point the minimum was a wrong 0.07
+        self.assertLessEqual(hi, 1.0 + 1e-9)
 
 
 class Intensity(unittest.TestCase):

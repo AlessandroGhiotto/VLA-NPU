@@ -242,17 +242,8 @@ def fig_intensity():
 def fig_tensor_map():
     rows = [r for r in rd("tensor_map.csv") if r["model"] != "ticvla_lean"]
     be = breakeven()
-    period = {m: None for m in KEY_SHORT}
-    duty = []
-    import sys as _s
-    _s.path.insert(0, str(S.REPO / "src" / "p2_dse"))
-    import realtime as RT
-    p1 = {m["name"]: RT.s1_period(m) for m in RT.MODELS.values()}
-    for r in rd("designs.csv"):
-        if r["feasible"] == "True" and r["level"] == "checked" and not r["options"]:
-            duty.append(float(r["s1_ms"]) / 1e3 / p1[r["model"]])
     fig, ax = plt.subplots(figsize=(10, 5.6))
-    lo = be["area_reads_per_s_run"] * min(duty)
+    lo = be["area_reads_per_s_run"] * be["s1_duty_min"]
     ax.axhspan(lo, be["area_reads_per_s_run"], color=GREY, alpha=0.15, lw=0)
     ax.text(2e-4, be["area_reads_per_s_run"] * 0.8, "L2 pays for area above this band\n(the band: how long System 1 "
             "runs per period)", fontsize=9, va="top")
