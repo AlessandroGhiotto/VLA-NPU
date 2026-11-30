@@ -269,8 +269,8 @@
         \item Share the DRAM on demand between the engines; a fixed half split wastes bandwidth when System 2 is idle.
         \item An L2 pays off only when it replaces DRAM bandwidth; pin the System-2 output (interface) first, then System-1 weights read many times per period.
         \vspace{0.4em}
-        \item Limits: prefetch and on-chip int32 are analytical; the sharing rule rests on one simulated point; PyTorchSim checks only identical engines.
-        \item Next: engines of different sizes, layer fusion.
+        \item Limits: prefetch and on-chip int32 are analytical; the sharing rule rests on one simulated point; the two engines are sized separately, but PyTorchSim checks only identical ones.
+        \item Next: a simulator check of engines of different sizes (patch PyTorchSim), layer fusion.
     \end{itemize}
 \end{frame}
 
