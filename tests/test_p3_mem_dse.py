@@ -161,5 +161,31 @@ class Levels(unittest.TestCase):
                 self.assertEqual(r["contention_rule"], "")
 
 
+
+class PowerObjective(unittest.TestCase):
+    """objective="power": the same points are feasible, the power is never higher and the area never lower than
+    the least-area design's, at every level and kind (part 3a's two NPUs at level off included)."""
+
+    def check(self, space, by_area):
+        by_power = _no_margin(lambda: DM.best_designs(space, objective="power"))
+        pw = {(key(r), r["level"], r["options"]): r for r in by_power}
+        self.assertEqual(len(pw), len(by_area))
+        for r in by_area:
+            q = pw[(key(r), r["level"], r["options"])]
+            self.assertEqual(q["feasible"], r["feasible"], key(r))
+            if r["feasible"]:
+                self.assertLessEqual(q["power_w"], r["power_w"] + 0.01, key(r))
+                self.assertGreaterEqual(q["area_mm2"], r["area_mm2"] - 0.01, key(r))
+        return by_power
+
+    def test_off(self):
+        self.check(*OFF())
+
+    def test_checked_all(self):
+        space, designs = FULL()
+        by_power = self.check(space, designs)
+        table = DM.objective_table(designs, by_power)
+        self.assertEqual(len(table), sum(1 for r in designs if not r["options"]))
+
 if __name__ == "__main__":
     unittest.main()

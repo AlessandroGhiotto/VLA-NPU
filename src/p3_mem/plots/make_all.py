@@ -4,6 +4,10 @@
   mem_l2          least feasible area with the L2 size fixed, per model and design kind (l2_curve.csv)
   mem_contention  slowdown of the two engines on one chip (model) and the two-core PyTorchSim check
   mem_checks      PyTorchSim checks: per-tile error of the old and the new model; L2 block cycles
+  mem_intensity   MACs per DRAM byte of one pass of every stage, against the ridge of the 64x64 edge NPU
+  mem_tensor_map  L2 candidates by size and reads per second, with the largest L2 and the break-even rates
+  mem_objective   least-area against least-power design per point (level checked), L2 marked
+stage_intensity.csv, tensor_map.csv and breakeven.json are written by src/p3_mem/insights.py.
 l2_curve.csv is written by src/p3_mem/l2_curve.py (runs the dse_mem sweep, about 2 min).
 """
 import csv
@@ -183,6 +187,130 @@ def fig_checks():
     save(fig, "mem_checks")
 
 
+KEY_SHORT = {"smolvla": "SmolVLA", "groot": "GR00T", "pi05": "π0.5", "robodual": "RoboDual", "ticvla": "TIC-VLA",
+             "ticvla_lean": "TIC-VLA lean"}
+NAME_SHORT = {m: short for m, _, short in MAIN}
+MODEL_COL = {"SmolVLA": BLUE, "GR00T": ORANGE, "π0.5": GREEN, "RoboDual": "#8a63c2", "TIC-VLA": YELLOW,
+             "TIC-VLA lean": GREY}
+S2_COL, S1_COL = "#2a78d6", "#eda100"
+
+
+def breakeven():
+    import json
+    return json.loads((D / "breakeven.json").read_text())
+
+
+def fig_intensity():
+    rows = [r for r in rd("stage_intensity.csv") if r["model"] != "ticvla_lean"]
+    be = breakeven()
+    fig, ax = plt.subplots(figsize=(14, 4.8))
+    x, ticks, labels, groups = 0, [], [], []
+    for key in KEY_SHORT:
+        rs = [r for r in rows if r["model"] == key]
+        if not rs:
+            continue
+        x0 = x
+        for r in rs:
+            v = float(r["macs_per_byte"])
+            dec = r["decode"] == "True"
+            ax.bar(x, v, 0.8, color=S2_COL if r["system"] == "S2" else S1_COL, hatch="//" if dec else None,
+                   edgecolor="white" if not dec else S.INK, linewidth=0.6)
+            ax.text(x, v * 1.12, f"M={r['m_rows']}", ha="center", va="bottom", fontsize=7.5, color=S.INK)
+            ticks.append(x)
+            labels.append(r["stage"].replace("gen_", "").replace("spec_", "").replace("policy_encode", "pol. enc."))
+            x += 1
+        groups.append(((x0 + x - 1) / 2, KEY_SHORT[key]))
+        x += 0.8
+    ax.set_yscale("log")
+    ax.set_ylim(0.5, 3000)
+    ax.axhline(be["ridge_macs_per_byte"], color=S.INK, lw=1, ls="--")
+    ax.text(x - 0.6, be["ridge_macs_per_byte"] * 1.1, "64×64 NPU, 51.2 GB/s: compute-bound above",
+            ha="right", va="bottom", fontsize=9)
+    ax.set_xticks(ticks, labels, rotation=40, ha="right", fontsize=9)
+    for gx, name in groups:
+        ax.text(gx, 330, name, ha="center", fontsize=10, fontweight="bold")
+    ax.set_ylabel("MACs per DRAM byte (one pass)")
+    ax.set_xlim(-0.7, x - 0.5)
+    from matplotlib.patches import Patch
+    ax.legend(handles=[Patch(color=S2_COL, label="System 2"), Patch(color=S1_COL, label="System 1"),
+                       Patch(facecolor="white", edgecolor=S.INK, hatch="//", label="token-by-token decode")],
+              fontsize=9, loc="upper left", ncol=3, frameon=False)
+    fig.tight_layout()
+    save(fig, "mem_intensity")
+
+
+def fig_tensor_map():
+    rows = [r for r in rd("tensor_map.csv") if r["model"] != "ticvla_lean"]
+    be = breakeven()
+    fig, ax = plt.subplots(figsize=(10, 5.6))
+    lo = be["area_reads_per_s_run"] * be["s1_duty_min"]
+    ax.axhspan(lo, be["area_reads_per_s_run"], color=GREY, alpha=0.15, lw=0)
+    ax.text(2e-4, be["area_reads_per_s_run"] * 0.8, "L2 pays for area above this band\n(the band: how long System 1 "
+            "runs per period)", fontsize=9, va="top")
+    ax.axhline(be["power_reads_per_s"], color=ORANGE, lw=1.2, ls="--")
+    ax.text(2e-4, be["power_reads_per_s"] * 1.12, "L2 pays for power above", fontsize=9, color=ORANGE)
+    ax.axvline(be["l2_max_mb"], color=S.INK, lw=1, ls=":")
+    ax.text(be["l2_max_mb"] * 1.1, 0.12, "largest L2\nin the sweep", fontsize=9)
+    marks = {("S1", "weights"): ("o", "S1 weights"), ("S2", "weights"): ("s", "S2 weights"),
+             ("S1", "S2->S1 data"): ("^", "S2 → S1 data")}
+    for key, short in KEY_SHORT.items():
+        if key == "ticvla_lean":
+            continue
+        col = MODEL_COL[short]
+        it = [r for r in rows if r["model"] == key and r["group"] == "False" and float(r["reads_per_s"]) > 0]
+        ax.scatter([float(r["mb"]) for r in it], [float(r["reads_per_s"]) for r in it], s=6, color=col, alpha=0.25,
+                   lw=0)
+        for r in rows:
+            if r["model"] == key and r["group"] == "True" and float(r["reads_per_s"]) > 0:
+                m, _ = marks[(r["system"], r["kind"])]
+                ax.scatter(float(r["mb"]), float(r["reads_per_s"]), s=90, marker=m, color=col, edgecolor=S.INK,
+                           lw=0.6, zorder=3)
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xlim(1e-4, 3e4)
+    ax.set_ylim(0.1, 2e4)
+    ax.set_xlabel("size (MB)")
+    ax.set_ylabel("reads per second (average)")
+    from matplotlib.lines import Line2D
+    h1 = [Line2D([], [], ls="", marker="o", color=MODEL_COL[s], label=s) for s in KEY_SHORT.values()
+          if s != "TIC-VLA lean"]
+    h2 = [Line2D([], [], ls="", marker=m, color="white", markeredgecolor=S.INK, label=l) for m, l in marks.values()]
+    h2.append(Line2D([], [], ls="", marker="o", markersize=3, color=GREY, alpha=0.5, label="single tensor"))
+    l1 = ax.legend(handles=h1, fontsize=9, loc="upper right", title="model", title_fontsize=9)
+    ax.add_artist(l1)
+    ax.legend(handles=h2, fontsize=9, loc="lower left", title="whole group", title_fontsize=9)
+    fig.tight_layout()
+    save(fig, "mem_tensor_map")
+
+
+def fig_objective():
+    rows = [r for r in rd("objective.csv") if r["level"] == "checked" and r["area_obj_area_mm2"]]
+    fig, ax = plt.subplots(figsize=(9, 5.6))
+    for r in rows:
+        short = NAME_SHORT.get(r["model"], r["model"])
+        col = MODEL_COL.get(short, GREY)
+        xa, ya = float(r["area_obj_area_mm2"]), float(r["area_obj_power_w"])
+        xp, yp = float(r["power_obj_area_mm2"]), float(r["power_obj_power_w"])
+        ax.plot([xa, xp], [ya, yp], color=GREY, lw=0.6, alpha=0.6, zorder=1)
+        ax.scatter(xa, ya, s=28, facecolor="white", edgecolor=col, lw=1.2, zorder=2)
+        l2 = r["power_obj_l2_mb"] not in ("", "0")
+        ax.scatter(xp, yp, s=40 if l2 else 28, marker="o" if l2 else "s", color=col if l2 else "white",
+                   edgecolor=col, lw=1.2, zorder=3)
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xlabel("chip area (mm²)")
+    ax.set_ylabel("average power (W)")
+    from matplotlib.lines import Line2D
+    h = [Line2D([], [], ls="", marker="o", color=MODEL_COL[s], label=s) for s in MODEL_COL]
+    h += [Line2D([], [], ls="", marker="o", markerfacecolor="white", markeredgecolor=S.INK, label="least area"),
+          Line2D([], [], ls="", marker="s", markerfacecolor="white", markeredgecolor=S.INK,
+                 label="least power, no L2"),
+          Line2D([], [], ls="", marker="o", color=S.INK, label="least power, with L2")]
+    ax.legend(handles=h, fontsize=9, loc="upper left", ncol=2)
+    fig.tight_layout()
+    save(fig, "mem_objective")
+
+
 if __name__ == "__main__":
-    for f in (fig_ablation, fig_l2, fig_contention, fig_checks):
+    for f in (fig_ablation, fig_l2, fig_contention, fig_checks, fig_intensity, fig_tensor_map, fig_objective):
         f()

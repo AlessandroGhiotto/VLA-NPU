@@ -493,8 +493,11 @@ def _pareto(V):
     return idx[~dom]
 
 
-def _bundle_designs(space, key, opts, level, margin, l2_only=None):
-    """l2_only: restrict the L2 size to this value (MB) in both design kinds (used by l2_curve.py); None = the sweep."""
+def _bundle_designs(space, key, opts, level, margin, l2_only=None, objective="area"):
+    """l2_only: restrict the L2 size to this value (MB) in both design kinds (used by l2_curve.py); None = the sweep.
+    objective: "area" = least area, then least average power (the main selection); "power" = least average power,
+    then least area."""
+    assert objective in ("area", "power"), objective
     b = space.bundles[(key, opts, level)]
     hws = b["hws"]
     Hn, L = len(hws), (1 if level == "off" else len(L2_GRID))
@@ -539,8 +542,13 @@ def _bundle_designs(space, key, opts, level, margin, l2_only=None):
                 return None
             a = np.where(ok, ARg, np.inf)
             pw_all = GE2 * 1e-3 / p2 + GE1 * 1e-3 / P1 + LEAK * ARg
-            pw = np.where(a == a.min(), pw_all, np.inf)
-            h, i, j, li, bi, f2, f1 = np.unravel_index(np.argmin(pw), pw.shape)
+            if objective == "power":
+                pwo = np.where(ok, pw_all, np.inf)
+                pw = np.where(pwo == pwo.min(), pwo, np.inf)
+                h, i, j, li, bi, f2, f1 = np.unravel_index(np.argmin(np.where(pw < np.inf, a, np.inf)), pw.shape)
+            else:
+                pw = np.where(a == a.min(), pw_all, np.inf)
+                h, i, j, li, bi, f2, f1 = np.unravel_index(np.argmin(pw), pw.shape)
             same = np.diagonal(ok[h, i, j, li, bi])
             pw1 = np.diagonal(pw_all[h, i, j, li, bi])
             N, spad, pol = hws[h]
@@ -574,13 +582,23 @@ def _bundle_designs(space, key, opts, level, margin, l2_only=None):
             ok2, ok1 = t2 <= k * P1, t1 <= D1
             if not ok2.any() or not ok1.any():
                 return None
-            s2i = np.flatnonzero((ok2 & (ar <= ar[ok2].min() + 1e-9)).ravel())
-            s1i = np.flatnonzero((ok1 & (ar <= ar[ok1].min() + 1e-9)).ravel())
             arf, e2f, e1f = ar.ravel(), e2.ravel(), e1.ravel()
+            if objective == "power":
+                # the two NPUs are independent: each one's least power (its energy rate plus its leakage)
+                q2 = np.where(ok2.ravel(), e2f * 1e-3 / p2 + LEAK * arf, np.inf)
+                q1 = np.where(ok1.ravel(), e1f * 1e-3 / P1 + LEAK * arf, np.inf)
+                s2i = np.flatnonzero(q2 <= q2.min() * (1 + 1e-12))
+                s1i = np.flatnonzero(q1 <= q1.min() * (1 + 1e-12))
+            else:
+                s2i = np.flatnonzero((ok2 & (ar <= ar[ok2].min() + 1e-9)).ravel())
+                s1i = np.flatnonzero((ok1 & (ar <= ar[ok1].min() + 1e-9)).ravel())
             a = arf[s2i][:, None] + arf[s1i][None, :]
             pw = e2f[s2i][:, None] * 1e-3 / p2 + e1f[s1i][None, :] * 1e-3 / P1 + LEAK * a
-            pw = np.where(a <= a.min() + 1e-9, pw, np.inf)
-            i, j = np.unravel_index(np.argmin(pw), pw.shape)
+            if objective == "power":
+                i, j = np.unravel_index(np.argmin(np.where(pw <= pw.min() * (1 + 1e-12), a, np.inf)), pw.shape)
+            else:
+                pw = np.where(a <= a.min() + 1e-9, pw, np.inf)
+                i, j = np.unravel_index(np.argmin(pw), pw.shape)
             h2, a2, b2, f2 = np.unravel_index(s2i[i], t2.shape)
             h1, a1, b1, f1 = np.unravel_index(s1i[j], t1.shape)
             (N2, sp2, pol2), (N1, sp1, pol1) = hws[h2], hws[h1]
@@ -617,16 +635,27 @@ def _bundle_designs(space, key, opts, level, margin, l2_only=None):
                     continue
                 area = np.round(A2 + A1 + phy_mm2(bw) + l2 * H.EN["sram_mm2_per_mb"], 3)
                 a = np.where(ok, area, np.inf)
-                amin = a.min()
-                if best is not None and amin > best[0]:
-                    continue
-                pw = np.where(a == amin, e2 * 1e-3 / p2 + e1 * 1e-3 / P1 + LEAK * area, np.inf)
-                x, y = np.unravel_index(np.argmin(pw), pw.shape)
-                cand = (amin, float(pw[x, y]))
+                pw_all = np.where(ok, e2 * 1e-3 / p2 + e1 * 1e-3 / P1 + LEAK * area, np.inf)
+                if objective == "power":
+                    # least power lies on the fronts: power grows with engine area and energy, both front axes
+                    pmin = pw_all.min()
+                    if best is not None and pmin > best[0]:
+                        continue
+                    x, y = np.unravel_index(np.argmin(np.where(pw_all == pmin, a, np.inf)), a.shape)
+                    cand = (float(pmin), float(a[x, y]))
+                else:
+                    amin = a.min()
+                    if best is not None and amin > best[0]:
+                        continue
+                    pw = np.where(a == amin, pw_all, np.inf)
+                    x, y = np.unravel_index(np.argmin(pw), pw.shape)
+                    cand = (amin, float(pw[x, y]))
                 if best is None or cand < best[:2]:
                     best = cand + ((bi, li, i, j, c2[0][x], c1[0][y], float(t2s[x, y]), float(t1s[x, y])),)
             if best is None:
                 return None
+            if objective == "power":
+                best = (best[1], best[0], best[2])
             bi, li, i, j, (h2, f2), (h1, f1), t2s, t1s = best[2]
             (N2, sp2, pol2), (N1, sp1, pol1) = hws[h2], hws[h1]
             s2, s1, bw, l2 = SCHEMES4[i], SCHEMES4[j], BWS[bi], l2s[li]
@@ -687,15 +716,15 @@ def _bundle_designs(space, key, opts, level, margin, l2_only=None):
     return out
 
 
-def best_designs(space, l2_only=None, keys=None, levels=None):
-    """Least-area feasible designs per (model, options, level) x operating point x k x kind. l2_only / keys / levels
-    restrict the L2 size, the models and the levels."""
+def best_designs(space, l2_only=None, keys=None, levels=None, objective="area"):
+    """Least-area (objective "area") or least-power ("power") feasible designs per (model, options, level) x
+    operating point x k x kind. l2_only / keys / levels restrict the L2 size, the models and the levels."""
     margin = float(os.environ.get("DSE_TIME_MARGIN", 1))
     out = []
     for key, opts, level in space.bundles:
         if (keys is not None and key not in keys) or (levels is not None and level not in levels):
             continue
-        out += _bundle_designs(space, key, opts, level, margin, l2_only)
+        out += _bundle_designs(space, key, opts, level, margin, l2_only, objective)
     return out
 
 
@@ -726,6 +755,32 @@ def ablation(designs):
     return [{c: r.get(c, "") for c in cols} for r in rows.values()]
 
 
+def objective_table(by_area, by_power):
+    """One row per main (no workload option) model, point, k, kind and level: the least-area design and the
+    least-power design side by side (area, power, L2, DRAM bandwidth, schemes, clocks)."""
+    def key(d):
+        return (d["model"], d["point"], d["k"], d["design"], d["level"])
+    pw = {key(d): d for d in by_power if not d["options"]}
+    out = []
+    for d in by_area:
+        if d["options"]:
+            continue
+        q = pw[key(d)]
+        r = {"model": d["model"], "point": d["point"], "k": d["k"], "design": d["design"], "level": d["level"],
+             "budget_ms": d["budget_ms"]}
+        for tag, x in (("area_obj", d), ("power_obj", q)):
+            ok = x["feasible"]
+            sch = "" if not ok else (x["s2_scheme"] if x["s2_scheme"] == x["s1_scheme"]
+                                     else f"{x['s2_scheme']} / {x['s1_scheme']}")
+            r.update({f"{tag}_area_mm2": x["area_mm2"] if ok else "", f"{tag}_power_w": x["power_w"] if ok else "",
+                      f"{tag}_l2_mb": x["l2_mb"] if ok else "", f"{tag}_bw_gbs": x["bw_gbs"] if ok else "",
+                      f"{tag}_schemes": sch if ok else "",
+                      f"{tag}_clocks_ghz": f"{x['s2_clock_ghz']}/{x['s1_clock_ghz']}" if ok else "",
+                      f"{tag}_engines": f"{x['s2_engine']} | {x['s1_engine']}" if ok else ""})
+        out.append(r)
+    return out
+
+
 def write(name, rows):
     OUT.mkdir(parents=True, exist_ok=True)
     it = iter(rows)
@@ -753,6 +808,12 @@ def main():
     write("designs.csv", designs)
     abl = ablation(designs)
     write("ablation.csv", abl)
+    t1 = time.time()
+    designs_pw = best_designs(space, objective="power")
+    print(f"  designs (least power): {time.time() - t1:.0f} s", flush=True)
+    write("designs_power.csv", designs_pw)
+    obj = objective_table(designs, designs_pw)
+    write("objective.csv", obj)
     t2 = time.time()
     write("space.csv", space)
     print(f"  space.csv: {time.time() - t2:.0f} s", flush=True)
@@ -771,6 +832,12 @@ def main():
         if d["options"] and d["k"] in shown:
             a = f"{d['area_mm2']:7.2f}" if d["feasible"] else "    inf"
             print(f"{d['model']:17.17s} {d['point']:24.24s} {d['k']:2d} {d['design']:34s} {a}  {d['options']}")
+    print("\nleast area against least power (main rows, feasible): designs with an L2")
+    for lv in ("checked", "all"):
+        rows = [r for r in obj if r["level"] == lv and r["area_obj_area_mm2"] != ""]
+        na = sum(1 for r in rows if r["area_obj_l2_mb"] not in ("", 0))
+        npw = sum(1 for r in rows if r["power_obj_l2_mb"] not in ("", 0))
+        print(f"  {lv:8s} {len(rows)} designs: L2 in {na} (least area), {npw} (least power)")
     print(f"\ntotal {time.time() - t0:.0f} s")
 
 
