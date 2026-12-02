@@ -68,3 +68,8 @@ reports/
 skills-lock.json
 results/p3_quant/space.csv
 results/p3_mem/space.csv
+
+# bounded part-3b sweeps: the full space is large
+results/p3_mem_*/space.csv
+# professor feedback: kept locally, not on GitHub
+feedbacks/

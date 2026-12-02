@@ -239,16 +239,52 @@ def fig_intensity():
     save(fig, "mem_intensity")
 
 
-def fig_tensor_map():
+def fig_intensity_main():
+    """Deck version of fig_intensity: per model, MACs per DRAM byte of one pass of System 2's non-decode stages,
+    of System 1, and of the token-by-token decode stages (sum of MACs over sum of bytes)."""
+    rows = [r for r in rd("stage_intensity.csv") if r["model"] != "ticvla_lean"]
+    be = breakeven()
+    cats = [("System 2", lambda r: r["system"] == "S2" and r["decode"] == "False", S2_COL, None),
+            ("System 1", lambda r: r["system"] == "S1", S1_COL, None),
+            ("LLM-style decode (in System 2)", lambda r: r["decode"] == "True", "white", "//")]
+    fig, ax = plt.subplots(figsize=(8, 3.6))
+    names = [k for k in KEY_SHORT if k != "ticvla_lean"]
+    w = 0.26
+    for ci, (lab, f, col, hatch) in enumerate(cats):
+        for mi, key in enumerate(names):
+            rs = [r for r in rows if r["model"] == key and f(r)]
+            if not rs:
+                continue
+            v = sum(float(r["macs"]) for r in rs) / sum(float(r["dram_bytes"]) for r in rs)
+            ax.bar(mi + (ci - 1) * w, v, w, color=col, hatch=hatch, edgecolor=S.INK if hatch else "white",
+                   linewidth=0.6, label=lab if mi == 0 or (hatch and key == "robodual") else None)
+    ax.set_yscale("log")
+    ax.set_ylim(0.5, 400)
+    ax.axhline(be["ridge_macs_per_byte"], color=S.INK, lw=1, ls="--")
+    ax.text(len(names) - 0.5, be["ridge_macs_per_byte"] * 1.15, "above: compute sets the time (64×64, 51.2 GB/s)",
+            ha="right", va="bottom", fontsize=9)
+    ax.set_xticks(range(len(names)), [KEY_SHORT[k] for k in names], fontsize=10)
+    ax.set_ylabel("MACs per DRAM byte")
+    h, l = ax.get_legend_handles_labels()
+    seen = {}
+    for hh, ll in zip(h, l):
+        seen.setdefault(ll, hh)
+    ax.legend(seen.values(), seen.keys(), fontsize=9, loc="upper left", ncol=3, frameon=False)
+    fig.tight_layout()
+    save(fig, "mem_intensity_main")
+
+
+def fig_tensor_map(singles=True, name="mem_tensor_map"):
     rows = [r for r in rd("tensor_map.csv") if r["model"] != "ticvla_lean"]
     be = breakeven()
-    fig, ax = plt.subplots(figsize=(10, 5.6))
+    fig, ax = plt.subplots(figsize=(10, 5.6) if singles else (7.2, 4.2))
     lo = be["area_reads_per_s_run"] * be["s1_duty_min"]
     ax.axhspan(lo, be["area_reads_per_s_run"], color=GREY, alpha=0.15, lw=0)
-    ax.text(2e-4, be["area_reads_per_s_run"] * 0.8, "L2 pays for area above this band\n(the band: how long System 1 "
+    x0 = 2e-4 if singles else 4e-2
+    ax.text(x0, be["area_reads_per_s_run"] * 0.8, "L2 pays for area above this band\n(the band: how long System 1 "
             "runs per period)", fontsize=9, va="top")
     ax.axhline(be["power_reads_per_s"], color=ORANGE, lw=1.2, ls="--")
-    ax.text(2e-4, be["power_reads_per_s"] * 1.12, "L2 pays for power above", fontsize=9, color=ORANGE)
+    ax.text(x0, be["power_reads_per_s"] * 1.12, "L2 pays for power above", fontsize=9, color=ORANGE)
     ax.axvline(be["l2_max_mb"], color=S.INK, lw=1, ls=":")
     ax.text(be["l2_max_mb"] * 1.1, 0.12, "largest L2\nin the sweep", fontsize=9)
     marks = {("S1", "weights"): ("o", "S1 weights"), ("S2", "weights"): ("s", "S2 weights"),
@@ -258,8 +294,9 @@ def fig_tensor_map():
             continue
         col = MODEL_COL[short]
         it = [r for r in rows if r["model"] == key and r["group"] == "False" and float(r["reads_per_s"]) > 0]
-        ax.scatter([float(r["mb"]) for r in it], [float(r["reads_per_s"]) for r in it], s=6, color=col, alpha=0.25,
-                   lw=0)
+        if singles:
+            ax.scatter([float(r["mb"]) for r in it], [float(r["reads_per_s"]) for r in it], s=6, color=col,
+                       alpha=0.25, lw=0)
         for r in rows:
             if r["model"] == key and r["group"] == "True" and float(r["reads_per_s"]) > 0:
                 m, _ = marks[(r["system"], r["kind"])]
@@ -267,7 +304,7 @@ def fig_tensor_map():
                            lw=0.6, zorder=3)
     ax.set_xscale("log")
     ax.set_yscale("log")
-    ax.set_xlim(1e-4, 3e4)
+    ax.set_xlim(1e-4 if singles else 3e-2, 3e4)
     ax.set_ylim(0.1, 2e4)
     ax.set_xlabel("size (MB)")
     ax.set_ylabel("reads per second (average)")
@@ -275,12 +312,13 @@ def fig_tensor_map():
     h1 = [Line2D([], [], ls="", marker="o", color=MODEL_COL[s], label=s) for s in KEY_SHORT.values()
           if s != "TIC-VLA lean"]
     h2 = [Line2D([], [], ls="", marker=m, color="white", markeredgecolor=S.INK, label=l) for m, l in marks.values()]
-    h2.append(Line2D([], [], ls="", marker="o", markersize=3, color=GREY, alpha=0.5, label="single tensor"))
+    if singles:
+        h2.append(Line2D([], [], ls="", marker="o", markersize=3, color=GREY, alpha=0.5, label="single tensor"))
     l1 = ax.legend(handles=h1, fontsize=9, loc="upper right", title="model", title_fontsize=9)
     ax.add_artist(l1)
     ax.legend(handles=h2, fontsize=9, loc="lower left", title="whole group", title_fontsize=9)
     fig.tight_layout()
-    save(fig, "mem_tensor_map")
+    save(fig, name)
 
 
 def fig_objective():
@@ -311,6 +349,42 @@ def fig_objective():
     save(fig, "mem_objective")
 
 
+def fig_objective_main():
+    """Deck version of fig_objective: per model, the least-power design over the least-area one (median and
+    quartiles over the operating points at level checked), area on the left, power on the right."""
+    import statistics as st
+    rows = [r for r in rd("objective.csv") if r["level"] == "checked" and r["area_obj_area_mm2"]
+            and r["power_obj_area_mm2"]]
+    models = [s for s in MODEL_COL if s != "TIC-VLA lean"]
+    data = {}
+    for short in models:
+        rs = [r for r in rows if NAME_SHORT.get(r["model"], r["model"]) == short]
+        data[short] = ([float(r["power_obj_area_mm2"]) / float(r["area_obj_area_mm2"]) for r in rs],
+                       [float(r["power_obj_power_w"]) / float(r["area_obj_power_w"]) for r in rs],
+                       sum(r["power_obj_l2_mb"] not in ("", "0") for r in rs), len(rs))
+    fig, axes = plt.subplots(1, 2, figsize=(8.2, 3.4), sharey=True)
+    y = list(range(len(models)))[::-1]
+    for ax, i, what in ((axes[0], 0, "area"), (axes[1], 1, "power")):
+        for yy, short in zip(y, models):
+            v = sorted(data[short][i])
+            q1, med, q3 = st.quantiles(v, n=4) if len(v) > 1 else (v[0],) * 3
+            ax.barh(yy, med, 0.6, color=MODEL_COL[short])
+            ax.plot([q1, q3], [yy, yy], color=S.INK, lw=1.2)
+            ax.text(med, yy + 0.36, f"×{med:.2f}", ha="center", va="bottom", fontsize=9)
+        ax.axvline(1, color=S.INK, lw=1, ls="--")
+        ax.set_title(f"{what}(P) / {what}(A)", fontsize=12)
+        ax.set_xlim(0, 2.9 if i == 0 else 1.25)
+    axes[0].set_yticks(y, [s + ("\n(L2 in every design)" if data[s][2] == data[s][3] else "") for s in models])
+    axes[0].set_ylim(-0.6, len(models) - 0.2)
+    fig.text(0.99, 0.01, "bar: median over the operating points; line: middle half", ha="right", fontsize=8.5,
+             color=GREY)
+    fig.tight_layout(rect=(0, 0.03, 1, 1))
+    save(fig, "mem_objective_main")
+
+
 if __name__ == "__main__":
-    for f in (fig_ablation, fig_l2, fig_contention, fig_checks, fig_intensity, fig_tensor_map, fig_objective):
+    for f in (fig_ablation, fig_l2, fig_contention, fig_checks, fig_intensity, fig_tensor_map, fig_objective,
+              fig_objective_main):
         f()
+    fig_tensor_map(singles=False, name="mem_tensor_map_main")
+    fig_intensity_main()
