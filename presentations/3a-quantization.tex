@@ -122,7 +122,7 @@
         \item An int8 GEMM sums in int32. The rescale multiplies the sum by $s_x s_w$ and quantizes it again, or keeps it in bf16.
         \item Every tensor has a format: 0.5~B (int4), 1~B (int8), 2~B (bf16), 4~B (int32) per element.
         \item Every conversion is a few vector operations per element: rescale 5, quantize 3, dequantize 2.
-        \item Kernel time as in part 2: the longer of compute time and DRAM time.
+        % \item Kernel time as in part 2: the longer of compute time and DRAM time.
     \end{itemize}
 \end{frame}
 
@@ -237,7 +237,7 @@
             \item Every kernel goes through DRAM, also the int32 output of the vector rescale.
             \item A higher clock costs no area.
         \end{itemize}
-        \item Next (part 3b): mapping and tiling to hide data movement, the memory hierarchy, the link between two NPUs.
+        \item Next (part 3b): the memory hierarchy and data movement.
     \end{itemize}
 \end{frame}
 

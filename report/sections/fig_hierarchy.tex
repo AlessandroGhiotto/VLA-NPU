@@ -30,7 +30,7 @@
     \node[lab, gray!50!black] at (1, 3.7) {shared by\\all engines\\on the chip,\\one PHY};
     \draw[l2] (3.7, -0.85) rectangle (6.7, 7.65);
     \node[font=\normalsize] at (5.2, 7.15) {L2};
-    \node[lab, align=left, anchor=north] at (5.2, 6.4) {\textbf{kept for the whole run}\\(pinned):\\[2pt]$\bullet$ small-expert weights\\$\bullet$ S2 $\to$ S1 data\\$\bullet$ prefix K/V read by\\\phantom{$\bullet$} the denoise steps};
+    \node[lab, align=left, anchor=north] at (5.2, 6.4) {\textbf{kept for the whole run}\\(pinned):\\[2pt]$\bullet$ small-expert weights\\$\bullet$ S2 $\to$ S1 data,\\\phantom{$\bullet$} read by every\\\phantom{$\bullet$} denoising step};
     \node[lab, align=left, anchor=north] at (5.2, 1.0) {\textbf{all other tensors}:\\[2pt]$\bullet$ pass through,\\\phantom{$\bullet$} not kept};
     \draw[both] (2, 3.7) -- (3.7, 3.7) node[lab, midway, above] {all\\tensors};
     % scratchpad regions of one engine

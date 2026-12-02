@@ -82,11 +82,16 @@ import realtime as RT  # noqa: E402
 import stages as ST  # noqa: E402
 from formats import SCHEMES, interface_format  # noqa: E402
 
-OUT = ROOT.parent / "results" / "p3_mem"
+# Optional bounds (part-3 feedback): MEM_BW_MAX (GB/s) and MEM_L2_MAX (MB) cut the grids; MEM_OUT names the results
+# directory (default results/p3_mem, the unbounded sweep).
+OUT = ROOT.parent / "results" / os.environ.get("MEM_OUT", "p3_mem")
 FILL_PARAMS = ROOT.parent / "configs" / "p3" / "cost_params_fill.json"
-ARRAYS, SPAD_KB, BWS, CLOCKS = dse.ARRAYS, dse.SPAD_KB, dse.BWS, dse.CLOCKS
+_BW_MAX = float(os.environ.get("MEM_BW_MAX", "inf"))
+_L2_MAX = float(os.environ.get("MEM_L2_MAX", "inf"))
+ARRAYS, SPAD_KB, CLOCKS = dse.ARRAYS, dse.SPAD_KB, dse.CLOCKS
+BWS = [b for b in dse.BWS if b <= _BW_MAX]
 SCHEMES4 = ("bf16", "W8A8 static attn-int8 rescale-vector", "W8A8 static attn-int8 rescale-array", "W4A16")
-L2_GRID = (0, 1, 2, 4, 8, 16, 32)
+L2_GRID = tuple(m for m in (0, 1, 2, 4, 8, 16, 32) if m <= _L2_MAX)
 LEVEL_NAMES = ("off", "checked", "all")
 LEVEL_POLICIES = {"off": ("heuristic", "min_traffic"),
                   "checked": ("heuristic", "min_traffic", "min_traffic_any_db"),
