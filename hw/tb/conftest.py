@@ -53,7 +53,7 @@ def run_sim(top: str, sources: list[str], test_module: str, parameters: dict = {
         test_module=test_module,
         hdl_toplevel=top,
         build_dir=build_dir,
-        test_dir=TB,
+        test_dir=build_dir,
         waves=waves,
         extra_env=env,
     )
