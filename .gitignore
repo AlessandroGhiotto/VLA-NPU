@@ -73,3 +73,9 @@ results/p3_mem/space.csv
 results/p3_mem_*/space.csv
 # professor feedback: kept locally, not on GitHub
 feedbacks/
+
+# part 4a RTL: builds, stimulus, ORFS runs, venv
+/hw/build/
+/hw/stim/
+/hw/syn/runs/
+/hw/.venv/
