@@ -70,6 +70,19 @@ class GoldenTest(unittest.TestCase):
         self.assertEqual(int(G.requant_bf16(np.array([255], np.int32), one)[0]), 0x437F)
         self.assertEqual(int(G.requant_bf16(np.array([511], np.int32), one)[0]), 0x4400)
 
+    def test_int_to_bf16_single_rounding(self):
+        """int32 -> bf16 rounds once (RNE on the integer). 2^24 + 2^17 + 2^16 - 1 is below the tie, so it rounds down
+        to 2^24 + 2^17 = 0x4B81; rounding through float32 first would make it a tie and round up to 0x4B82."""
+        self.assertEqual(int(G.int_to_bf16(np.array([16973823]))[0]), 0x4B81)
+        self.assertEqual(int(G.int_to_bf16(np.array([-16973823]))[0]), 0xCB81)
+        one = G.rne_bf16(np.array([1.0], np.float32))
+        self.assertEqual(int(G.requant_bf16(np.array([16973823], np.int32), one)[0]), 0x4B81)
+        self.assertEqual(int(G.int_to_bf16(np.array([0]))[0]), 0)
+        self.assertEqual(int(G.int_to_bf16(np.array([-2**31]))[0]), 0xCF00)
+        rng = np.random.default_rng(3)                      # below 2^24 float32 is exact: one rounding either way
+        a = rng.integers(-2**24, 2**24, 20000)
+        np.testing.assert_array_equal(G.int_to_bf16(a), G.rne_bf16(a.astype(np.float32)))
+
     def test_quant_scale(self):
         for s in (0.37, 1e-3, 2.5e-6):
             m0, shift = G.quant_scale(s)

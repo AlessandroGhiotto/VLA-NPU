@@ -59,12 +59,32 @@ def bf16_to_f32(b):
     return (np.asarray(b, dtype=np.uint16).astype(np.uint32) << 16).view(np.float32)
 
 
+def int_to_bf16(acc):
+    """Integer (|acc| <= 2^31) -> bf16 bit pattern, one round to nearest, ties to even, on the integer itself
+    (converting through float32 first would round twice for |acc| >= 2^24)."""
+    a = np.asarray(acc, dtype=np.int64)
+    m = np.abs(a)
+    e = np.where(m > 0, np.frexp(m.astype(np.float64))[1] - 1, 0)        # position of the leading one
+    sh = np.maximum(e - 7, 0)                                           # bits below the 8-bit significand
+    kept = m >> sh
+    rem = m - (kept << sh)
+    half = np.where(sh > 0, np.int64(1) << np.maximum(sh - 1, 0), 0)
+    up = (sh > 0) & ((rem > half) | ((rem == half) & ((kept & 1) == 1)))
+    kept = kept + up
+    ovf = kept == 256
+    kept = np.where(ovf, 128, kept)
+    e = e + ovf
+    man = np.where(e >= 7, kept & 0x7F, (m << np.maximum(7 - e, 0)) & 0x7F)
+    bits = (np.where(a < 0, 1, 0) << 15) | ((e + 127) << 7) | man
+    return np.where(m == 0, 0, bits).astype(np.uint16)
+
+
 def requant_bf16(acc, scale_bf16):
-    """int32 -> bf16 rescale: round acc to bf16, multiply by the bf16 scale of its column, round again.
+    """int32 -> bf16 rescale: round acc to bf16 (int_to_bf16), multiply by the bf16 scale of its column, round again.
 
     The product of two bf16 values (8-bit significands) is exact in float32, so the second step is a
     single rounding of the exact product."""
-    a = bf16_to_f32(rne_bf16(np.asarray(acc, dtype=np.int32).astype(np.float32)))
+    a = bf16_to_f32(int_to_bf16(acc))
     s = bf16_to_f32(scale_bf16)
     return rne_bf16((a * s).astype(np.float32))
 
