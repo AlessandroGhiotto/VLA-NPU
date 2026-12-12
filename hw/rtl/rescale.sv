@@ -1,12 +1,14 @@
 // One rescale lane: int32 accumulator -> int8 (requantize) or -> bf16 (dequantize), bit-exact with
-// src/p4_rtl/golden.py::requant_i8 / requant_bf16. One accumulator per cycle, fixed latency RESCALE_LAT = 3.
+// src/p4_rtl/golden.py::requant_i8 / requant_bf16_rows. One accumulator per cycle, fixed latency RESCALE_LAT = 3.
 //
 // int8 path (out_bf16 = 0):  out_i8 = sat8(((acc * m0) + 2^(shift-1)) >>> shift + zp)
 //   stage 1: 32 x 31-bit product (64-bit signed); stage 2: rounding add and arithmetic shift; stage 3: + zp, saturate.
-// bf16 path (out_bf16 = 1):  out_bf = bf16(bf16(acc) * scale_bf16), both roundings to nearest, ties to even
-//   stage 1: int -> bf16 (leading one, shift, round once); stage 2: 8 x 8-bit significand product, exponent sum;
-//   stage 3: normalize and round. Scales are normal bf16 numbers (no zero, denormal, Inf or NaN scale) and the
-//   product never under- or overflows the bf16 exponent range (|acc| < 2^32, scale >= 2^-90).
+// bf16 path (out_bf16 = 1):  out_bf = bf16(bf16(acc) * scale_bf16 * scale_row_bf16), both roundings to nearest,
+//   ties to even. scale_bf16 is the column's (weight) scale, scale_row_bf16 the row's (token) scale of dynamic
+//   quantization, 1.0 (0x3F80) with static scales.
+//   stage 1: int -> bf16 (leading one, shift, round once) and, in parallel, the 8 x 8-bit product of the two scale
+//   significands; stage 2: 8 x 16-bit product (24 bits, exact), exponent sum; stage 3: normalize and round once.
+//   Scales are normal bf16 numbers (no zero, denormal, Inf or NaN) and the result stays in the normal bf16 range.
 // Only the selected path's registers load (out_bf16 is sampled with in_valid). en = 0 holds every register (stall);
 // out_valid is meaningful while en = 1.
 
@@ -22,6 +24,7 @@ module rescale #(
     input  logic [5:0]              shift,
     input  logic signed [7:0]       zp,
     input  logic [15:0]             scale_bf16,
+    input  logic [15:0]             scale_row_bf16,
     input  logic                    out_bf16,
     output logic                    out_valid,
     output logic signed [7:0]       out_i8,
@@ -80,14 +83,16 @@ module rescale #(
     end
   end
 
-  logic       z1, sg1;
-  logic [7:0] ea1, es1;
-  logic [6:0] ma1, ms1;
+  logic              z1, sg1;
+  logic [7:0]        ea1;
+  logic [6:0]        ma1;
+  logic [15:0]       sc1;                       // (1.m_col) x (1.m_row), value in [1, 4) x 2^14
+  logic signed [11:0] es1;                      // e_col + e_row - 127 (biased exponent of the scale product)
 
   // stage 2: significand product
-  logic [15:0] prod2;
-  logic [9:0]  e2;                              // ea + es - 127, never negative or above 254 by the contract above
-  logic        z2, sg2;
+  logic [23:0]       prod2;                     // (1.m_acc) x sc1, value in [1, 8) x 2^21
+  logic signed [11:0] e2;                       // ea + es - 127
+  logic              z2, sg2;
 
   // stage 3: normalize, round
   logic [7:0] m3;
@@ -95,18 +100,23 @@ module rescale #(
   /* verilator lint_off UNUSEDSIGNAL */
   logic [8:0] m3r;
   /* verilator lint_on UNUSEDSIGNAL */
-  logic [9:0] e3;
+  logic signed [11:0] e3;
 
   always_comb begin
-    if (prod2[15]) begin
-      m3  = prod2[15:8];
-      g3  = prod2[7];
-      st3 = |prod2[6:0];
-      e3  = e2 + 10'd1;
+    if (prod2[23]) begin
+      m3  = prod2[23:16];
+      g3  = prod2[15];
+      st3 = |prod2[14:0];
+      e3  = e2 + 12'sd2;
+    end else if (prod2[22]) begin
+      m3  = prod2[22:15];
+      g3  = prod2[14];
+      st3 = |prod2[13:0];
+      e3  = e2 + 12'sd1;
     end else begin
-      m3  = prod2[14:7];
-      g3  = prod2[6];
-      st3 = |prod2[5:0];
+      m3  = prod2[21:14];
+      g3  = prod2[13];
+      st3 = |prod2[12:0];
       e3  = e2;
     end
     up3 = g3 && (st3 || m3[0]);
@@ -119,7 +129,7 @@ module rescale #(
       vld <= '0;
       mode <= '0;
       {p1, r2, sh1, zp1, zp2} <= '0;
-      {z1, sg1, ea1, es1, ma1, ms1} <= '0;
+      {z1, sg1, ea1, ma1, sc1, es1} <= '0;
       {prod2, e2, z2, sg2} <= '0;
       out_i8 <= '0;
       out_bf <= '0;
@@ -141,21 +151,21 @@ module rescale #(
       // bf16
       if (in_valid && out_bf16) begin
         z1  <= (mag == '0);
-        sg1 <= acc[ACC_W-1] ^ scale_bf16[15];
+        sg1 <= acc[ACC_W-1] ^ scale_bf16[15] ^ scale_row_bf16[15];
         ea1 <= a_exp;
         ma1 <= a_man;
-        es1 <= scale_bf16[14:7];
-        ms1 <= scale_bf16[6:0];
+        sc1 <= {8'd1, scale_bf16[6:0]} * {8'd1, scale_row_bf16[6:0]};
+        es1 <= 12'(scale_bf16[14:7]) + 12'(scale_row_bf16[14:7]) - 12'sd127;
       end
       if (vld[0] && mode[0]) begin
-        prod2 <= {8'd1, ma1} * {8'd1, ms1};
-        e2    <= 10'(ea1) + 10'(es1) - 10'd127;
+        prod2 <= 24'({1'b1, ma1}) * 24'(sc1);
+        e2    <= 12'(ea1) + es1 - 12'sd127;
         z2    <= z1;
         sg2   <= sg1;
       end
       if (vld[1] && mode[1]) begin
         if (z2) out_bf <= 16'h0000;
-        else if (m3r[8]) out_bf <= {sg2, 8'(e3 + 10'd1), 7'd0};
+        else if (m3r[8]) out_bf <= {sg2, 8'(e3 + 12'sd1), 7'd0};
         else out_bf <= {sg2, 8'(e3), m3r[6:0]};
       end
     end

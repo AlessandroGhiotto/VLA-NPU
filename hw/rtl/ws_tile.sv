@@ -3,6 +3,9 @@
 //
 // - Scales: written one output column per cycle (sc_valid, sc_idx) while the tile is idle; column j of the GEMM
 //   uses entry j, so cfg_nb * N <= NOUT_MAX. One scale for every column gives per-tensor quantization.
+// - Per-row scales (dynamic per-token quantization, B1's accuracy gate): written one row per cycle (rs_valid,
+//   rs_idx) while idle; with cfg_row_scale = 1, output row m is also multiplied by entry m (bf16 path), otherwise
+//   by 1.0.
 // - start is accepted only when the tile is idle (the previous GEMM's last row has left y); cfg_out_bf16 and
 //   cfg_zp are sampled with it.
 // - Output: the rescale lanes and a flag pipeline of the same depth (RESCALE_LAT) advance together when the output
@@ -15,7 +18,8 @@ module ws_tile #(
     parameter int ACC_W = 32,
     parameter int NOUT_MAX = 64,
     localparam int MW = $clog2(M_MAX + 1),
-    localparam int SW = $clog2(NOUT_MAX)
+    localparam int SW = $clog2(NOUT_MAX),
+    localparam int AW = $clog2(M_MAX)
 ) (
     input  logic                    clk,
     input  logic                    rst_n,
@@ -25,11 +29,15 @@ module ws_tile #(
     input  logic [15:0]             cfg_nb,
     input  logic                    cfg_out_bf16,
     input  logic signed [7:0]       cfg_zp,
+    input  logic                    cfg_row_scale,
     input  logic                    sc_valid,
     input  logic [SW-1:0]           sc_idx,
     input  logic [30:0]             sc_m0,
     input  logic [5:0]              sc_shift,
     input  logic [15:0]             sc_scale_bf16,
+    input  logic                    rs_valid,
+    input  logic [AW-1:0]           rs_idx,
+    input  logic [15:0]             rs_scale_bf16,
     input  logic                    w_valid,
     output logic                    w_ready,
     input  logic [N-1:0][7:0]       w_data,
@@ -58,16 +66,23 @@ module ws_tile #(
     end
   end
 
+  // ------------------------------------------------------------------ per-row scales
+  logic [15:0] rs_r [M_MAX];
+  always_ff @(posedge clk) if (rs_valid) rs_r[rs_idx] <= rs_scale_bf16;
+
   // ------------------------------------------------------------------ control
   logic          busy;
   logic          go;
-  logic          out_bf16_q;
+  logic          out_bf16_q, row_scale_q;
+  logic [AW-1:0] m_cnt;                         // row index of the current result row within its N block
+  logic [15:0]   row_scale;
   logic signed [7:0] zp_q;
   logic [15:0]   nb_q, nb_cnt;
   logic [SW:0]   col_base;                      // first output column of the current N block
   logic          pipe_en;
 
   assign go = start && !busy;
+  assign row_scale = row_scale_q ? rs_r[m_cnt] : 16'h3F80;
 
   // ------------------------------------------------------------------ core
   logic                    s_valid, s_last_row, core_done;
@@ -92,7 +107,8 @@ module ws_tile #(
     rescale #(.ACC_W(ACC_W)) u_rs (
         .clk, .rst_n, .en(pipe_en),
         .in_valid(s_valid), .acc(s_data[c]),
-        .m0(m0_r[idx]), .shift(sh_r[idx]), .zp(zp_q), .scale_bf16(bf_r[idx]), .out_bf16(out_bf16_q),
+        .m0(m0_r[idx]), .shift(sh_r[idx]), .zp(zp_q), .scale_bf16(bf_r[idx]), .scale_row_bf16(row_scale),
+        .out_bf16(out_bf16_q),
         .out_valid(rv[c]), .out_i8(y_data_i8[c]), .out_bf(y_data_bf[c]));
   end
 
@@ -110,6 +126,8 @@ module ws_tile #(
       busy <= 1'b0;
       done <= 1'b0;
       out_bf16_q <= 1'b0;
+      row_scale_q <= 1'b0;
+      m_cnt <= '0;
       zp_q <= '0;
       nb_q <= '0;
       nb_cnt <= '0;
@@ -120,6 +138,8 @@ module ws_tile #(
       if (go) begin
         busy <= 1'b1;
         out_bf16_q <= cfg_out_bf16;
+        row_scale_q <= cfg_row_scale;
+        m_cnt <= '0;
         zp_q <= cfg_zp;
         nb_q <= cfg_nb;
         nb_cnt <= '0;
@@ -132,6 +152,9 @@ module ws_tile #(
         if (s_valid && s_last_row) begin        // last row of an N block accepted: next block's scales
           nb_cnt <= nb_cnt + 16'd1;
           col_base <= col_base + (SW + 1)'(N);
+          m_cnt <= '0;
+        end else if (s_valid) begin
+          m_cnt <= m_cnt + AW'(1);
         end
       end
       if (y_valid && y_ready && f_last_all[RESCALE_LAT-1]) begin

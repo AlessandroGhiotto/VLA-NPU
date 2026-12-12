@@ -3,7 +3,8 @@
 Module under test: rescale #(parameter int ACC_W = 32)
   in_valid, acc (signed ACC_W)   one accumulator per cycle
   m0 (31 bit), shift (6 bit), zp (signed 8)   int8 path: sat8(((acc * m0) + 2^(shift-1)) >>> shift + zp)
-  scale_bf16 (16)                bf16 path: bf16(bf16(acc) * scale), each rounding to nearest even
+  scale_bf16 (16)                bf16 path: bf16(bf16(acc) * scale * scale_row), each rounding to nearest even
+  scale_row_bf16 (16)            per-row (per-token) scale of dynamic quantization; 1.0 (0x3F80) for static scales
   out_bf16                       1: bf16 path, 0: int8 path (only that path's registers load)
   en                             0 holds the pipeline (the tile's stall)
   out_valid, out_i8, out_bf      RESCALE_LAT cycles after the input
@@ -14,7 +15,7 @@ from cocotb.clock import Clock
 from cocotb.triggers import FallingEdge, RisingEdge, Timer
 
 from conftest import run_sim
-from golden import quant_scale, requant_bf16, requant_i8, rne_bf16
+from golden import quant_scale, requant_bf16, requant_bf16_rows, requant_i8, rne_bf16
 
 LAT = 3          # RESCALE_LAT
 
@@ -25,6 +26,7 @@ async def reset(dut):
     dut.en.value = 1
     for s in ("in_valid", "acc", "m0", "shift", "zp", "scale_bf16", "out_bf16"):
         getattr(dut, s).value = 0
+    dut.scale_row_bf16.value = 0x3F80
     for _ in range(2):
         await RisingEdge(dut.clk)
     await FallingEdge(dut.clk)
@@ -32,12 +34,14 @@ async def reset(dut):
 
 
 async def stream(dut, cases, bf):
-    """Drive one case per cycle; return the outputs seen with out_valid, in order. cases: (acc, m0, shift, zp, scale)."""
+    """Drive one case per cycle; return the outputs seen with out_valid, in order. cases: (acc, m0, shift, zp, scale)
+    or (acc, m0, shift, zp, scale, scale_row)."""
     outs = []
     dut.out_bf16.value = int(bf)
     for i in range(len(cases) + LAT + 2):
         if i < len(cases):
-            acc, m0, sh, zp, sc = cases[i]
+            acc, m0, sh, zp, sc = cases[i][:5]
+            dut.scale_row_bf16.value = int(cases[i][5]) if len(cases[i]) > 5 else 0x3F80
             dut.in_valid.value = 1
             dut.acc.value = int(acc)
             dut.m0.value = int(m0)
@@ -112,6 +116,22 @@ async def test_rescale_bf16_random(dut):
     assert len(got) == len(cases)
     bad = [(c, hex(g), hex(exp_bf(c))) for c, g in zip(cases, got) if g != exp_bf(c)]
     assert not bad, f"{len(bad)} mismatches, first {bad[:3]}"
+
+
+@cocotb.test()
+async def test_rescale_bf16_rows_random(dut):
+    """10,000 random dequantizations with a per-row scale (dynamic quantization) equal golden.requant_bf16_rows."""
+    await reset(dut)
+    rng = np.random.default_rng(7)
+    cases = [c + (int(rne_bf16(np.array([2.0 ** rng.uniform(-12, 2)], np.float32))[0]),)
+             for c in bf_cases(rng, 10000)]
+    got = await stream(dut, cases, bf=True)
+
+    def exp(c):
+        return int(requant_bf16_rows(np.array([c[0]], np.int32), np.array([c[4]], np.uint16),
+                                     np.array([c[5]], np.uint16))[0])
+    bad = [(c, hex(g), hex(exp(c))) for c, g in zip(cases, got) if g != exp(c)]
+    assert len(got) == len(cases) and not bad, f"{len(bad)} mismatches, first {bad[:3]}"
 
 
 @cocotb.test()

@@ -3,6 +3,9 @@
 Module under test: ws_tile #(parameter int N = 4, M_MAX = 64, ACC_W = 32, NOUT_MAX = 64)
   start, cfg_m, cfg_kb, cfg_nb       as ws_core (hw/tb/test_ws_core.py has the stream formats)
   cfg_out_bf16, cfg_zp               output format of this GEMM (sampled with start)
+  cfg_row_scale                      1: multiply row m by its per-row scale (dynamic per-token quantization,
+                                     bf16 output); 0: row scale 1.0
+  rs_valid, rs_idx, rs_scale_bf16    per-row scales (bf16), written one row per cycle before start
   sc_valid, sc_idx, sc_m0, sc_shift, sc_scale_bf16
                                      per-output-column scales, written one column per cycle before start
   w_*, x_*                           weight and activation streams of ws_core
@@ -17,7 +20,7 @@ from cocotb.clock import Clock
 from cocotb.triggers import FallingEdge, RisingEdge, Timer
 
 from conftest import log_cycles, pack, run_sim, unpack
-from golden import gemm_i32, quant_scale, requant_bf16, requant_i8, rne_bf16, tile_cycles
+from golden import gemm_i32, quant_scale, requant_bf16, requant_bf16_rows, requant_i8, rne_bf16, tile_cycles
 
 
 def dims(dut):
@@ -27,8 +30,9 @@ def dims(dut):
 async def reset(dut):
     cocotb.start_soon(Clock(dut.clk, 1, unit="ns").start())
     dut.rst_n.value = 0
-    for s in ("start", "cfg_m", "cfg_kb", "cfg_nb", "cfg_out_bf16", "cfg_zp", "sc_valid", "sc_idx", "sc_m0",
-              "sc_shift", "sc_scale_bf16", "w_valid", "w_data", "x_valid", "x_data"):
+    for s in ("start", "cfg_m", "cfg_kb", "cfg_nb", "cfg_out_bf16", "cfg_zp", "cfg_row_scale", "sc_valid", "sc_idx",
+              "sc_m0", "sc_shift", "sc_scale_bf16", "rs_valid", "rs_idx", "rs_scale_bf16", "w_valid", "w_data",
+              "x_valid", "x_data"):
         getattr(dut, s).value = 0
     dut.y_ready.value = 1
     for _ in range(2):
@@ -68,8 +72,18 @@ def streams(x, w, n):
     return wr, xr
 
 
+async def load_row_scales(dut, rows):
+    for i, v in enumerate(rows):
+        dut.rs_valid.value = 1
+        dut.rs_idx.value = i
+        dut.rs_scale_bf16.value = int(v)
+        await RisingEdge(dut.clk)
+        await FallingEdge(dut.clk)
+    dut.rs_valid.value = 0
+
+
 async def run_gemm(dut, x, w, bf, zp=0, rng=None, p_bubble=0.0, p_stall=0.0, on_cycle=None, s_rows=None,
-                   max_cycles=10 ** 6):
+                   max_cycles=10 ** 6, row_scale=False):
     """One GEMM through the tile. p_bubble: chance that an input stream is not valid in a cycle; p_stall: chance
     that y_ready is low. on_cycle(t): called every cycle (t = cycles since start). s_rows: list collecting the int32
     rows of ws_core inside the tile. Returns (Y as int8 or bf16 bits, busy_cycles, total cycles start -> done)."""
@@ -81,6 +95,7 @@ async def run_gemm(dut, x, w, bf, zp=0, rng=None, p_bubble=0.0, p_stall=0.0, on_
     dut.cfg_nb.value = nout // n
     dut.cfg_out_bf16.value = int(bf)
     dut.cfg_zp.value = int(zp)
+    dut.cfg_row_scale.value = int(row_scale)
     dut.start.value = 1
     await RisingEdge(dut.clk)
     await FallingEdge(dut.clk)
@@ -240,10 +255,31 @@ async def test_tile_fault_hook(dut):
     await check(dut, rng, 8, 8, 8, False, "tile after fault")
 
 
+@cocotb.test()
+async def test_tile_rows(dut):
+    """Dynamic per-token quantization: per-row bf16 scales times per-column scales, bf16 output, N = 8, M in {20, 64},
+    with stalls: bit-exact with golden.requant_bf16_rows; then a static GEMM (cfg_row_scale = 0) is exact again."""
+    n = dims(dut)
+    await reset(dut)
+    rng = np.random.default_rng(7)
+    for m, kw in ((20, {}), (64, {"p_bubble": 0.2, "p_stall": 0.3})):
+        x = rng.integers(-128, 128, (m, 24), dtype=np.int8)
+        w = rng.integers(-128, 128, (24, 16), dtype=np.int8)
+        scales = make_scales(rng, 16)
+        rows = rne_bf16(2.0 ** rng.uniform(-8, 0, m).astype(np.float32))
+        await load_scales(dut, scales)
+        await load_row_scales(dut, rows)
+        y, busy, total = await run_gemm(dut, x, w, True, rng=rng, row_scale=True, **kw)
+        exp = requant_bf16_rows(gemm_i32(x, w), scales[2][None, :], rows[:, None]).astype(np.int64)
+        assert np.array_equal(y, exp), f"M = {m}: mismatch at {np.argwhere(y != exp)[:4].tolist()}"
+        assert busy == tile_cycles(m, 16, 24, n)
+    await check(dut, rng, 16, 16, 16, True, "tile after rows")
+
+
 def test_ws_tile_runner():
     srcs = ["pe.sv", "skew.sv", "ws_array.sv", "acc_buf.sv", "ws_core.sv", "rescale.sv", "ws_tile.sv"]
     run_sim("ws_tile", srcs, "test_ws_tile", parameters={"N": 8, "M_MAX": 64, "NOUT_MAX": 64},
             testcase=["test_tile_i8", "test_tile_bf16", "test_tile_back_to_back", "test_tile_backpressure",
-                      "test_tile_per_tensor"])
+                      "test_tile_per_tensor", "test_tile_rows"])
     run_sim("ws_tile", srcs, "test_ws_tile", parameters={"N": 4, "M_MAX": 64, "NOUT_MAX": 64},
             testcase=["test_tile_fault_hook"])

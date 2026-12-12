@@ -19,4 +19,5 @@ tile backpressure,8,20,24,16,64,142,142,210,68
 tile backpressure,8,3,24,16,64,65,65,105,40
 tile per-tensor,8,16,16,16,64,86,86,91,5
 tile per-tensor,8,16,16,16,64,86,86,91,5
+tile after rows,8,16,16,16,64,86,86,91,5
 tile after fault,4,8,8,8,64,42,42,47,5

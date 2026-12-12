@@ -89,6 +89,16 @@ def requant_bf16(acc, scale_bf16):
     return rne_bf16((a * s).astype(np.float32))
 
 
+def requant_bf16_rows(acc, scale_col_bf16, scale_row_bf16):
+    """int32 -> bf16 with a per-column (weight) and a per-row (token, dynamic quantization) scale:
+    bf16(bf16(acc) * s_col * s_row). Three 8-bit significands multiply to at most 24 bits, so the float32 product
+    is exact and the result has one rounding (RNE). With s_row = 1.0 it equals requant_bf16."""
+    a = bf16_to_f32(int_to_bf16(acc)).astype(np.float64)
+    p = a * bf16_to_f32(scale_col_bf16).astype(np.float64) * bf16_to_f32(scale_row_bf16).astype(np.float64)
+    assert np.array_equal(p.astype(np.float32).astype(np.float64), p), "product not exact in float32"
+    return rne_bf16(p.astype(np.float32))
+
+
 def quant_scale(real_scale):
     """(m0, shift) with m0 in [2^30, 2^31) and m0 / 2^shift within 2^-31 relative of real_scale."""
     assert real_scale > 0

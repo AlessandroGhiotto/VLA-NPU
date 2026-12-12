@@ -83,6 +83,21 @@ class GoldenTest(unittest.TestCase):
         a = rng.integers(-2**24, 2**24, 20000)
         np.testing.assert_array_equal(G.int_to_bf16(a), G.rne_bf16(a.astype(np.float32)))
 
+    def test_requant_bf16_rows(self):
+        """Dynamic (per-token) scales: out = bf16(bf16(acc) * s_col * s_row). The three 8-bit significands give a
+        24-bit product, exact in float32, so there is one final rounding; s_row = 1.0 gives requant_bf16."""
+        rng = np.random.default_rng(4)
+        acc = rng.integers(-2**31, 2**31, (64, 8), dtype=np.int64).astype(np.int32)
+        s_col = G.rne_bf16(2.0 ** rng.uniform(-20, -5, 8).astype(np.float32))
+        s_row = G.rne_bf16(2.0 ** rng.uniform(-10, 0, 64).astype(np.float32))
+        one = np.full(64, 0x3F80, np.uint16)
+        np.testing.assert_array_equal(G.requant_bf16_rows(acc, s_col[None, :], one[:, None]),
+                                      G.requant_bf16(acc, s_col[None, :]))
+        out = G.bf16_to_f32(G.requant_bf16_rows(acc, s_col[None, :], s_row[:, None])).astype(np.float64)
+        exact = (G.bf16_to_f32(G.int_to_bf16(acc)).astype(np.float64) * G.bf16_to_f32(s_col)[None, :]
+                 * G.bf16_to_f32(s_row)[:, None])
+        self.assertLessEqual(np.max(np.abs(out - exact) / np.abs(exact)), 2.0 ** -8)
+
     def test_quant_scale(self):
         for s in (0.37, 1e-3, 2.5e-6):
             m0, shift = G.quant_scale(s)
