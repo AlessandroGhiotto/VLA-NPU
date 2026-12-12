@@ -43,5 +43,40 @@ class TestHarnessTorch(unittest.TestCase):
         self.assertTrue(torch.allclose(ours, ref, atol=1e-5), f"max diff {(ours - ref).abs().max().item()}")
 
 
+@unittest.skipUnless(HAVE_TORCH, "needs torch")
+class TestQuantTorch(unittest.TestCase):
+    def test_quantsim_close_to_fp32_linear(self):
+        """One random Linear inside a module, calibrated on random inputs: the int8 emulation is within 2% relative
+        RMS of fp32, and the exact int32 path matches the NumPy core."""
+        import numpy as np
+        import torch
+        import quant as Q
+        torch.manual_seed(0)
+        net = torch.nn.Sequential(torch.nn.Linear(256, 128))
+        xs = [torch.randn(32, 256) for _ in range(4)]
+        scales = Q.calibrate_module(net, lambda: [net(x) for x in xs])
+        x = torch.randn(32, 256)
+        ref = net(x)
+        with Q.QuantSim(net, scales, "W8A8 static attn-bf16"):
+            out = net(x)
+        rel = ((out - ref).pow(2).mean().sqrt() / ref.pow(2).mean().sqrt()).item()
+        self.assertLess(rel, 0.02)
+        self.assertFalse(torch.equal(out, ref))
+        xq = Q.quantize(x, scales.act["0"]).to(torch.int8).numpy()
+        wq = Q.quantize_weight(net[0].weight, scales.weight["0"]).to(torch.int8).numpy()
+        acc = Q.int8_matmul(torch.from_numpy(xq), torch.from_numpy(wq))
+        self.assertTrue(np.array_equal(acc.numpy(), Q.int8_gemm_wrap(xq, wq)))
+
+    def test_int8_matmul_exact_long_k(self):
+        """K = 4096 with x = -128, w = -127 (|acc| = 4096 * 16256 > 2^24): the sliced float32 matmul stays exact."""
+        import torch
+        import quant as Q
+        x = torch.full((3, 4096), -128, dtype=torch.int8)
+        w = torch.full((2, 4096), -127, dtype=torch.int8)
+        self.assertTrue((Q.int8_matmul(x, w) == 4096 * 16256).all())
+        x[0, 0] = 1
+        self.assertEqual(int(Q.int8_matmul(x, w)[0, 0]), 4095 * 16256 - 127)
+
+
 if __name__ == "__main__":
     unittest.main()

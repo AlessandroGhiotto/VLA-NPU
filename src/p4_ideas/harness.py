@@ -83,13 +83,20 @@ def load_policy(path: str = "smolvla_base"):
     return policy
 
 
-def load_observations(repo_id: str = DEFAULT_REPO, n: int = 20, seed: int = 0, episodes: int = 5) -> list[dict]:
-    """n frames spread evenly over `episodes` episodes picked at random (seeded) from the dataset. Each item: the
-    dataset frame with cameras renamed (RENAME), plus `obs_id`, `episode`, `frame`."""
+def load_observations(repo_id: str = DEFAULT_REPO, n: int = 20, seed: int = 0, episodes: int = 5,
+                      exclude=()) -> list[dict]:
+    """n frames spread evenly over `episodes` episodes picked at random (seeded) from the dataset, never from the
+    episodes in `exclude` (e.g. calibration data disjoint from the test observations). Each item: the dataset frame
+    with cameras renamed (RENAME), plus `obs_id`, `episode`, `frame`."""
     from lerobot.datasets.lerobot_dataset import LeRobotDataset, LeRobotDatasetMetadata
     meta = LeRobotDatasetMetadata(repo_id)
     rng = np.random.default_rng(seed)
-    eps = sorted(rng.choice(meta.total_episodes, size=min(episodes, meta.total_episodes), replace=False).tolist())
+    if exclude:
+        pool = [e for e in range(meta.total_episodes) if e not in set(exclude)]
+        eps = sorted(rng.choice(pool, size=min(episodes, len(pool)), replace=False).tolist())
+    else:
+        eps = sorted(rng.choice(meta.total_episodes, size=min(episodes, meta.total_episodes),
+                                replace=False).tolist())
     ds = LeRobotDataset(repo_id, episodes=eps)
     starts = {}
     for i in range(len(ds.hf_dataset)):
@@ -112,23 +119,36 @@ def _batch(policy, obs: dict) -> dict:
     return policy.pre(keep)
 
 
-def prefix(policy, obs: dict) -> PrefixCache:
-    """System 2: the part of VLAFlowMatching.sample_actions up to the KV-cache fill."""
+def prefix_embed(policy, obs: dict):
+    """First part of System 2: images through the vision encoder and connector, language embeddings, state
+    projection -> (embeddings, pad mask, attention mask)."""
     import torch
-    from lerobot.policies.smolvla.modeling_smolvla import make_att_2d_masks
     from lerobot.utils.constants import OBS_LANGUAGE_ATTENTION_MASK, OBS_LANGUAGE_TOKENS
     m = policy.model
     with torch.no_grad():
         batch = _batch(policy, obs)
         images, img_masks = policy.prepare_images(batch)
         state = policy.prepare_state(batch)
-        embs, pad, att = m.embed_prefix(images, img_masks, batch[OBS_LANGUAGE_TOKENS],
-                                        batch[OBS_LANGUAGE_ATTENTION_MASK], state=state)
+        return m.embed_prefix(images, img_masks, batch[OBS_LANGUAGE_TOKENS], batch[OBS_LANGUAGE_ATTENTION_MASK],
+                              state=state)
+
+
+def prefix_vlm(policy, embs, pad, att) -> PrefixCache:
+    """Second part of System 2: the VLM layers over the prefix embeddings, filling the KV cache."""
+    import torch
+    from lerobot.policies.smolvla.modeling_smolvla import make_att_2d_masks
+    m = policy.model
+    with torch.no_grad():
         att2d = make_att_2d_masks(pad, att)
         pos = torch.cumsum(pad, dim=1) - 1
         _, pkv = m.vlm_with_expert.forward(attention_mask=att2d, position_ids=pos, past_key_values=None,
                                            inputs_embeds=[embs, None], use_cache=m.config.use_cache)
     return PrefixCache(pkv, pad)
+
+
+def prefix(policy, obs: dict) -> PrefixCache:
+    """System 2: the part of VLAFlowMatching.sample_actions up to the KV-cache fill."""
+    return prefix_vlm(policy, *prefix_embed(policy, obs))
 
 
 def noise_for(policy, seed: int):
@@ -139,9 +159,12 @@ def noise_for(policy, seed: int):
     return torch.randn((1, c.chunk_size, c.max_action_dim), generator=g, dtype=torch.float32)
 
 
-def denoise(policy, cache: PrefixCache, noise, step_hook=None):
+def denoise(policy, cache: PrefixCache, noise, step_hook=None, record=None, replay=None, start: int = 1):
     """System 1: the num_steps Euler steps of the action expert. step_hook(j), j = 1..num_steps, is called before
-    step j. Returns the normalized chunk (chunk_size x action dim), unpadded."""
+    step j. record: list that receives each step's velocity. replay + start: steps before `start` return the
+    velocities in `replay` instead of running the expert (the fault campaign restarts at the faulty step; the
+    result equals a full run when the replayed velocities are the clean ones). Returns the normalized chunk
+    (chunk_size x action dim), unpadded."""
     import torch
     from lerobot.policies.common.flow_matching import euler_integrate
     m = policy.model
@@ -149,10 +172,15 @@ def denoise(policy, cache: PrefixCache, noise, step_hook=None):
 
     def fn(x_t, t):
         step[0] += 1
+        if replay is not None and step[0] < start:
+            return replay[step[0] - 1]
         if step_hook is not None:
             step_hook(step[0])
-        return m.denoise_step(x_t=x_t, prefix_pad_masks=cache.prefix_pad_masks,
-                              past_key_values=cache.past_key_values, timestep=t)
+        v = m.denoise_step(x_t=x_t, prefix_pad_masks=cache.prefix_pad_masks,
+                           past_key_values=cache.past_key_values, timestep=t)
+        if record is not None:
+            record.append(v)
+        return v
 
     with torch.no_grad():
         x = euler_integrate(fn, noise.clone(), m.config.num_steps)

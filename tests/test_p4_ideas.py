@@ -12,6 +12,8 @@ for p in (ROOT / "src" / "p4_ideas", ROOT / "src" / "common", ROOT / "src" / "p4
 
 import harness as H  # noqa: E402
 import static_patches as SP  # noqa: E402
+import quant as Q  # noqa: E402
+from golden import gemm_i32  # noqa: E402
 
 
 class TestHarnessNumpy(unittest.TestCase):
@@ -97,6 +99,20 @@ class TestStaticPatches(unittest.TestCase):
         self.assertEqual(int(valid.sum()), 24 * 32)
         self.assertFalse(valid[:8].any())
         self.assertTrue(valid[8:].all())
+
+
+class TestQuantNumpy(unittest.TestCase):
+    def test_int8_gemm_matches_golden(self):
+        rng = np.random.default_rng(1)
+        for m, k, n in [(5, 7, 3), (16, 2560, 8), (1, 4096, 4)]:
+            x = rng.integers(-128, 128, size=(m, k), dtype=np.int8)
+            w = rng.integers(-128, 128, size=(n, k), dtype=np.int8)       # nn.Linear layout: (out, in)
+            self.assertTrue(np.array_equal(Q.int8_gemm_wrap(x, w), gemm_i32(x, w.T)), (m, k, n))
+
+    def test_wrap(self):
+        self.assertEqual(int(Q.wrap32(np.array([2 ** 31]))[0]), -2 ** 31)
+        self.assertEqual(int(Q.wrap32(np.array([-2 ** 31 - 1]))[0]), 2 ** 31 - 1)
+        self.assertEqual(int(Q.wrap32(np.array([12345]))[0]), 12345)
 
 
 if __name__ == "__main__":
