@@ -45,6 +45,21 @@ def action_distance(a, b) -> float:
     return float(np.sqrt(np.mean(d * d)))
 
 
+TINY_FLOOR = 1e-6
+
+
+def floor_from_runs(chunks) -> float:
+    """Noise floor of one observation: median action_distance over all pairs of the executed parts of
+    fault-free chunks that differ only in the flow-matching noise seed."""
+    ex = [executed(c) for c in chunks]
+    return float(np.median([action_distance(a, b) for a, b in combinations(ex, 2)]))
+
+
+def tiny_floor(floor: float) -> bool:
+    """True when the floor is too small to use as a yardstick (such observations use the fixed threshold only)."""
+    return floor < TINY_FLOOR
+
+
 # ---------------------------------------------------------------- torch part
 
 @dataclass
@@ -148,6 +163,13 @@ def sample(policy, obs: dict, seed: int):
     return denoise(policy, prefix(policy, obs), noise_for(policy, seed))
 
 
+def noise_floor(policy, obs: dict, n_seeds: int = 10) -> tuple[float, list[np.ndarray]]:
+    """(floor, fault-free chunks for seeds 0..n_seeds-1); the prefix is computed once."""
+    cache = prefix(policy, obs)
+    chunks = [denoise(policy, cache, noise_for(policy, s)).numpy() for s in range(n_seeds)]
+    return floor_from_runs(chunks), chunks
+
+
 def reference_chunk(policy, obs: dict, noise):
     """lerobot's own predict_action_chunk with the given noise (normalized actions), for the split check."""
     import torch
@@ -193,6 +215,26 @@ def _timing():
     print(rows)
 
 
+def _floor(n_obs: int = 20):
+    """Noise floor of n_obs observations -> results/p4_ideas/noise_floor.csv."""
+    policy = load_policy()
+    rows = []
+    for obs in load_observations(n=n_obs):
+        f, chunks = noise_floor(policy, obs)
+        pairs = [action_distance(executed(a), executed(b)) for a, b in combinations(chunks, 2)]
+        rows.append({"obs_id": obs["obs_id"], "episode": obs["episode"], "frame": obs["frame"],
+                     "floor": round(f, 6), "p95_pair": round(float(np.percentile(pairs, 95)), 6),
+                     "tiny_floor": tiny_floor(f)})
+        print(rows[-1], flush=True)
+    _write_csv(RESULTS / "noise_floor.csv", rows)
+    fl = [r["floor"] for r in rows if not r["tiny_floor"]]
+    print("pooled median", np.median(fl), "p95", np.percentile(fl, 95))
+
+
 if __name__ == "__main__":
     import sys
-    {"timing": _timing}[sys.argv[1]]()
+    cmd = sys.argv[1]
+    if cmd == "floor":
+        _floor(int(sys.argv[2]) if len(sys.argv) > 2 else 20)
+    else:
+        {"timing": _timing}[cmd]()
