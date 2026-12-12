@@ -1,0 +1,198 @@
+"""SmolVLA on CPU for the part-4 feasibility tests (spec docs/superpowers/specs/2026-12-12-part4-revised-design.md,
+Track B). Run with external/venv-p4/bin/python (lerobot 0.7.1, torch 2.15.0+cpu, transformers 5.22.2, installed
+2026-12-12 with `pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu` and
+`pip install "lerobot[smolvla,dataset]"`).
+
+One inference is split as the dual-rate model splits it:
+  prefix(policy, obs)              System 2: vision encoder, connector, VLM prefix -> KV cache (PrefixCache)
+  denoise(policy, cache, noise)    System 1: the 10 flow-matching steps of the action expert -> chunk (50 x 6)
+The two calls repeat lerobot's VLAFlowMatching.sample_actions step by step (checked against it by
+tests/test_p4_ideas_torch.py). The chunk is in the policy's normalized action space (before the unnormalizer).
+
+Observations come from a public LeRobot dataset close to SmolVLA's pretraining data: lerobot/svla_so100_pickplace
+(SO-100 arm, 50 episodes, 30 fps, cameras `top` and `wrist` at 640 x 480, one task). Camera mapping:
+top -> observation.images.camera1, wrist -> observation.images.camera2. The checkpoint has three camera inputs and
+`empty_cameras = 0`, so camera3 is absent and SmolVLA runs on two images (as the dataset has).
+
+The NumPy functions (executed, action_distance, floor_from_runs) import no torch, so the host python3 can test them.
+"""
+import os
+from dataclasses import dataclass
+from itertools import combinations
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_REPO = "lerobot/svla_so100_pickplace"
+RENAME = {"observation.images.top": "observation.images.camera1",
+          "observation.images.wrist": "observation.images.camera2"}
+EXECUTED = 15            # realtime.MODELS["smolvla"]["s"]: actions executed per chunk
+ACTION_DIM = 6
+THREADS = int(os.environ.get("P4_THREADS", "4"))
+
+
+# ---------------------------------------------------------------- NumPy part (no torch)
+
+def executed(chunk) -> np.ndarray:
+    """The executed part of a chunk: its first EXECUTED rows."""
+    return np.asarray(chunk)[:EXECUTED]
+
+
+def action_distance(a, b) -> float:
+    """RMS difference over every element of two (executed) action arrays."""
+    d = np.asarray(a, dtype=np.float64) - np.asarray(b, dtype=np.float64)
+    return float(np.sqrt(np.mean(d * d)))
+
+
+# ---------------------------------------------------------------- torch part
+
+@dataclass
+class PrefixCache:
+    past_key_values: object          # transformers cache filled by the VLM prefix
+    prefix_pad_masks: object         # (1, prefix_len) bool
+
+
+def load_policy(path: str = "smolvla_base"):
+    """SmolVLA in eval mode on CPU, fp32, with its pre / post processors attached as policy.pre / policy.post."""
+    import torch
+    from lerobot.policies.factory import make_pre_post_processors
+    from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy
+    torch.set_num_threads(THREADS)
+    p = ROOT / path if not Path(path).is_absolute() else Path(path)
+    policy = SmolVLAPolicy.from_pretrained(str(p)).eval()
+    policy.config.device = "cpu"
+    ov = {"device_processor": {"device": "cpu"}}
+    policy.pre, policy.post = make_pre_post_processors(policy.config, pretrained_path=str(p),
+                                                       preprocessor_overrides=ov, postprocessor_overrides=ov)
+    return policy
+
+
+def load_observations(repo_id: str = DEFAULT_REPO, n: int = 20, seed: int = 0, episodes: int = 5) -> list[dict]:
+    """n frames spread evenly over `episodes` episodes picked at random (seeded) from the dataset. Each item: the
+    dataset frame with cameras renamed (RENAME), plus `obs_id`, `episode`, `frame`."""
+    from lerobot.datasets.lerobot_dataset import LeRobotDataset, LeRobotDatasetMetadata
+    meta = LeRobotDatasetMetadata(repo_id)
+    rng = np.random.default_rng(seed)
+    eps = sorted(rng.choice(meta.total_episodes, size=min(episodes, meta.total_episodes), replace=False).tolist())
+    ds = LeRobotDataset(repo_id, episodes=eps)
+    starts = {}
+    for i in range(len(ds.hf_dataset)):
+        e = int(ds.hf_dataset[i]["episode_index"])
+        starts.setdefault(e, [i, i])[1] = i
+    per = [n // len(eps) + (1 if j < n % len(eps) else 0) for j in range(len(eps))]
+    out = []
+    for e, k in zip(eps, per):
+        lo, hi = starts[e]
+        for idx in np.linspace(lo, hi, k + 2)[1:-1].astype(int):
+            item = ds[int(idx)]
+            obs = {RENAME.get(key, key): v for key, v in item.items() if key != "action"}
+            obs.update(obs_id=len(out), episode=e, frame=int(item["frame_index"]))
+            out.append(obs)
+    return out
+
+
+def _batch(policy, obs: dict) -> dict:
+    keep = {k: v for k, v in obs.items() if k.startswith("observation.") or k == "task"}
+    return policy.pre(keep)
+
+
+def prefix(policy, obs: dict) -> PrefixCache:
+    """System 2: the part of VLAFlowMatching.sample_actions up to the KV-cache fill."""
+    import torch
+    from lerobot.policies.smolvla.modeling_smolvla import make_att_2d_masks
+    from lerobot.utils.constants import OBS_LANGUAGE_ATTENTION_MASK, OBS_LANGUAGE_TOKENS
+    m = policy.model
+    with torch.no_grad():
+        batch = _batch(policy, obs)
+        images, img_masks = policy.prepare_images(batch)
+        state = policy.prepare_state(batch)
+        embs, pad, att = m.embed_prefix(images, img_masks, batch[OBS_LANGUAGE_TOKENS],
+                                        batch[OBS_LANGUAGE_ATTENTION_MASK], state=state)
+        att2d = make_att_2d_masks(pad, att)
+        pos = torch.cumsum(pad, dim=1) - 1
+        _, pkv = m.vlm_with_expert.forward(attention_mask=att2d, position_ids=pos, past_key_values=None,
+                                           inputs_embeds=[embs, None], use_cache=m.config.use_cache)
+    return PrefixCache(pkv, pad)
+
+
+def noise_for(policy, seed: int):
+    """The flow-matching start noise for one chunk, from a seeded generator: (1, chunk_size, max_action_dim)."""
+    import torch
+    g = torch.Generator().manual_seed(seed)
+    c = policy.config
+    return torch.randn((1, c.chunk_size, c.max_action_dim), generator=g, dtype=torch.float32)
+
+
+def denoise(policy, cache: PrefixCache, noise, step_hook=None):
+    """System 1: the num_steps Euler steps of the action expert. step_hook(j), j = 1..num_steps, is called before
+    step j. Returns the normalized chunk (chunk_size x action dim), unpadded."""
+    import torch
+    from lerobot.policies.common.flow_matching import euler_integrate
+    m = policy.model
+    step = [0]
+
+    def fn(x_t, t):
+        step[0] += 1
+        if step_hook is not None:
+            step_hook(step[0])
+        return m.denoise_step(x_t=x_t, prefix_pad_masks=cache.prefix_pad_masks,
+                              past_key_values=cache.past_key_values, timestep=t)
+
+    with torch.no_grad():
+        x = euler_integrate(fn, noise.clone(), m.config.num_steps)
+    return x[0, :, :policy.config.action_feature.shape[0]]
+
+
+def sample(policy, obs: dict, seed: int):
+    return denoise(policy, prefix(policy, obs), noise_for(policy, seed))
+
+
+def reference_chunk(policy, obs: dict, noise):
+    """lerobot's own predict_action_chunk with the given noise (normalized actions), for the split check."""
+    import torch
+    policy.reset()
+    with torch.no_grad():
+        return policy.predict_action_chunk(_batch(policy, obs), noise=noise)[0]
+
+
+# ---------------------------------------------------------------- CLI
+
+RESULTS = ROOT / "results" / "p4_ideas"
+
+
+def _write_csv(path: Path, rows: list[dict]):
+    import csv
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+
+
+def _timing():
+    """Median of 5 prefix and 5 denoise calls on the first observation, and the process's peak RSS."""
+    import resource
+    import time
+    policy = load_policy()
+    obs = load_observations(n=1, episodes=1)[0]
+    rows = []
+    cache = prefix(policy, obs)
+    for part, fn in (("prefix", lambda: prefix(policy, obs)),
+                     ("denoise", lambda: denoise(policy, cache, noise_for(policy, 0)))):
+        ts = []
+        for _ in range(5):
+            t = time.perf_counter()
+            fn()
+            ts.append(time.perf_counter() - t)
+        rows.append({"part": part, "seconds": round(float(np.median(ts)), 3), "torch_threads": THREADS})
+    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2**20
+    for r in rows:
+        r["peak_rss_gb"] = round(rss, 2)
+    _write_csv(RESULTS / "harness_timing.csv", rows)
+    print(rows)
+
+
+if __name__ == "__main__":
+    import sys
+    {"timing": _timing}[sys.argv[1]]()
