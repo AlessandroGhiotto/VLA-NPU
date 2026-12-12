@@ -62,6 +62,25 @@ def run_sim(top: str, sources: list[str], test_module: str, parameters: dict = {
     )
 
 
+CYCLES_FIELDS = ["test", "N", "M", "K", "Nout", "M_MAX", "busy_cycles", "model_cycles", "total_cycles",
+                 "extra_cycles"]
+
+
+def log_cycles(**row):
+    """Append one row to hw/build/cycles_check.csv (copied to results/p4_rtl/ by hand after a full run). The core's
+    rows leave total_cycles / extra_cycles empty; the tile's rows add them (start to done, and the part outside
+    busy_cycles)."""
+    import csv
+    BUILD.mkdir(exist_ok=True)
+    path = BUILD / "cycles_check.csv"
+    new = not path.exists()
+    with path.open("a", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=CYCLES_FIELDS)
+        if new:
+            w.writeheader()
+        w.writerow({k: row.get(k, "") for k in CYCLES_FIELDS})
+
+
 def pack(values, width: int) -> int:
     """Pack a list of signed ints into one packed-array value; element i in bits [i*width +: width]
     (the layout of a `logic [N-1:0][width-1:0]` port)."""

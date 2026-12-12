@@ -9,7 +9,8 @@
 // before, the token reads the row's accumulator (unless it is the first K block); when it leaves, the core writes
 // acc + psum back (K blocks before the last) or sends it on the result stream (last K block).
 // Stall: one advance signal `adv` enables every register; it is low while a needed input stream is not valid or a
-// pending result row is not accepted. Then the last partial sum leaves the array at
+// pending result row is not accepted. s_valid is high only when the inputs allow the core to advance, so a row is
+// sent exactly once (s_valid && s_ready). Then the last partial sum leaves the array at
 // t = (F - 1) * P + 3N + cfg_m - 2 = mapping.ws_cycles (busy_cycles).
 
 module ws_core #(
@@ -97,9 +98,10 @@ module ws_core #(
   assign rd_addr    = tok_rd[AW-1:0];
 
   // ------------------------------------------------------------------ stall
-  logic s_pending;
+  logic s_pending, in_ok;
   assign s_pending = running && out_valid && out_last_k;
-  assign adv = !running || ((!w_act || w_valid) && (!x_act || x_valid) && (!s_pending || s_ready));
+  assign in_ok = (!w_act || w_valid) && (!x_act || x_valid);
+  assign adv = !running || (in_ok && (!s_pending || s_ready));
   assign w_ready = w_act && adv;
   assign x_ready = x_act && adv;
 
@@ -143,7 +145,8 @@ module ws_core #(
     assign sum[c] = out_first_k ? p_row[c] : acc_rd[c] + p_row[c];
   end
 
-  assign s_valid    = s_pending;
+  assign s_valid    = s_pending && in_ok;      // a row is offered only in a cycle the core can advance (never
+                                               // depends on s_ready); taken when s_valid && s_ready
   assign s_data     = sum;
   assign s_last_row = out_last_row;
 

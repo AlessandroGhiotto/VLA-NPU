@@ -15,14 +15,12 @@ Module under test: ws_core #(parameter int N = 4, M_MAX = 64, ACC_W = 32)
                                  leaves the array (compared with golden.tile_cycles)
 The testbench keeps every stream valid (and s_ready high), so the core never stalls here.
 """
-import csv
-
 import cocotb
 import numpy as np
 from cocotb.clock import Clock
 from cocotb.triggers import FallingEdge, RisingEdge, Timer
 
-from conftest import BUILD, pack, run_sim, unpack
+from conftest import BUILD, log_cycles, pack, run_sim, unpack
 from golden import gemm_i32, tile_cycles, tile_cycles_split
 
 ACC_W = 32
@@ -57,8 +55,10 @@ def streams(x, w, n):
     return wr, xr
 
 
-async def run_gemm(dut, x, w, max_cycles=10 ** 7):
-    """One GEMM through the core with always-valid streams. Returns (Y (M x Nout), busy_cycles, last_row flags)."""
+async def run_gemm(dut, x, w, max_cycles=10 ** 7, rng=None, p_bubble=0.0, p_stall=0.0):
+    """One GEMM through the core (by default with always-valid streams; with rng, an input stream is not valid with
+    probability p_bubble and s_ready is low with probability p_stall). Returns (Y (M x Nout), busy_cycles, last_row
+    flags)."""
     n = dims(dut)
     m_rows, k = x.shape
     nout = w.shape[1]
@@ -73,14 +73,18 @@ async def run_gemm(dut, x, w, max_cycles=10 ** 7):
     iw = ix = 0
     rows, lasts = [], []
     for _ in range(max_cycles):
-        dut.w_valid.value = int(iw < len(wr))
+        bw = rng is not None and rng.random() < p_bubble
+        bx = rng is not None and rng.random() < p_bubble
+        sr = not (rng is not None and rng.random() < p_stall)
+        dut.w_valid.value = int(iw < len(wr) and not bw)
         dut.w_data.value = pack(wr[iw], 8) if iw < len(wr) else 0
-        dut.x_valid.value = int(ix < len(xr))
+        dut.x_valid.value = int(ix < len(xr) and not bx)
         dut.x_data.value = pack(xr[ix], 8) if ix < len(xr) else 0
+        dut.s_ready.value = int(sr)
         await Timer(1, unit="ps")
-        w_acc = iw < len(wr) and int(dut.w_ready.value)
-        x_acc = ix < len(xr) and int(dut.x_ready.value)
-        if int(dut.s_valid.value):
+        w_acc = iw < len(wr) and not bw and int(dut.w_ready.value)
+        x_acc = ix < len(xr) and not bx and int(dut.x_ready.value)
+        if int(dut.s_valid.value) and sr:
             rows.append(unpack(dut.s_data.value.to_unsigned(), n, ACC_W))
             lasts.append(int(dut.s_last_row.value))
         done = int(dut.done.value)
@@ -93,6 +97,7 @@ async def run_gemm(dut, x, w, max_cycles=10 ** 7):
     else:
         raise AssertionError("core never signalled done")
     await FallingEdge(dut.clk)
+    dut.s_ready.value = 1
     assert iw == len(wr) and ix == len(xr), f"streams not fully consumed: w {iw}/{len(wr)}, x {ix}/{len(xr)}"
     y = np.zeros((m_rows, nout), dtype=np.int64)
     nb = nout // n
@@ -101,17 +106,6 @@ async def run_gemm(dut, x, w, max_cycles=10 ** 7):
         b, m = divmod(i, m_rows)
         y[m, b * n:(b + 1) * n] = r
     return y, int(dut.busy_cycles.value), lasts
-
-
-def log_cycles(n, m, k, nout, m_max, busy, model):
-    BUILD.mkdir(exist_ok=True)
-    path = BUILD / "cycles_check.csv"
-    new = not path.exists()
-    with path.open("a", newline="") as f:
-        wr = csv.writer(f)
-        if new:
-            wr.writerow(["N", "M", "K", "Nout", "M_MAX", "busy_cycles", "model_cycles"])
-        wr.writerow([n, m, k, nout, m_max, busy, model])
 
 
 def rand(rng, shape):
@@ -126,7 +120,7 @@ async def check(dut, m, k, nout, seed, m_max):
     exp = gemm_i32(x, w)
     assert np.array_equal(y, exp), f"(M, K, Nout) = {(m, k, nout)}: mismatch at {np.argwhere(y != exp)[:5].tolist()}"
     model = tile_cycles(m, nout, k, n)
-    log_cycles(n, m, k, nout, m_max, busy, model)
+    log_cycles(test="core", N=n, M=m, K=k, Nout=nout, M_MAX=m_max, busy_cycles=busy, model_cycles=model)
     assert busy == model, f"(M, K, Nout) = {(m, k, nout)}: busy_cycles {busy}, model {model}"
     assert sum(lasts) == nout // n and all(lasts[i] == int((i + 1) % m == 0) for i in range(len(lasts)))
 
@@ -190,8 +184,22 @@ async def test_core_split(dut):
         total += busy
     assert np.array_equal(np.vstack(ys), gemm_i32(x, w))
     model = tile_cycles_split(150, 16, 32, n, 64)
-    log_cycles(n, 150, 32, 16, 64, total, model)
+    log_cycles(test="core split", N=n, M=150, K=32, Nout=16, M_MAX=64, busy_cycles=total, model_cycles=model)
     assert total == model, f"busy {total}, model {model}"
+
+
+@cocotb.test()
+async def test_core_stalls(dut):
+    """Input streams not valid on 25 % of cycles and s_ready low on 30 %: every result row is sent exactly once and
+    exact, and busy_cycles (advancing cycles) still equal the model."""
+    n = dims(dut)
+    await reset(dut)
+    rng = np.random.default_rng(50)
+    for m, k, nout in [(20, 24, 16), (3, 16, 8)]:
+        x, w = rand(rng, (m, k)), rand(rng, (k, nout))
+        y, busy, _ = await run_gemm(dut, x, w, rng=rng, p_bubble=0.25, p_stall=0.3)
+        assert np.array_equal(y, gemm_i32(x, w))
+        assert busy == tile_cycles(m, nout, k, n), (busy, tile_cycles(m, nout, k, n))
 
 
 def test_ws_core_runner():
@@ -200,4 +208,5 @@ def test_ws_core_runner():
     run_sim("ws_core", srcs, "test_ws_core", parameters={"N": 4, "M_MAX": 64, "ACC_W": ACC_W},
             testcase=["test_core_single_fold", "test_core_random_n4"])
     run_sim("ws_core", srcs, "test_ws_core", parameters={"N": 8, "M_MAX": 64, "ACC_W": ACC_W},
-            testcase=["test_core_random_n8", "test_core_extremes", "test_core_thin", "test_core_split"])
+            testcase=["test_core_random_n8", "test_core_extremes", "test_core_thin", "test_core_split",
+                      "test_core_stalls"])
