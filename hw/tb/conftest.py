@@ -26,9 +26,11 @@ def _tag(parameters: dict) -> str:
     return "_".join(f"{k}{v}" for k, v in sorted(parameters.items())) or "default"
 
 
-def run_sim(top: str, sources: list[str], test_module: str, parameters: dict = {}, waves: bool = False):
+def run_sim(top: str, sources: list[str], test_module: str, parameters: dict = {}, waves: bool = False,
+            testcase: list[str] | None = None):
     """Build `sources` (file names in hw/rtl) with Verilator, top module `top`, and run the cocotb
-    module `test_module` (a file in hw/tb). Fails the pytest test if any cocotb test fails."""
+    module `test_module` (a file in hw/tb). Fails the pytest test if any cocotb test fails.
+    `testcase`: run only these cocotb tests (default all)."""
     build_dir = BUILD / f"{top}_{_tag(parameters)}"
     # The cocotb runner sets PYTHONPATH to this interpreter's paths. Verilator's makefile calls `python3`
     # for helper scripts; with OSS CAD Suite on PATH that is a different Python, which then loads this
@@ -56,4 +58,25 @@ def run_sim(top: str, sources: list[str], test_module: str, parameters: dict = {
         test_dir=build_dir,
         waves=waves,
         extra_env=env,
+        testcase=testcase,
     )
+
+
+def pack(values, width: int) -> int:
+    """Pack a list of signed ints into one packed-array value; element i in bits [i*width +: width]
+    (the layout of a `logic [N-1:0][width-1:0]` port)."""
+    out = 0
+    for i, v in enumerate(values):
+        out |= (int(v) & ((1 << width) - 1)) << (i * width)
+    return out
+
+
+def unpack(value: int, n: int, width: int, signed: bool = True) -> list[int]:
+    """Inverse of pack: n elements of `width` bits from a packed-array value."""
+    out = []
+    for i in range(n):
+        v = (int(value) >> (i * width)) & ((1 << width) - 1)
+        if signed and v >> (width - 1):
+            v -= 1 << width
+        out.append(v)
+    return out
