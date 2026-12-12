@@ -19,6 +19,7 @@ W = 8
 async def reset(dut):
     cocotb.start_soon(Clock(dut.clk, 1, unit="ns").start())
     dut.rst_n.value = 0
+    dut.en.value = 1
     dut.din.value = 0
     for _ in range(2):
         await RisingEdge(dut.clk)

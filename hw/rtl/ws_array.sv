@@ -6,6 +6,7 @@
 //     after N shifts the row presented in shift j sits in array row N-1-j; w_commit[c] (in the last shift cycle)
 //     copies the chain into the shadow registers; each PE switches to its shadow weight when a_first reaches it.
 //     w_in, w_load and w_commit of column c are skewed by c cycles (see hw/tb/test_ws_array.py for the schedule).
+//   - en = 0 holds every PE register (stall).
 
 module ws_array #(
     parameter int N = 4,
@@ -13,6 +14,7 @@ module ws_array #(
 ) (
     input  logic                    clk,
     input  logic                    rst_n,
+    input  logic                    en,
     input  logic [N-1:0][7:0]       a_in,
     input  logic [N-1:0]            a_first,
     input  logic [N-1:0][7:0]       w_in,
@@ -45,6 +47,7 @@ module ws_array #(
       pe #(.ACC_W(ACC_W)) u_pe (
           .clk   (clk),
           .rst_n (rst_n),
+          .en    (en),
           .a_in       (a_h[r][c]),
           .a_first    (f_h[r][c]),
           .a_out      (a_h[r][c+1]),

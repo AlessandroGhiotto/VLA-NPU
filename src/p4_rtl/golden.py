@@ -86,3 +86,10 @@ def tile_cycles(M, N, K, lanes):
     """Array-busy cycles of one tile call (M rows streamed through ceil(K/lanes) x ceil(N/lanes) folds), from the
     first weight-load cycle to the cycle the last partial sum leaves the array: the DSE's closed form."""
     return mapping.ws_cycles(M, N, K, lanes, lanes, double_buffer=True, preload_free=False)
+
+
+def tile_cycles_split(M, N, K, lanes, m_max):
+    """Array-busy cycles when M rows are sent as consecutive tile calls of at most m_max rows each (the accumulator
+    buffer holds m_max rows): the sum of tile_cycles over the pieces."""
+    full, rest = divmod(M, m_max)
+    return full * tile_cycles(m_max, N, K, lanes) + (tile_cycles(rest, N, K, lanes) if rest else 0)

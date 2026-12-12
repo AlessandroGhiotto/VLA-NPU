@@ -9,6 +9,7 @@ Module under test: pe #(parameter int ACC_W = 32)  (Task 5: three weight registe
   w_in, w_load       signed [7:0], 1 bit when w_load = 1, w_pipe <= w_in (the load chain shifts)
   w_commit           1 bit               when 1, w_shadow <= the value w_pipe takes at this edge
   w_out              signed [7:0]        = w_pipe (feeds the load chain of the PE below)
+  en                 1 bit               0: every register holds its value (the core's stall); 1: normal
 
 How the tests drive the PE (the same pattern is used in every later testbench):
   - inputs change on the falling clock edge, so they are stable when the rising edge samples them;
@@ -36,6 +37,7 @@ async def reset(dut):
     """Start the clock, hold reset for two cycles, leave every input at 0, return at a falling edge."""
     cocotb.start_soon(Clock(dut.clk, 1, unit="ns").start())
     dut.rst_n.value = 0
+    dut.en.value = 1
     for sig in (dut.a_in, dut.p_in, dut.w_in, dut.w_load, dut.w_commit, dut.a_first):
         sig.value = 0
     for _ in range(2):
@@ -181,6 +183,19 @@ async def test_pe_first_flag_passes_right(dut):
     dut.a_first.value = 0
     await next_cycle(dut)
     assert int(dut.a_first_out.value) == 0
+
+
+@cocotb.test()
+async def test_pe_enable_holds(dut):
+    """en = 0: no register changes, whatever the inputs; en = 1 again: the PE continues where it stopped."""
+    await reset(dut)
+    await load_weight(dut, 3)
+    assert await mac(dut, 2, p=1, first=1) == 7
+    dut.en.value = 0
+    assert await mac(dut, 5, p=100, first=1, load=9, commit=1) == 7      # p_out held
+    assert dut.a_out.value.to_signed() == 2
+    dut.en.value = 1
+    assert await mac(dut, 1) == 3                                         # still weight 3: the commit of 9 was ignored
 
 
 def test_pe_runner():

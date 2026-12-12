@@ -88,6 +88,12 @@ class GoldenTest(unittest.TestCase):
         # 2 x 2 folds on an 8 x 8 array, M = 8: (4 - 1) * max(8, 8) + (2*8 + 8 + 8 - 2) = 24 + 30
         self.assertEqual(G.tile_cycles(8, 16, 16, 8), 54)
 
+    def test_tile_cycles_split(self):
+        """M larger than the accumulator buffer is sent as pieces of at most m_max rows, one tile call each."""
+        self.assertEqual(G.tile_cycles_split(50, 16, 32, 8, 64), G.tile_cycles(50, 16, 32, 8))
+        self.assertEqual(G.tile_cycles_split(150, 16, 32, 8, 64),
+                         2 * G.tile_cycles(64, 16, 32, 8) + G.tile_cycles(22, 16, 32, 8))
+
 
 if __name__ == "__main__":
     unittest.main()

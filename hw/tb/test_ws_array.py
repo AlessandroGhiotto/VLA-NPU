@@ -36,6 +36,7 @@ def dims(dut):
 async def reset(dut):
     cocotb.start_soon(Clock(dut.clk, 1, unit="ns").start())
     dut.rst_n.value = 0
+    dut.en.value = 1
     for s in INPUTS:
         getattr(dut, s).value = 0
     for _ in range(2):

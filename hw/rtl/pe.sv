@@ -12,14 +12,16 @@
 //
 //   a_out <= a_in, a_first_out <= a_first        (to the PE on the right, one cycle later)
 //   p_out <= p_in + a_in * w                     (to the PE below, one cycle later; int32 wraps, no saturation)
-// All registers in one always_ff, active-low synchronous reset. State registers are named (w_pipe, w_shadow,
-// w_reg, a_reg, f_reg, p_reg) so a cocotb test can overwrite one of them for one cycle (fault injection, spec A7).
+// en = 0 holds every register (the core's stall). All registers in one always_ff, active-low synchronous reset.
+// State registers are named (w_pipe, w_shadow, w_reg, a_reg, f_reg, p_reg) so a cocotb test can overwrite one of
+// them for one cycle (fault injection, spec A7).
 
 module pe #(
     parameter int ACC_W = 32
 ) (
     input  logic                    clk,
     input  logic                    rst_n,
+    input  logic                    en,
     input  logic signed [7:0]       a_in,
     input  logic                    a_first,
     output logic signed [7:0]       a_out,
@@ -50,7 +52,7 @@ module pe #(
       a_reg    <= '0;
       f_reg    <= 1'b0;
       p_reg    <= '0;
-    end else begin
+    end else if (en) begin
       w_pipe <= pipe_next;
       if (w_commit) w_shadow <= pipe_next;
       if (a_first) w_reg <= w_shadow;
