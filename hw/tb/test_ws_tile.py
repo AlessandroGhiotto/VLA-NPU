@@ -276,10 +276,37 @@ async def test_tile_rows(dut):
     await check(dut, rng, 16, 16, 16, True, "tile after rows")
 
 
+@cocotb.test()
+async def test_tile_real_smolvla(dut):
+    """Task 9: the first tile (at most 64 rows, full K, first 2N output columns) of four real SmolVLA layers
+    (hw/stim/smolvla_*.npz from src/p4_rtl/dump_tiles.py), dynamic per-row scales, bf16 output: bit-exact. Skipped
+    when the stimulus files are missing (they are not committed)."""
+    import stimulus as S
+    from conftest import REPO
+    n = dims(dut)
+    files = sorted((REPO / "hw" / "stim").glob("smolvla_*.npz"))
+    if not files:
+        return
+    await reset(dut)
+    for f in files:
+        t = S.tiles(S.quantize_layer(f), n, 64)[0]
+        x, w = t["x_i8"], t["w_i8"][:, :2 * n]
+        m0, sh, sbf = t["m0"][:2 * n], t["shift"][:2 * n], t["scale_bf16"][:2 * n]
+        await load_scales(dut, (m0, sh, sbf))
+        await load_row_scales(dut, t["row_scale_bf16"])
+        y, busy, total = await run_gemm(dut, x, w, True, row_scale=True)
+        exp = requant_bf16_rows(gemm_i32(x, w), sbf[None, :], t["row_scale_bf16"][:, None]).astype(np.int64)
+        assert np.array_equal(y, exp), f"{f.stem}: mismatch at {np.argwhere(y != exp)[:4].tolist()}"
+        log_cycles(test=f"tile real {f.stem}", N=n, M=x.shape[0], K=x.shape[1], Nout=2 * n, M_MAX=64,
+                   busy_cycles=busy, model_cycles=tile_cycles(x.shape[0], 2 * n, x.shape[1], n),
+                   total_cycles=total, extra_cycles=total - busy)
+        assert busy == tile_cycles(x.shape[0], 2 * n, x.shape[1], n)
+
+
 def test_ws_tile_runner():
     srcs = ["pe.sv", "skew.sv", "ws_array.sv", "acc_buf.sv", "ws_core.sv", "rescale.sv", "ws_tile.sv"]
     run_sim("ws_tile", srcs, "test_ws_tile", parameters={"N": 8, "M_MAX": 64, "NOUT_MAX": 64},
             testcase=["test_tile_i8", "test_tile_bf16", "test_tile_back_to_back", "test_tile_backpressure",
-                      "test_tile_per_tensor", "test_tile_rows"])
+                      "test_tile_per_tensor", "test_tile_rows", "test_tile_real_smolvla"])
     run_sim("ws_tile", srcs, "test_ws_tile", parameters={"N": 4, "M_MAX": 64, "NOUT_MAX": 64},
             testcase=["test_tile_fault_hook"])
