@@ -348,6 +348,26 @@ class TestLifetime(unittest.TestCase):
         self.assertIn("5-inf", rows[0]["value"])            # interval: (0.05) / (0.01) = 5 to infinity
         self.assertEqual(rows[-1]["value"], "go")
 
+    def test_campaign_scheme(self):
+        """The gate's scheme (accuracy_gate.csv) with the design's rescale variant; vector when it has none."""
+        import lifetime as L
+        self.assertEqual(L.campaign_scheme("W8A8 static attn-int8 rescale-array", gate="W8A8 dynamic attn-bf16"),
+                         "W8A8 dynamic attn-bf16 rescale-array")
+        self.assertEqual(L.campaign_scheme("W4A16", gate="W8A8 dynamic attn-bf16"),
+                         "W8A8 dynamic attn-bf16 rescale-vector")
+
+    def test_live_bits_campaign_scheme(self):
+        """Under attn-bf16 the cache holds bf16 values and attention keeps no int32 accumulator."""
+        import designs as D
+        import lifetime as L
+        row = next(r for r in D.chosen("SmolVLA") if r["k"] == "1" and r["design"] == "one NPU, k = 1"
+                   and r["point"] == "s = 15")
+        s1 = L.live_bits("smolvla", "S1", row, scheme="W8A8 dynamic attn-bf16 rescale-vector")
+        self.assertAlmostEqual(sum(r["kv_dram_bits"] for r in s1), 2467840 * 16, delta=0.06 * 2467840 * 16)
+        att = [r for r in s1 if r["kind"] in ("attention", "bmm")]      # attention matmuls (bmm) or fused attention
+        self.assertTrue(att)
+        self.assertTrue(all(r["acc_bits"] == 0 for r in att))
+
     def test_live_bits_smolvla(self):
         """Every SmolVLA kernel of the chosen design gets a row; GEMMs hold weight and accumulator bits; the
         expert's reads of the prefix KV give kv bits; the seconds add up to the system's time in part 3b."""

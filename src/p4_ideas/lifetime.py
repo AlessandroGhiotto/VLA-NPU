@@ -1,12 +1,14 @@
 """B1 lifetime model: turns the fault campaign's critical rates into a vulnerability per system (host python3).
 
-live_bits(key, system, row)   one dict per kernel of the system on a part-3b design (level-all memory, the design's
-                              scheme): seconds per run (hierarchy.row_cycles / clock), mult (stage multiplier) and
+live_bits(key, system, row, scheme)   one dict per kernel of the system on a part-3b design (level-all memory; the
+                              CLI passes the scheme the campaign ran, campaign_scheme): seconds per run (hierarchy.row_cycles / clock), mult (stage multiplier) and
                               the bits the kernel holds on chip while it runs:
     weight_bits   GEMM weight tile, tile.k x tile.n x weight bits x buffers;
-    acc_bits      int32 values: the array's lanes^2 partial-sum registers (GEMM, bmm, attention), the GEMM's
-                  int32 output tile x buffers (int32 under both rescale variants), the attention score tile
-                  (lanes^2 x 32), and the int32 output a vector kernel keeps resident (on-chip int32 term);
+    acc_bits      int32 values: the array's lanes^2 partial-sum registers and the GEMM's int32 output tile x
+                  buffers (int32 under both rescale variants), the attention score tile (lanes^2 x 32), and the
+                  int32 output a vector kernel keeps resident (on-chip int32 term); attention matmuls (bmm) and
+                  fused attention count here only with int8 attention, with bf16 attention they hold floats
+                  (act_bits), as in the campaign, whose acc site then covers the linear layers only;
     act_bits      activation tiles (GEMM X, attention Q and output, vector kernels' working set); no fault site of
                   the campaign covers them, so they are reported but not in V;
     kv_bits       on-chip tile of an interface tensor (the prefix KV cache System 1 reads);
@@ -123,33 +125,52 @@ def vulnerability(rates, bits, k, domain, period_s=None, threshold="floor"):
     return _finish(groups)
 
 
-def _operand_tiles(k, hw):
-    """{buffer: on-chip bits} of a GEMM / bmm / attention kernel's operand tiles, and its int32 bits."""
+def _operand_tiles(k, hw, int_attention=True):
+    """{buffer: on-chip bits} of a GEMM / bmm / attention kernel's operand tiles, and its int32 bits (attention: the
+    partial-sum registers and the score tile; with a bf16 attention these hold floats, returned as activations)."""
     d, ln = k.dims, hw.lanes
     if k.kind in ("gemm", "bmm"):
         tile, db, xb, wb, ab, _ = HI._gemm_info(k, hw)
         tm, tn, tk = min(tile.m, d["M"]), min(tile.n, d["N"]), min(tile.k, d["K"])
         cx, cw, cy = (1 + bool(b) for b in db)
         x, w, _ = CM._gemm_roles(k.ops[0])
-        return {x: tm * tk * xb * 8 * cx}, {w: tk * tn * wb * 8 * cw}, ln * ln * 32 + tm * tn * ab * 8 * cy
+        acc = ln * ln * 32 + tm * tn * ab * 8 * cy
+        if k.kind == "bmm" and not int_attention:          # an attention matmul in bf16: no int32 accumulator
+            return {x: tm * tk * xb * 8 * cx, "acc": acc}, {w: tk * tn * wb * 8 * cw}, 0.0
+        return {x: tm * tk * xb * 8 * cx}, {w: tk * tn * wb * 8 * cw}, acc
     q, kk, v = (b for b, _ in k.ops[0].ins[:3])
     y = k.ops[0].outs[0][0]
     qb, kb, vb, yb = ((CM._fb(k, b) for b in (q, kk, v, y)) if k.fmts else (hw.elem_bytes,) * 4)
     E, L, S = d["E"], min(ln, d["L"]), min(ln, d["S"])
     acts = {q: 2 * L * E * qb * 8, y: 2 * L * E * yb * 8, kk: 2 * S * E * kb * 8, v: 2 * S * E * vb * 8}
-    return acts, {}, ln * ln * 32 + ln * ln * 32
+    if int_attention:
+        return acts, {}, ln * ln * 32 + ln * ln * 32
+    acts["scores"] = ln * ln * 32 + ln * ln * 32
+    return acts, {}, 0.0
 
 
-def live_bits(key, system, row):
+def campaign_scheme(design_scheme, gate=None):
+    """The scheme the fault campaign ran (the accuracy gate's choice, e.g. "W8A8 dynamic attn-bf16") with the rescale
+    variant of the design's scheme ("rescale-vector" when the design's scheme has none)."""
+    if gate is None:
+        gate = (RESULTS / "accuracy_gate.csv").read_text().splitlines()[-1].split("chosen:")[1].strip()
+    sch = SCHEMES.get(design_scheme.split(" / ")[-1].strip())
+    return f"{gate} rescale-{sch.rescale if sch is not None and sch.rescale else 'vector'}"
+
+
+def live_bits(key, system, row, scheme=None):
+    """scheme None = the design's own scheme for the system; otherwise this scheme for both systems."""
     spec = D.engine_of(row, system)
     f = D.clock_of(row, system)
-    scheme = row["s2_scheme"] if system == "S2" else row["s1_scheme"]
+    kv_scheme = scheme or row["s1_scheme"]                 # the cache is written in System 1's format
+    scheme = scheme or (row["s2_scheme"] if system == "S2" else row["s1_scheme"])
     hw = D.hardware(spec, f, scheme)
     prm = CM.load_params(D.ROOT / "configs" / "p3" / "cost_params_fill.json")
     stg = ST.stage_kernels_q(key, scheme)
     systems = HI.stage_systems_opt(key, stg)
     iface = {name for (_st, name) in HI.interface_pairs(key)} if system == "S1" else set()
-    kv_fmt = FORMAT_BYTES[interface_format(SCHEMES[row["s1_scheme"]])]
+    kv_fmt = FORMAT_BYTES[interface_format(SCHEMES[kv_scheme])]
+    int_att = SCHEMES[scheme].attention == "int8"
     seen, out = set(), []
     for st, (ks, mult) in stg.items():
         if systems[st] != system:
@@ -160,7 +181,7 @@ def live_bits(key, system, row):
             wbits = abits = kvbits = kvdram = 0.0
             accbits = r.get("resident", 0) * 8.0
             if k.kind in ("gemm", "bmm", "attention"):
-                acts, ws, acc = _operand_tiles(k, hw)
+                acts, ws, acc = _operand_tiles(k, hw, int_att)
                 accbits += acc
                 for b, n in {**acts, **ws}.items():
                     if b in iface:
@@ -213,7 +234,8 @@ def run(model="smolvla", point="s = 15"):
     rows = [r for r in D.chosen(m["name"]) if r["point"] == point]
     out = []
     for row in sorted(rows, key=lambda r: (int(r["k"]), r["design"])):
-        bits = live_bits(model, "S2", row) + live_bits(model, "S1", row)
+        bits = [b for sysn in ("S2", "S1")
+                for b in live_bits(model, sysn, row, campaign_scheme(row[f"{sysn.lower()}_scheme"]))]
         k = int(row["k"])
         for domain in ("onchip", "dram"):
             for thr in ("floor", "fixed"):
