@@ -77,6 +77,7 @@ import cost_model as CM  # noqa: E402
 import dse  # noqa: E402
 import dse_quant as DQ  # noqa: E402
 import hierarchy as HI  # noqa: E402
+import energy as EP  # noqa: E402
 import hw_cost as H  # noqa: E402
 import realtime as RT  # noqa: E402
 import stages as ST  # noqa: E402
@@ -99,7 +100,8 @@ LEVEL_POLICIES = {"off": ("heuristic", "min_traffic"),
 OPTION_SETS = {"pi05": ("pi05_adarms_table",), "groot": ("groot_kv_once",)}
 ONE_K1, ONE_K, TWO_NPU = "one NPU, k = 1", "one NPU, S2 every k", "two NPUs, S2 every k"
 CHIP = "two engines, one chip, S2 every k"
-LEAK = dse.EN["leakage_w_per_mm2"]
+EN = dse.EN
+SPLIT_LEAK = "logic_leakage_w_per_mm2" in EN     # logic and SRAM/PHY leak at different rates (energy.leakage_w)
 DRAM_PJ = dse.EN["dram_pj_per_byte"]
 BW_A, F_A = np.array(BWS, dtype=float), np.array(CLOCKS, dtype=float)
 V2 = np.array([(RT.volt(f) / RT.volt(1.0)) ** 2 for f in CLOCKS])
@@ -127,6 +129,15 @@ def engine_area(N, spad_kb, s2, s1=None):
     """mm2 of one engine without PHY running schemes s2 (and s1), inf when no PE covers the union."""
     try:
         return H.npu_area(N, spad_kb, 0, 1, *_units(s2, s1 or s2))
+    except ValueError:
+        return np.inf
+
+
+@lru_cache(maxsize=None)
+def engine_logic(N, s2, s1=None):
+    """mm2 of logic of engine_area's engine (energy.leakage_w), inf when no PE covers the union."""
+    try:
+        return H.npu_logic(N, 1, *_units(s2, s1 or s2))
     except ValueError:
         return np.inf
 
@@ -517,6 +528,8 @@ def _bundle_designs(space, key, opts, level, margin, l2_only=None, objective="ar
                     for a in SCHEMES4] for N, spad, _ in hws])
     if l2_only is not None and level != "off":
         AR = np.where(np.array(l2s)[None, None, None, :, None] == l2_only, AR, np.inf)
+    LG = np.array([[[engine_logic(N, a, c) for c in SCHEMES4] for a in SCHEMES4]
+                   for N, spad, _ in hws])[:, :, :, None, None]
     m0 = RT.MODELS[key]
     out = []
 
@@ -527,10 +540,15 @@ def _bundle_designs(space, key, opts, level, margin, l2_only=None, objective="ar
             sides = []
             for T, M, E, own in ((T2, M2, E2, s2), (T1, M1, E1, s1)):
                 ea = np.array([engine_area(N, spad, own) for N, spad, _ in hws])
-                V = np.stack([np.repeat(ea, len(CLOCKS)), T[:, i, j, li, bi].ravel(),
-                              np.repeat(M[:, i, j, li, bi], len(CLOCKS)), E[:, i, j, li].ravel()], 1)
+                el = np.array([engine_logic(N, own) for N, spad, _ in hws])
+                cols = [np.repeat(ea, len(CLOCKS)), T[:, i, j, li, bi].ravel(),
+                        np.repeat(M[:, i, j, li, bi], len(CLOCKS)), E[:, i, j, li].ravel(), np.repeat(el, len(CLOCKS))]
+                # the logic area is a front axis only when it changes the leakage (split rates); otherwise the
+                # fronts (and so every tie) stay those of part 3
+                V = np.stack(cols if SPLIT_LEAK else cols[:4], 1)
                 keep = _pareto(V)
-                sides.append(([divmod(int(x), len(CLOCKS)) for x in keep], tuple(V[keep, c] for c in range(4))))
+                sides.append(([divmod(int(x), len(CLOCKS)) for x in keep],
+                              tuple(np.stack(cols, 1)[keep, c] for c in range(5))))
             fronts[(bi, li, i, j)] = sides
 
     for point, m in DQ.operating_points(m0):
@@ -538,6 +556,7 @@ def _bundle_designs(space, key, opts, level, margin, l2_only=None, objective="ar
         G2, G1 = T2[..., :, None], T1[..., None, :]                 # (H, A, B, L, BW, F2, F1)
         GE2, GE1 = E2[:, :, :, :, None, :, None], E1[:, :, :, :, None, None, :]
         ARg = AR[..., None, None]
+        LGg = LG[..., None, None]
 
         def one_npu(k):
             p2 = k * P1
@@ -546,7 +565,7 @@ def _bundle_designs(space, key, opts, level, margin, l2_only=None, objective="ar
             if not ok.any():
                 return None
             a = np.where(ok, ARg, np.inf)
-            pw_all = GE2 * 1e-3 / p2 + GE1 * 1e-3 / P1 + LEAK * ARg
+            pw_all = GE2 * 1e-3 / p2 + GE1 * 1e-3 / P1 + EP.leakage_w(EN, ARg, LGg)
             if objective == "power":
                 pwo = np.where(ok, pw_all, np.inf)
                 pw = np.where(pwo == pwo.min(), pwo, np.inf)
@@ -584,21 +603,24 @@ def _bundle_designs(space, key, opts, level, margin, l2_only=None, objective="ar
             ar = np.array([[[round(DQ.pair_area(N, spad, bw, 1, s, s), 3) for bw in BWS] for s in SCHEMES4]
                            for N, spad, _ in hws])[..., None]
             ar = np.broadcast_to(ar, t2.shape)
+            lg = np.array([[[engine_logic(N, s) for bw in BWS] for s in SCHEMES4] for N, spad, _ in hws])[..., None]
+            lg = np.broadcast_to(lg, t2.shape)
             ok2, ok1 = t2 <= k * P1, t1 <= D1
             if not ok2.any() or not ok1.any():
                 return None
-            arf, e2f, e1f = ar.ravel(), e2.ravel(), e1.ravel()
+            arf, e2f, e1f, lgf = ar.ravel(), e2.ravel(), e1.ravel(), lg.ravel()
             if objective == "power":
                 # the two NPUs are independent: each one's least power (its energy rate plus its leakage)
-                q2 = np.where(ok2.ravel(), e2f * 1e-3 / p2 + LEAK * arf, np.inf)
-                q1 = np.where(ok1.ravel(), e1f * 1e-3 / P1 + LEAK * arf, np.inf)
+                q2 = np.where(ok2.ravel(), e2f * 1e-3 / p2 + EP.leakage_w(EN, arf, lgf), np.inf)
+                q1 = np.where(ok1.ravel(), e1f * 1e-3 / P1 + EP.leakage_w(EN, arf, lgf), np.inf)
                 s2i = np.flatnonzero(q2 <= q2.min() * (1 + 1e-12))
                 s1i = np.flatnonzero(q1 <= q1.min() * (1 + 1e-12))
             else:
                 s2i = np.flatnonzero((ok2 & (ar <= ar[ok2].min() + 1e-9)).ravel())
                 s1i = np.flatnonzero((ok1 & (ar <= ar[ok1].min() + 1e-9)).ravel())
             a = arf[s2i][:, None] + arf[s1i][None, :]
-            pw = e2f[s2i][:, None] * 1e-3 / p2 + e1f[s1i][None, :] * 1e-3 / P1 + LEAK * a
+            la = lgf[s2i][:, None] + lgf[s1i][None, :]
+            pw = e2f[s2i][:, None] * 1e-3 / p2 + e1f[s1i][None, :] * 1e-3 / P1 + EP.leakage_w(EN, a, la)
             if objective == "power":
                 i, j = np.unravel_index(np.argmin(np.where(pw <= pw.min() * (1 + 1e-12), a, np.inf)), pw.shape)
             else:
@@ -631,8 +653,8 @@ def _bundle_designs(space, key, opts, level, margin, l2_only=None, objective="ar
                 c2, c1 = fronts[(bi, li, i, j)]
                 if not len(c2) or not len(c1):
                     continue
-                A2, t2, m2, e2 = (x[:, None] for x in c2[1])
-                A1, t1, m1, e1 = (x[None, :] for x in c1[1])
+                A2, t2, m2, e2, L2e = (x[:, None] for x in c2[1])
+                A1, t1, m1, e1, L1e = (x[None, :] for x in c1[1])
                 t1s = CT.s1_time_shared(t1, m1, t2, m2, k, P1)
                 t2s = CT.s1_time_shared(t2, m2, t1, m1, 1, P1)
                 ok = (t1s <= D1) & (t2s <= p2)
@@ -640,7 +662,7 @@ def _bundle_designs(space, key, opts, level, margin, l2_only=None, objective="ar
                     continue
                 area = np.round(A2 + A1 + phy_mm2(bw) + l2 * H.EN["sram_mm2_per_mb"], 3)
                 a = np.where(ok, area, np.inf)
-                pw_all = np.where(ok, e2 * 1e-3 / p2 + e1 * 1e-3 / P1 + LEAK * area, np.inf)
+                pw_all = np.where(ok, e2 * 1e-3 / p2 + e1 * 1e-3 / P1 + EP.leakage_w(EN, area, L2e + L1e), np.inf)
                 if objective == "power":
                     # least power lies on the fronts: power grows with engine area and energy, both front axes
                     pmin = pw_all.min()

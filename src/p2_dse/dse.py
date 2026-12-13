@@ -12,7 +12,7 @@ Weight preload is physical (max(T, R) per fold). Compute cycles and DRAM bytes o
 (N, scratchpad, precision, tiling), so each kernel is costed once per such point and the bandwidth x clock grid is
 evaluated in closed form: time = sum_k max(compute_k / f, bytes_k / (eta_k BW)) + lat / f.
 
-Energy and area (configs/p2/energy.json, stated assumptions): MACs, vector lane-ops and SRAM bytes at
+Energy and area (configs/p2/energy.json, stated assumptions; ENERGY_PARAMS names another file, src/common/energy.py): MACs, vector lane-ops and SRAM bytes at
 V(f)^2 / V(1 GHz)^2, DRAM bytes at a fixed pJ/B, leakage per mm^2; area = PEs + lanes + SRAM + DRAM PHY.
 SRAM traffic is approximated as 2 x the DRAM bytes (fill and drain) + 2 x MACs x element / N (operand feeds).
 
@@ -37,8 +37,8 @@ systems is also reported. A design with no feasible hardware point is written wi
 """
 import csv
 import itertools
-import json
 import math
+import os
 import sys
 from functools import lru_cache
 from pathlib import Path
@@ -48,10 +48,11 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(REPO / "src" / "common")]
 import cost_model as CM  # noqa: E402
+import energy as EP  # noqa: E402
 import realtime as RT  # noqa: E402
 
-OUT = REPO / "results" / "p2_dse"
-EN = json.loads((REPO / "configs" / "p2" / "energy.json").read_text())
+OUT = REPO / "results" / os.environ.get("P2_DSE_OUT", "p2_dse")   # P2_DSE_OUT: results subdirectory
+EN = EP.load_energy()                    # configs/p2/energy.json, or the file named by ENERGY_PARAMS
 
 ARRAYS = [32, 64, 128, 256, 512]
 SPAD_KB = [32, 64, 128, 256]
@@ -141,6 +142,11 @@ def system_energy(arrs, prec, f):
     return (dyn + ev["dram"] * EN["dram_pj_per_byte"]) * 1e-12
 
 
+def logic_area(N, prec):
+    """mm2 of logic (PEs and vector lanes): area without SRAM and PHY (energy.leakage_w)."""
+    return N * N * EN["pe_mm2"][prec] + N * EN["lane_mm2"]
+
+
 def area(N, spad_kb, prec, bw):
     return (N * N * EN["pe_mm2"][prec] + N * EN["lane_mm2"] + N * spad_kb / 1024 * EN["sram_mm2_per_mb"]
             + bw / 12.8 * EN["dram_phy_mm2_per_12_8_gbs"])
@@ -196,7 +202,8 @@ def _best(space):
     by = {}
     for r in space:
         by.setdefault((r["model"], r["system"]), {}).setdefault(tuple(r[k] for k in HW), {})[r["clock_ghz"]] = r
-    leak = EN["leakage_w_per_mm2"]
+    def logic(rs):
+        return np.array([logic_area(r["N"], r["precision"]) for r in rs])
     out = []
     for key, m0 in RT.MODELS.items():
         s2, s1 = by[(key, "S2")], by[(key, "S1")]
@@ -207,8 +214,9 @@ def _best(space):
             P1, D1 = RT.s1_period(m), RT.s1_deadline(m)
 
             def power(r2, r1, p2, a):
-                """Average power: S2 energy per p2, S1 energy per P1, leakage of area a."""
-                return r2["energy_mj"] * 1e-3 / p2 + r1["energy_mj"] * 1e-3 / P1 + leak * a
+                """Average power: S2 energy per p2, S1 energy per P1, leakage of r1's hardware (area a)."""
+                return (r2["energy_mj"] * 1e-3 / p2 + r1["energy_mj"] * 1e-3 / P1
+                        + EP.leakage_w(EN, a, logic_area(r1["N"], r1["precision"])))
 
             def one_npu(ok, p2):
                 """Least-area hardware and clock pair; also the least power on that hardware with one clock."""
@@ -231,8 +239,9 @@ def _best(space):
                     return None
                 t = col(r2s, "time_ms")[:, None] / 1e3 + col(r1s, "time_ms")[None, :] / 1e3
                 a = col(r2s, "area_mm2")[:, None] + col(r1s, "area_mm2")[None, :]
+                la = logic(r2s)[:, None] + logic(r1s)[None, :]
                 pw = (col(r2s, "energy_mj")[:, None] * 1e-3 / p2 + col(r1s, "energy_mj")[None, :] * 1e-3 / P1
-                      + leak * a)
+                      + EP.leakage_w(EN, a, la))
                 ok = ok_sum(t)
                 if not ok.any():
                     return None

@@ -22,7 +22,7 @@ import hierarchy as H  # noqa: E402
 import realtime as RT  # noqa: E402
 import stages as ST  # noqa: E402
 
-OUT = ROOT.parent / "results" / "p3_mem"
+OUT = DM.OUT                             # results/p3_mem, or results/$MEM_OUT (dse_mem)
 SCHEME = "W8A8 static attn-int8 rescale-vector"     # the scheme the sweep chooses most often
 RIDGE_LANES, RIDGE_GBS = 64, 51.2                    # edge 64x64 NPU, 1 GHz, LPDDR5 x4
 

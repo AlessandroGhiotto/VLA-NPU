@@ -59,12 +59,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(ROOT / "p2_dse"), str(ROOT / "common")]
 import cost_model as CM  # noqa: E402
 import dse  # noqa: E402
+import energy as EP  # noqa: E402
 import hw_cost as H  # noqa: E402
 import realtime as RT  # noqa: E402
 import stages as ST  # noqa: E402
 from formats import FORMAT_BYTES, SCHEMES  # noqa: E402
 
-OUT = ROOT.parent / "results" / "p3_quant"
+OUT = ROOT.parent / "results" / os.environ.get("QUANT_OUT", "p3_quant")
 ARRAYS, SPAD_KB, BWS, CLOCKS, POLICIES = dse.ARRAYS, dse.SPAD_KB, dse.BWS, dse.CLOCKS, dse.POLICIES
 VEC_MULTS = (1, 2, 4)
 ALL = tuple(s for s in SCHEMES if s != "int8 (part 2)")      # int8 (part 2) is the no-conversion reference
@@ -73,7 +74,6 @@ SCHEME_SETS = {"all schemes, mixing": (ALL, True),
                "part 2 (no conversions)": (("fp32", "bf16", "int8 (part 2)"), False),
                "bf16 at least": (("fp32", "bf16"), False)}
 SET_VECS = {"part 2 (no conversions)": (1,), "bf16 at least": (1,)}
-LEAK = dse.EN["leakage_w_per_mm2"]
 
 
 def elem_bytes(scheme):
@@ -185,6 +185,17 @@ def pair_area(N, spad_kb, bw, vec_mult, s2, s1):
 
 
 @lru_cache(maxsize=None)
+def _logic_r(N, vec_mult, s2, s1):
+    """mm2 of logic of pair_area's NPU (energy.leakage_w), inf when no PE covers the union."""
+    a, b = SCHEMES[s2], SCHEMES[s1]
+    try:
+        return H.npu_logic(N, vec_mult, a.mac_formats | b.mac_formats, a.rescale_unit or b.rescale_unit,
+                           a.dequantizer or b.dequantizer)
+    except ValueError:
+        return np.inf
+
+
+@lru_cache(maxsize=None)
 def _area_r(N, spad_kb, bw, vec_mult, s2, s1):
     a = pair_area(N, spad_kb, bw, vec_mult, s2, s1)
     return np.inf if a is None else round(a, 3)
@@ -284,6 +295,7 @@ def best_designs(space):
 def _cols(rows):
     c = {k: np.array([r[k] for r in rows]) for k in ("time_ms", "energy_mj", "area_mm2", "clock_ghz")}
     c["t"] = c["time_ms"] / 1e3
+    c["logic"] = np.array([_logic_r(r["N"], r["vec_mult"], r["scheme"], r["scheme"]) for r in rows])
     return c
 
 
@@ -337,8 +349,14 @@ def _best(space, mixing):
                     tbl[h[:2] + h[3:5]] = np.array([[_area_r(h[0], h[1], h[3], h[4], a, b) for b in names]
                                                      for a in names])
             AR = np.stack([tbl[h[:2] + h[3:5]][to2[g]][:, to1[g]] for g, h in enumerate(hws)])
+            tbl_l = {}
+            for h in hws:
+                if (h[0], h[4]) not in tbl_l:
+                    tbl_l[(h[0], h[4])] = np.array([[_logic_r(h[0], h[4], a, b) for b in names] for a in names])
+            LG = np.stack([tbl_l[(h[0], h[4])][to2[g]][:, to1[g]] for g, h in enumerate(hws)])
         else:
             AR = np.broadcast_to(c1["area_mm2"][I1][:, None, :], (len(hws), I2.shape[1], I1.shape[1]))
+            LG = np.broadcast_to(c1["logic"][I1][:, None, :], AR.shape)
         T2, T1 = c2["t"][I2][:, :, None], c1["t"][I1][:, None, :]
         E2, E1 = c2["energy_mj"][I2][:, :, None], c1["energy_mj"][I1][:, None, :]
         F2, F1 = c2["clock_ghz"][I2][:, :, None], c1["clock_ghz"][I1][:, None, :]
@@ -352,7 +370,7 @@ def _best(space, mixing):
                 if not ok.any():
                     return None
                 a = np.where(ok, AR, np.inf)
-                pw_all = E2 * 1e-3 / p2 + E1 * 1e-3 / P1 + LEAK * AR
+                pw_all = E2 * 1e-3 / p2 + E1 * 1e-3 / P1 + EP.leakage_w(dse.EN, AR, LG)
                 pw = np.where(a == a.min(), pw_all, np.inf)
                 g, i, j = np.unravel_index(np.argmin(pw), pw.shape)
                 # one clock for both systems, same hardware and schemes
@@ -373,7 +391,9 @@ def _best(space, mixing):
                 s2i = np.flatnonzero(ok2 & (c2["area_mm2"] <= c2["area_mm2"][ok2].min() + 1e-9))
                 s1i = np.flatnonzero(ok1 & (c1["area_mm2"] <= c1["area_mm2"][ok1].min() + 1e-9))
                 a = c2["area_mm2"][s2i][:, None] + c1["area_mm2"][s1i][None, :]
-                pw = c2["energy_mj"][s2i][:, None] * 1e-3 / p2 + c1["energy_mj"][s1i][None, :] * 1e-3 / P1 + LEAK * a
+                la = c2["logic"][s2i][:, None] + c1["logic"][s1i][None, :]
+                pw = (c2["energy_mj"][s2i][:, None] * 1e-3 / p2 + c1["energy_mj"][s1i][None, :] * 1e-3 / P1
+                      + EP.leakage_w(dse.EN, a, la))
                 pw = np.where(a <= a.min() + 1e-9, pw, np.inf)
                 i, j = np.unravel_index(np.argmin(pw), pw.shape)
                 r2, r1 = rows2[s2i[i]], rows1[s1i[j]]

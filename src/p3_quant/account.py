@@ -24,6 +24,7 @@ contains only conversion ops, else to non-linear.
   python3 src/p3_quant/account.py   -> results/p3_quant/bounds.csv, results/p3_quant/account.csv
 """
 import csv
+import os
 import math
 import re
 import sys
@@ -37,7 +38,7 @@ import realtime as RT  # noqa: E402
 import stages as ST  # noqa: E402
 from formats import FORMAT_BYTES, SCHEMES  # noqa: E402
 
-OUT = REPO / "results" / "p3_quant"
+OUT = REPO / "results" / os.environ.get("QUANT_OUT", "p3_quant")
 CONV = {"quantize": "quantize", "amax": "quantize", "dequantize": "dequantize",
         "rescale": "accumulator and rescale", "rescale_dyn": "accumulator and rescale"}
 CATS = ["GEMM operands", "accumulator and rescale", "quantize", "dequantize", "non-linear (bf16)", "attention"]

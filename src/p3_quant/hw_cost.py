@@ -1,8 +1,8 @@
 """Area and energy of the part 3a units (dual-mode PE, rescale unit, dequantizer, wider vector unit).
 
 With vec_mult 1, no units and one MAC format, npu_area equals dse.area; with a uniform scheme system_energy_q equals
-dse.system_energy on the same kernels (constants from configs/p2/energy.json)."""
-import json
+dse.system_energy on the same kernels (constants from configs/p2/energy.json, or the file named by ENERGY_PARAMS:
+src/common/energy.py)."""
 import math
 import sys
 from pathlib import Path
@@ -11,10 +11,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(ROOT / "p2_dse"), str(ROOT / "common")]
 import cost_model as CM  # noqa: E402
 import kernels as KM  # noqa: E402
+import energy as EP  # noqa: E402
 import realtime as RT  # noqa: E402
 from formats import FORMAT_BYTES  # noqa: E402
 
-EN = json.loads((ROOT.parent / "configs" / "p2" / "energy.json").read_text())
+EN = EP.load_energy()                    # configs/p2/energy.json, or the file named by ENERGY_PARAMS
 
 
 def pe_area(mac_formats) -> float:
@@ -31,6 +32,17 @@ def npu_area(N, spad_kb, bw, vec_mult, mac_formats, rescale_unit, dequantizer) -
     return (N * N * pe_area(mac_formats) + vec_mult * N * EN["lane_mm2"] + N * spad_kb / 1024 * EN["sram_mm2_per_mb"]
             + bw / 12.8 * EN["dram_phy_mm2_per_12_8_gbs"]
             + (N * EN["rescale_lane_mm2"] if rescale_unit else 0) + (N * EN["dequant_lane_mm2"] if dequantizer else 0))
+
+
+def npu_logic(N, vec_mult, mac_formats, rescale_unit, dequantizer) -> float:
+    """mm2 of an engine's logic (PEs, vector lanes, rescale and dequantizer lanes): npu_area without SRAM and PHY."""
+    return (N * N * pe_area(mac_formats) + vec_mult * N * EN["lane_mm2"]
+            + (N * EN["rescale_lane_mm2"] if rescale_unit else 0) + (N * EN["dequant_lane_mm2"] if dequantizer else 0))
+
+
+def chip_logic(engines) -> float:
+    """mm2 of logic of the engines of one chip (chip_area's `engines`)."""
+    return sum(npu_logic(e[0], *e[2:]) for e in engines)
 
 
 def chip_area(engines, bw, l2_mb) -> float:
