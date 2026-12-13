@@ -202,7 +202,7 @@ class _Instrument:
             return fwd
         # int8 weights from the checkpoint's weights (bf16 for the VLM and expert); outputs in the input's dtype
         sw = self.scales.weight[name]
-        wq = quantize_weight(lin.weight.detach().float(), sw)
+        wq = quantize_weight(lin.weight.detach().float(), sw).to(torch.int8)      # stored as int8 (memory)
         sx_static = self.scales.act.get(name)
 
         def fwd(x):

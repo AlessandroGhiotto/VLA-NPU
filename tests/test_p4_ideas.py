@@ -13,6 +13,7 @@ for p in (ROOT / "src" / "p4_ideas", ROOT / "src" / "common", ROOT / "src" / "p4
 import harness as H  # noqa: E402
 import static_patches as SP  # noqa: E402
 import quant as Q  # noqa: E402
+import faults as F  # noqa: E402
 from golden import gemm_i32  # noqa: E402
 
 
@@ -115,5 +116,65 @@ class TestQuantNumpy(unittest.TestCase):
         self.assertEqual(int(Q.wrap32(np.array([12345]))[0]), 12345)
 
 
+class TestFaults(unittest.TestCase):
+    def test_flip_int8(self):
+        self.assertEqual(F.flip_bit_int8(0, 7), -128)
+        self.assertEqual(F.flip_bit_int8(-1, 0), -2)
+        self.assertEqual(F.flip_bit_int8(5, 1), 7)
+        self.assertEqual(F.flip_bit_int8(-128, 7), 0)
+
+    def test_flip_int32(self):
+        self.assertEqual(F.flip_bit_int32(0, 31), -2 ** 31)
+        self.assertEqual(F.flip_bit_int32(-1, 0), -2)
+        self.assertEqual(F.flip_bit_int32(100, 20), 100 + 2 ** 20)
+
+    def test_flip_bf16(self):
+        self.assertEqual(F.flip_bit_bf16(0x3F80, 15), 0xBF80)          # 1.0 -> -1.0
+        self.assertEqual(F.flip_bit_bf16(0x3F80, 0), 0x3F81)
+
+    def test_sample_uniform(self):
+        """Two layers with 3:1 weight counts: about 75 % / 25 % of 4,000 samples; bits uniform over 0..7."""
+        rng = np.random.default_rng(0)
+        shapes = {"a": [(3, 100)], "b": [(1, 100)]}
+        specs = [F.sample_fault("prefix", "weight", "transient", rng, shapes) for _ in range(4000)]
+        share_a = sum(s.layer == "a" for s in specs) / 4000
+        self.assertAlmostEqual(share_a, 0.75, delta=0.03)
+        self.assertEqual({s.bit for s in specs}, set(range(8)))
+        self.assertTrue(all(0 <= s.index[0] < (3 if s.layer == "a" else 1) and 0 <= s.index[1] < 100 for s in specs))
+        self.assertTrue(all(s.step is None for s in specs))
+
+    def test_sample_acc_calls_and_steps(self):
+        """acc: calls weighted by their output size; expert_j stages carry step j; 32 bits."""
+        rng = np.random.default_rng(1)
+        shapes = {"x": [(10, 10), (30, 10)]}
+        specs = [F.sample_fault("expert_4", "acc", "transient", rng, shapes) for _ in range(4000)]
+        self.assertAlmostEqual(sum(s.call == 1 for s in specs) / 4000, 0.75, delta=0.03)
+        self.assertEqual(max(s.bit for s in specs), 31)
+        self.assertTrue(all(s.step == 4 for s in specs))
+
+    def test_stage_of(self):
+        self.assertEqual(F.stage_of("vlm_with_expert.vlm.model.vision_model.encoder.layers.0.mlp.fc1"), "vision")
+        self.assertEqual(F.stage_of("vlm_with_expert.vlm.model.connector.modality_projection.proj"), "vision")
+        self.assertEqual(F.stage_of("vlm_with_expert.vlm.model.text_model.layers.3.mlp.up_proj"), "prefix")
+        self.assertEqual(F.stage_of("state_proj"), "prefix")
+        self.assertEqual(F.stage_of("attn.prefix.3.qk"), "prefix")
+        self.assertEqual(F.stage_of("vlm_with_expert.lm_expert.layers.3.mlp.up_proj"), "expert")
+        self.assertEqual(F.stage_of("action_time_mlp_in"), "expert")
+        self.assertEqual(F.stage_of("attn.expert.0.pv1"), "expert")
+
+    def test_wilson(self):
+        lo, hi = F.wilson(10, 100)
+        self.assertAlmostEqual(lo, 0.055, delta=0.001)
+        self.assertAlmostEqual(hi, 0.174, delta=0.001)
+        self.assertEqual(F.wilson(0, 0), (0.0, 1.0))
+
+    def test_classify(self):
+        self.assertEqual(F.classify(0.001, 1.0, False, 0.0), ("masked", False))
+        self.assertEqual(F.classify(0.5, 1.0, False, 0.06), ("tolerable", True))
+        self.assertEqual(F.classify(1.5, 1.0, False, 0.01), ("critical", False))
+        self.assertEqual(F.classify(float("nan"), 1.0, True, float("nan")), ("critical", True))
+
+
 if __name__ == "__main__":
     unittest.main()
+
