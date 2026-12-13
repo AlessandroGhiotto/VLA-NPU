@@ -1,0 +1,7 @@
+design,node,area_um2_per_mac,pj_per_mac,pj_per_mac_at_0_733v,source
+"this work, ws_core N = 8, PE only","ASAP7 (7 nm predictive), TT 0.70 V",118.8,0.2584,0.2834,"results/p4_rtl/synth.csv (Yosys area / 64), power.csv (mean of 4 real SmolVLA layers, gate level)"
+"this work, ws_core N = 8, whole core","ASAP7 (7 nm predictive), TT 0.70 V",143.3,0.4635,0.5082,"same; all standard cells incl. skews, accumulate adders, sequencer, clock tree; SRAM macros apart"
+literature constants (configs/p2/energy.json),"7 nm class, 0.733 V",120.0,0.07,0.07,Horowitz 2014 scaled by ~1/4; TPUv1 PE area scaled to 7 nm (energy.json _doc)
+"Horowitz, int8 multiply + 8-bit add","45 nm, 0.9 V",318,0.23,,"M. Horowitz, ISSCC 2014: 8-bit multiply 0.2 pJ / 282 um2, 8-bit add 0.03 pJ / 36 um2 (a 32-bit accumulate add is 0.1 pJ / 137 um2)"
+"Google TPUv1, matrix unit (256 x 256 int8)","28 nm, 700 MHz",1212,0.87,,"derived from Jouppi et al., ISCA 2017: die <= 331 mm2, matrix unit 24 % of the die, 65,536 MACs; 40 W busy die power / (65,536 MACs x 0.7 GHz), so the energy is the whole die's per MAC"
+"Gemmini, 16 x 16 spatial array",Intel 22FFL,453,,,"Genc et al., DAC 2021 (arXiv 1911.09925), Fig. 6: spatial array 116K um2, 11.3 % of 1,029K um2; no absolute power given; data type not stated for this configuration"

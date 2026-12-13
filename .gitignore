@@ -71,6 +71,8 @@ results/p3_mem/space.csv
 
 # bounded part-3b sweeps: the full space is large
 results/p3_mem_*/space.csv
+# part-4 DSE reruns (main, reference, capped): the full spaces are large
+results/p4_rtl/**/space.csv
 # professor feedback: kept locally, not on GitHub
 feedbacks/
 
