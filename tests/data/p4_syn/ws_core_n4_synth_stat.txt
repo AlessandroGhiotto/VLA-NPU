@@ -1,0 +1,136 @@
+=== acc_buf$ws_core.u_acc ===
+
+        +----------------------------Count including submodules.
+        |        +-------------------Area including submodules.
+        |        |        +----------Local count, excluding submodules.
+        |        |        |        +-Local area, excluding submodules.
+        |        |        |        | 
+      550        -      550        - wires
+      814        -      814        - wire bits
+      136        -      136        - public wires
+      400        -      400        - public wire bits
+        8        -        8        - ports
+      272        -      272        - port bits
+        -        -        -        - memories
+        -        -        -        - memory bits
+        -        -        -        - processes
+      544  528.749      544  528.749 cells
+      118   10.323      118   10.323   AO21x1_ASAP7_75t_R
+       10    1.021       10    1.021   AO21x2_ASAP7_75t_R
+       11    2.887       11    2.887   BUFx12f_ASAP7_75t_R
+        9    0.656        9    0.656   BUFx2_ASAP7_75t_R
+        4     0.35        4     0.35   BUFx3_ASAP7_75t_R
+        1    0.117        1    0.117   BUFx4f_ASAP7_75t_R
+        4    0.583        4    0.583   BUFx6f_ASAP7_75t_R
+      128   37.325      128   37.325   DFFHQNx1_ASAP7_75t_R
+      128    5.599      128    5.599   INVx1_ASAP7_75t_R
+      128   11.197      128   11.197   NOR2x1_ASAP7_75t_R
+        1    0.044        1    0.044   TIEHIx1_ASAP7_75t_R
+        2  458.648        2  458.648   fakeregfile_64x64
+
+   Chip area for module '\acc_buf$ws_core.u_acc': 528.748640
+=== design hierarchy ===
+
+        +----------------------------Count including submodules.
+        |        +-------------------Area including submodules.
+        |        |        +----------Local count, excluding submodules.
+        |        |        |        +-Local area, excluding submodules.
+        |        |        |        | 
+    23812 3.08E+03     5189   651.07 ws_core
+      544  528.749      544  528.749 acc_buf$ws_core.u_acc
+    18079  1.9E+03        1    0.044 ws_array$ws_core.u_array
+     1133  118.973     1133  118.973   pe$ws_core.u_array.g_r[0].g_c[0].u_pe
+     1133  118.973     1133  118.973   pe$ws_core.u_array.g_r[0].g_c[1].u_pe
+     1133  118.973     1133  118.973   pe$ws_core.u_array.g_r[0].g_c[2].u_pe
+     1133  118.973     1133  118.973   pe$ws_core.u_array.g_r[0].g_c[3].u_pe
+     1133  118.973     1133  118.973   pe$ws_core.u_array.g_r[1].g_c[0].u_pe
+     1133  118.973     1133  118.973   pe$ws_core.u_array.g_r[1].g_c[1].u_pe
+     1133  118.973     1133  118.973   pe$ws_core.u_array.g_r[1].g_c[2].u_pe
+     1133  118.973     1133  118.973   pe$ws_core.u_array.g_r[1].g_c[3].u_pe
+     1133  118.973     1133  118.973   pe$ws_core.u_array.g_r[2].g_c[0].u_pe
+     1133  118.973     1133  118.973   pe$ws_core.u_array.g_r[2].g_c[1].u_pe
+     1133  118.973     1133  118.973   pe$ws_core.u_array.g_r[2].g_c[2].u_pe
+     1133  118.973     1133  118.973   pe$ws_core.u_array.g_r[2].g_c[3].u_pe
+     1133  118.973     1133  118.973   pe$ws_core.u_array.g_r[3].g_c[0].u_pe
+     1125  118.783     1125  118.783   pe$ws_core.u_array.g_r[3].g_c[1].u_pe
+     1112   117.15     1112   117.15   pe$ws_core.u_array.g_r[3].g_c[2].u_pe
+     1112   117.15     1112   117.15   pe$ws_core.u_array.g_r[3].g_c[3].u_pe
+
+        +----------------------------Count including submodules.
+        |        +-------------------Area including submodules.
+        |        |        +----------Local count, excluding submodules.
+        |        |        |        +-Local area, excluding submodules.
+        |        |        |        | 
+    27540        -     5526        - wires
+    29698        -     5782        - wire bits
+     1551        -      526        - public wires
+     3709        -      782        - public wire bits
+      243        -       18        - ports
+     2401        -      274        - port bits
+        -        -        -        - memories
+        -        -        -        - memory bits
+        -        -        -        - processes
+    23812 3.08E+03     5189   651.07 cells
+     1237  108.213      198   17.321   AND2x2_ASAP7_75t_R
+      443   38.754      285   24.932   AND3x1_ASAP7_75t_R
+      136    13.88       71    7.246   AND4x1_ASAP7_75t_R
+        2    0.233        2    0.233   AND4x2_ASAP7_75t_R
+       57    6.648       40    4.666   AND5x1_ASAP7_75t_R
+        1    0.292        1    0.292   AND5x2_ASAP7_75t_R
+       37    8.631        9      2.1   AO211x2_ASAP7_75t_R
+      847   74.096      220   19.246   AO21x1_ASAP7_75t_R
+       11    1.123        -        -   AO21x2_ASAP7_75t_R
+       33    4.811       13    1.895   AO221x1_ASAP7_75t_R
+       45    5.905        3    0.394   AO22x1_ASAP7_75t_R
+       26    3.791        -        -   AO22x2_ASAP7_75t_R
+       11    2.566       10    2.333   AO31x2_ASAP7_75t_R
+       75    8.748       17    1.983   AO32x1_ASAP7_75t_R
+        3    0.437        3    0.437   AO33x2_ASAP7_75t_R
+       27    4.724       23    4.024   AOI211x1_ASAP7_75t_R
+       92   10.731       46    5.365   AOI21x1_ASAP7_75t_R
+        3    0.612        3    0.612   AOI221x1_ASAP7_75t_R
+        5    0.729        3    0.437   AOI22x1_ASAP7_75t_R
+       11    2.887        -        -   BUFx12f_ASAP7_75t_R
+      791   57.664      234   17.059   BUFx2_ASAP7_75t_R
+       70    6.124       52    4.549   BUFx3_ASAP7_75t_R
+       15     1.75       11    1.283   BUFx4f_ASAP7_75t_R
+       33    4.811       15    2.187   BUFx6f_ASAP7_75t_R
+     1863  543.251      695  202.662   DFFHQNx1_ASAP7_75t_R
+     2200  449.064        8    1.633   FAx1_ASAP7_75t_R
+     1324  173.735      220   28.868   HAxp5_ASAP7_75t_R
+     7224  315.978      514   22.482   INVx1_ASAP7_75t_R
+        1    0.058        1    0.058   INVx2_ASAP7_75t_R
+        1    0.087        1    0.087   INVx4_ASAP7_75t_R
+     1502  131.395      460   40.241   NAND2x1_ASAP7_75t_R
+        7    1.123        5    0.802   NAND3x1_ASAP7_75t_R
+      582   50.913      104    9.098   NOR2x1_ASAP7_75t_R
+        2    0.292        2    0.292   NOR2x2_ASAP7_75t_R
+       16    2.566       16    2.566   NOR3x1_ASAP7_75t_R
+     1333  155.481      415   48.406   OA211x2_ASAP7_75t_R
+     1574  160.642      480   48.989   OA21x2_ASAP7_75t_R
+        2    0.467        -        -   OA221x2_ASAP7_75t_R
+        2     0.35        2     0.35   OA222x2_ASAP7_75t_R
+        5    0.729        4    0.583   OA22x2_ASAP7_75t_R
+       32    6.998       17    3.718   OA31x2_ASAP7_75t_R
+        2    0.292        2    0.292   OA33x2_ASAP7_75t_R
+      143    16.68       95   11.081   OAI21x1_ASAP7_75t_R
+      120   17.496      112    16.33   OAI22x1_ASAP7_75t_R
+      305   26.681      150   13.122   OR2x2_ASAP7_75t_R
+       13    1.516        -        -   OR2x4_ASAP7_75t_R
+        1    0.175        1    0.175   OR2x6_ASAP7_75t_R
+      507   44.352      188   16.446   OR3x1_ASAP7_75t_R
+       14    1.837        -        -   OR3x4_ASAP7_75t_R
+      180   18.371       73     7.45   OR4x1_ASAP7_75t_R
+       14    1.633        -        -   OR4x2_ASAP7_75t_R
+       56    6.532       41    4.782   OR5x1_ASAP7_75t_R
+        1    0.044        -        -   TIEHIx1_ASAP7_75t_R
+        1    0.044        -        -   TIELOx1_ASAP7_75t_R
+       13    2.274        -        -   XNOR2x1_ASAP7_75t_R
+      382   61.265      161   25.821   XNOR2x2_ASAP7_75t_R
+      377   60.463      163   26.142   XOR2x2_ASAP7_75t_R
+        2  458.648        -        -   fakeregfile_64x64
+        2 2.43E+03        2        - submodules
+        1  528.749        1        -   acc_buf$ws_core.u_acc
+        1  1.9E+03        1        -   ws_array$ws_core.u_array
+
+   Chip area for top module '\ws_core': 3079.592540
