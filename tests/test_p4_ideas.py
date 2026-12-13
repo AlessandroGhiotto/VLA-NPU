@@ -255,3 +255,110 @@ class TestReuseCost(unittest.TestCase):
         self.assertAlmostEqual(c(0.05), 0.8)                           # clamped below the grid
         self.assertAlmostEqual(c(9.0), 0.4)                            # clamped above
         self.assertTrue(0.4 < c(0.3) < 0.8)
+
+
+class TestLifetime(unittest.TestCase):
+    """B1 lifetime model (src/p4_ideas/designs.py, lifetime.py)."""
+
+    def test_parse_engine(self):
+        import designs as D
+        s = D.parse_engine("64x64 W8A8 static attn-int8 rescale-array vec x1 2 MB 25.6 GB/s min_traffic")
+        self.assertEqual((s.n, s.spad_mb, s.bw_gbs, s.tiling, s.vec_mult, s.l2_mb), (64, 2.0, 25.6, "min_traffic", 1, 0.0))
+        self.assertEqual(s.scheme, "W8A8 static attn-int8 rescale-array")
+        s = D.parse_engine("32x32 W8A8 static attn-int8 rescale-vector vec x1 1 MB 25.6 GB/s min_traffic")
+        self.assertEqual((s.n, s.spad_mb, s.scheme), (32, 1.0, "W8A8 static attn-int8 rescale-vector"))
+        s = D.parse_engine("64x64 W4A16 / W8A8 static attn-int8 rescale-array vec x1 2 MB 102.4 GB/s min_traffic L2 1 MB")
+        self.assertEqual((s.scheme, s.l2_mb), ("W4A16 / W8A8 static attn-int8 rescale-array", 1.0))
+
+    def test_parse_engine_rejects(self):
+        import designs as D
+        with self.assertRaises(ValueError) as cm:
+            D.parse_engine("foo")
+        self.assertIn("foo", str(cm.exception))
+
+    def _bits(self, s2_bits, s1_bits):
+        return [{"system": "S2", "stage": "prefix", "seconds": 1.0, "mult": 1, "weight_bits": s2_bits,
+                 "acc_bits": 0, "act_bits": 0, "kv_bits": 0, "kv_dram_bits": 0},
+                {"system": "S1", "stage": "expert_1", "seconds": 1.0, "mult": 1, "weight_bits": s1_bits,
+                 "acc_bits": 0, "act_bits": 0, "kv_bits": 0, "kv_dram_bits": 0}]
+
+    def test_vulnerability_toy(self):
+        import lifetime as L
+        rates = [{"site": "weight", "stage": "prefix", "mode": "transient", "rate": "0.1", "rate_fixed": "0.1"},
+                 {"site": "weight", "stage": "expert_1", "mode": "transient", "rate": "0.05", "rate_fixed": "0.05"}]
+        v = L.vulnerability(rates, self._bits(10, 10), k=1, domain="onchip")
+        self.assertAlmostEqual(v["S2"]["V"], 1.0)
+        self.assertAlmostEqual(v["S1"]["V"], 0.5)
+        self.assertAlmostEqual(v["S2"]["V_per_bit_s"] / v["S1"]["V_per_bit_s"], 2.0)
+
+    def test_reach_k(self):
+        import lifetime as L
+        rates = [{"site": "kv", "stage": "expert", "mode": "persistent", "rate": "0.2", "rate_fixed": "0.3"}]
+        bits = [{"system": "S1", "stage": "expert_1", "seconds": 1.0, "mult": 1, "weight_bits": 0, "acc_bits": 0,
+                 "act_bits": 0, "kv_bits": 0, "kv_dram_bits": 100}]
+        v1 = L.vulnerability(rates, bits, k=1, domain="dram", period_s=0.5)
+        v4 = L.vulnerability(rates, bits, k=4, domain="dram", period_s=0.5)
+        self.assertAlmostEqual(v4["KV"]["V"], 2.5 * v1["KV"]["V"])      # an upset reaches (k + 1) / 2 chunks on average
+        self.assertAlmostEqual(v1["KV"]["bit_s"], 100 * 0.5)
+        self.assertAlmostEqual(v1["KV"]["V"], 0.2 * 50)
+        self.assertAlmostEqual(L.vulnerability(rates, bits, k=1, domain="dram", period_s=0.5,
+                                               threshold="fixed")["KV"]["V"], 0.3 * 50)
+
+    def test_s2_reach_k(self):
+        """S2 runs once per k periods (bit_s / k per period) and its output reaches k chunks."""
+        import lifetime as L
+        rates = [{"site": "weight", "stage": "prefix", "mode": "transient", "rate": "0.1", "rate_fixed": "0.1"},
+                 {"site": "weight", "stage": "expert_1", "mode": "transient", "rate": "0.05", "rate_fixed": "0.05"}]
+        v = L.vulnerability(rates, self._bits(10, 10), k=4, domain="onchip")
+        self.assertAlmostEqual(v["S2"]["bit_s"], 2.5)
+        self.assertAlmostEqual(v["S2"]["V"], 1.0)
+        self.assertAlmostEqual(v["S2"]["V_per_bit_s"], 0.4)
+        self.assertAlmostEqual(v["S1"]["V"], 0.5)
+
+    def test_missing_rate_raises(self):
+        import lifetime as L
+        with self.assertRaises(KeyError) as cm:
+            L.vulnerability([], self._bits(10, 0), k=1, domain="onchip")
+        self.assertIn("prefix", str(cm.exception))
+
+    def test_denoise_split_over_steps(self):
+        """A cost-model 'denoise' row (mult = steps) is spread over expert_1..expert_10 with each step's rate."""
+        import lifetime as L
+        rates = [{"site": "acc", "stage": f"expert_{j}", "mode": "transient", "rate": str(0.1 * (j == 1)),
+                  "rate_fixed": "0"} for j in range(1, 11)]
+        bits = [{"system": "S1", "stage": "denoise", "seconds": 1.0, "mult": 10, "weight_bits": 0, "acc_bits": 5,
+                 "act_bits": 0, "kv_bits": 0, "kv_dram_bits": 0}]
+        v = L.vulnerability(rates, bits, k=1, domain="onchip")
+        self.assertAlmostEqual(v["S1"]["bit_s"], 50.0)
+        self.assertAlmostEqual(v["S1"]["V"], 0.1 * 5.0)
+
+    def test_verdict_zero_s1_rate(self):
+        """No critical S1 flip at all: the ratio is infinite, its lower bound comes from the S1 interval, no crash."""
+        import lifetime as L
+        def g(system, thr, V, lo, hi):
+            return {"k": 1, "domain": "onchip", "threshold": thr, "design": "one NPU, k = 1", "system": system,
+                    "bit_s": 10.0, "V": V, "V_lo": lo, "V_hi": hi, "V_per_bit_s": V / 10.0}
+        vuln = [g("S2", t, 1.0, 0.5, 2.0) for t in ("floor", "fixed")] + [g("S1", t, 0.0, 0.0, 0.1)
+                                                                          for t in ("floor", "fixed")]
+        rates = [{"mode": "transient", "stage": "expert_1", "n": "10", "masked": "9", "tolerable": "1",
+                  "crit_fixed": "0"}]
+        rows = L.verdict_rows(vuln, rates)
+        self.assertTrue(rows[0]["passes"])
+        self.assertIn("inf", rows[0]["value"])
+        self.assertIn("5-inf", rows[0]["value"])            # interval: (0.05) / (0.01) = 5 to infinity
+        self.assertEqual(rows[-1]["value"], "go")
+
+    def test_live_bits_smolvla(self):
+        """Every SmolVLA kernel of the chosen design gets a row; GEMMs hold weight and accumulator bits; the
+        expert's reads of the prefix KV give kv bits; the seconds add up to the system's time in part 3b."""
+        import designs as D
+        import lifetime as L
+        row = next(r for r in D.chosen("SmolVLA") if r["k"] == "1" and r["design"] == "one NPU, k = 1"
+                   and r["point"] == "s = 15")
+        s1 = L.live_bits("smolvla", "S1", row)
+        self.assertTrue(all(r["weight_bits"] > 0 and r["acc_bits"] > 0 for r in s1 if r["kind"] == "gemm"))
+        self.assertGreater(sum(r["kv_bits"] for r in s1), 0)
+        # the cache: interface_elems int8 values (the recorded sizes are fp32 bytes)
+        self.assertAlmostEqual(sum(r["kv_dram_bits"] for r in s1), 2467840 * 8, delta=0.06 * 2467840 * 8)
+        t = sum(r["seconds"] * r["mult"] for r in s1)
+        self.assertAlmostEqual(t * 1e3, float(row["s1_ms"]), delta=0.02 * float(row["s1_ms"]))
