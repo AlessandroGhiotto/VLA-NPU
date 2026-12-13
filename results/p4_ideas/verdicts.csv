@@ -7,3 +7,8 @@ B2,ticvla: >= 30% tokens reusable below the floor at the real gap and >= 15% of 
 B2,ticvla_policy_encode: >= 30% tokens reusable below the floor at the real gap and >= 15% of the system's time or energy saved,"frac 0.907, time -84.1%, energy -85.4%",True
 B2,robodual_spec: >= 30% tokens reusable below the floor at the real gap and >= 15% of the system's time or energy saved,"frac 0.965, time -7.6%, energy -36.1%",True
 B2,at least 2 of the 7 encoder uses pass,6 of 7,True
+B1,"on-chip V per bit-second, S2 / S1 at k = 1 (floor): >= 2 or <= 1/2",inf (95% interval 0.372-inf),True
+B1,"on-chip V per bit-second, S2 / S1 at k = 1 (fixed): >= 2 or <= 1/2",17.1 (95% interval 9.76-26.2),True
+B1,expert steps 1-5 masked or tolerable (floor): >= 80%,99.6%,True
+B1,expert steps 1-5 masked or tolerable (fixed): >= 80%,98.2%,True
+B1,"factor >= 2 at both thresholds, or steps 1-5 >= 80% masked or tolerable",go,True
