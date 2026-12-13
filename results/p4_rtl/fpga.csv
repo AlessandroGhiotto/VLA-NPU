@@ -10,8 +10,8 @@ ecp5,LFE5U-85F-6 CABGA381,ws_tile,16,21681,33035,352,15,,False,"does not fit; sy
 xilinx,XCK26 (Kria K26),ws_core,4,1427,2078,16,0,,True,synth only; 152 LUTs as memory
 xilinx,XCK26 (Kria K26),ws_core,8,3947,6646,64,0,,True,synth only; 296 LUTs as memory
 xilinx,XCK26 (Kria K26),ws_core,16,13715,24328,256,0,,True,synth only; 592 LUTs as memory
-xilinx,XCK26 (Kria K26),ws_core,32,,,,,,,synthesis stopped (rc -6; memory cap of fpga_run.py)
+xilinx,XCK26 (Kria K26),ws_core,32,51592,93400,1024,0,,True,synth only; 1176 LUTs as memory
 xilinx,XCK26 (Kria K26),ws_tile,4,4972,4307,40,0,,True,synth only; 368 LUTs as memory
 xilinx,XCK26 (Kria K26),ws_tile,8,11007,10894,112,0,,True,synth only; 704 LUTs as memory
 xilinx,XCK26 (Kria K26),ws_tile,16,27683,32515,352,0,,True,synth only; 1384 LUTs as memory
-xilinx,XCK26 (Kria K26),ws_tile,32,,,,,,,synthesis stopped (rc -6; memory cap of fpga_run.py)
+xilinx,XCK26 (Kria K26),ws_tile,32,79439,109548,1216,0,,True,synth only; 2736 LUTs as memory

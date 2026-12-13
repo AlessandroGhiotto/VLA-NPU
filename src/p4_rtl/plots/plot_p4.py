@@ -141,7 +141,7 @@ def fig_fpga_resources():
                 ax.text(4.2, cap * 1.1, txt, fontsize=8.5, color=BLUE if f == "ecp5" else ORANGE)
         ax.set_xscale("log", base=2)
         ax.set_yscale("log")
-        ax.set_xticks([4, 8, 12, 16], ["4", "8", "12", "16"])
+        ax.set_xticks([4, 8, 12, 16, 32], ["4", "8", "12", "16", "32"])
         ax.set_xlabel("array size N")
         ax.set_title(title)
     axes[0].legend(frameon=False, fontsize=8.5)
