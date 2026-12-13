@@ -1,7 +1,7 @@
 """B1 fault-injection campaign on SmolVLA's int8 emulation (part 4 Track B, Task 5).
 
   fault_campaign.py run [--cells main|persistent|all|<site:stage:mode>,...] [--n 2000] [--workers 3] [--threads 4]
-  fault_campaign.py summarize          -> results/p4_ideas/fault_rates.csv
+  fault_campaign.py summarize          -> results/p4_ideas/fault_rates.csv, fault_bits.csv
   fault_campaign.py extend             cells with a critical rate below 5 %: more injections (spec rule, up to 20,000)
 
 Every injection: one observation (injection i uses observation i mod 20), noise seed 0, one fault (faults.py),
@@ -307,10 +307,11 @@ def load_records() -> list[dict]:
 
 
 def summarize():
-    """-> results/p4_ideas/fault_rates.csv, one row per cell."""
+    """-> results/p4_ideas/fault_rates.csv, one row per cell, and fault_bits.csv, one row per (site, mode, bit)."""
     from collections import defaultdict
     by = defaultdict(list)
-    for r in load_records():
+    recs = load_records()
+    for r in recs:
         by[(r["site"], r["stage"], r["mode"])].append(r)
     order = {c: k for k, c in enumerate(MAIN_CELLS + PERSISTENT_CELLS)}
     rows = []
@@ -333,6 +334,11 @@ def summarize():
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
+    bits = F.bit_table(recs)
+    with (H.RESULTS / "fault_bits.csv").open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(bits[0]))
+        w.writeheader()
+        w.writerows(bits)
     return rows
 
 

@@ -102,6 +102,24 @@ def classify(dist: float, floor: float, nonfinite: bool, max_rel: float) -> tupl
     return cls, bool(max_rel > FIXED_REL)
 
 
+def bit_table(records: list[dict]) -> list[dict]:
+    """Campaign records pooled over stages -> one row per (site, mode, bit) with n, critical (noise floor),
+    crit_fixed, nonfinite and the two rates. Sites in the order weight, acc, kv; transient before persistent."""
+    site_order = {"weight": 0, "acc": 1, "kv": 2}
+    mode_order = {"transient": 0, "persistent": 1}
+    cnt = {}
+    for r in records:
+        c = cnt.setdefault((r["site"], r["mode"], int(r["bit"])), [0, 0, 0, 0])
+        c[0] += 1
+        c[1] += r["cls"] == "critical"
+        c[2] += bool(r["crit_fixed"])
+        c[3] += bool(r["nonfinite"])
+    keys = sorted(cnt, key=lambda k: (site_order.get(k[0], 9), mode_order.get(k[1], 9), k[2]))
+    return [{"site": s, "mode": m, "bit": b, "n": n, "critical": c, "crit_fixed": cf, "nonfinite": nf,
+             "rate": round(c / n, 5), "rate_fixed": round(cf / n, 5)}
+            for (s, m, b), (n, c, cf, nf) in ((k, cnt[k]) for k in keys)]
+
+
 class FaultHook:
     """The `fault` callable given to quant.QuantSim. `spec` = None disables it. The campaign sets `step` (0 during
     the prefix, j during denoising step j) and clears `calls` at each stage boundary. `value`, if set, replaces the

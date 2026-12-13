@@ -174,6 +174,23 @@ class TestFaults(unittest.TestCase):
         self.assertEqual(F.classify(1.5, 1.0, False, 0.01), ("critical", False))
         self.assertEqual(F.classify(float("nan"), 1.0, True, float("nan")), ("critical", True))
 
+    def test_bit_table(self):
+        """Per (site, mode, bit) counts over all stages; sites in the order weight, acc, kv; bits ascending."""
+        def rec(site, bit, cls, cf, nf=False, mode="transient", stage="expert_1"):
+            return {"site": site, "stage": stage, "mode": mode, "bit": bit, "cls": cls, "crit_fixed": cf,
+                    "nonfinite": nf}
+        recs = [rec("kv", 14, "critical", True, True), rec("kv", 14, "masked", False, stage="expert_2"),
+                rec("kv", 3, "tolerable", False), rec("weight", 7, "tolerable", True, stage="vision"),
+                rec("kv", 14, "critical", True, True, mode="persistent")]
+        rows = F.bit_table(recs)
+        self.assertEqual([(r["site"], r["mode"], r["bit"]) for r in rows],
+                         [("weight", "transient", 7), ("kv", "transient", 3), ("kv", "transient", 14),
+                          ("kv", "persistent", 14)])
+        kv14 = rows[2]
+        self.assertEqual((kv14["n"], kv14["critical"], kv14["crit_fixed"], kv14["nonfinite"]), (2, 1, 1, 1))
+        self.assertEqual((kv14["rate"], kv14["rate_fixed"]), (0.5, 0.5))
+        self.assertEqual(rows[0]["rate_fixed"], 1.0)
+
 
 if __name__ == "__main__":
     unittest.main()
