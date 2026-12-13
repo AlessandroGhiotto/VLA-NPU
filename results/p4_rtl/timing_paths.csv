@@ -1,0 +1,13 @@
+design,n,stage,corner,parasitics,group,slack_ps,fmax_ghz,endpoint
+ws_core,4,final,TT 0.70 V,spef,r2r,-193.26,0.838,u_array/g_r[3].g_c[1].u_pe/w_reg[4]$_SDFFE_PN0P_/D
+ws_core,4,final,TT 0.70 V,spef,pe,-128.9,0.8858,u_array/g_r[3].g_c[1].u_pe/p_out[28]$_SDFFE_PN0P_/D
+ws_core,4,final,TT 0.70 V,spef,in,439.56,1.7843,u_array/g_r[3].g_c[1].u_pe/w_reg[4]$_SDFFE_PN0P_/D
+ws_core,4,final,TT 0.70 V,spef,out,-224.09,0.8169,w_ready
+ws_core,8,grt,TT 0.70 V,placement,r2r,-146.16,0.8725,u_array/g_r[5].g_c[5].u_pe/p_out[28]$_SDFFE_PN0P_/D
+ws_core,8,grt,TT 0.70 V,placement,pe,-146.16,0.8725,u_array/g_r[5].g_c[5].u_pe/p_out[28]$_SDFFE_PN0P_/D
+ws_core,8,grt,TT 0.70 V,placement,in,428.15,1.7487,u_deskew.g_lane[0].g_delay.dly[17]$_SDFFE_PN0P_/D
+ws_core,8,grt,TT 0.70 V,placement,out,-234.51,0.81,x_ready
+ws_core,16,grt,TT 0.70 V,placement,r2r,-339.65,0.7465,u_array/g_r[14].g_c[9].u_pe/p_out[18]$_SDFFE_PN0P_/D
+ws_core,16,grt,TT 0.70 V,placement,pe,-220.68,0.8192,u_array/g_r[13].g_c[3].u_pe/p_out[28]$_SDFFE_PN0P_/D
+ws_core,16,grt,TT 0.70 V,placement,in,248.65,1.3309,u_array/g_r[14].g_c[9].u_pe/p_out[27]$_SDFFE_PN0P_/D
+ws_core,16,grt,TT 0.70 V,placement,out,-545.28,0.6471,x_ready
