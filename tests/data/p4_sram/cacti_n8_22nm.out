@@ -1,0 +1,72 @@
+---------- CACTI (version 7.0.3DD Prerelease of Aug, 2012), Uniform Cache Access SRAM Model ----------
+
+Cache Parameters:
+    Total cache size (bytes): 2048
+    Number of banks: 1
+    Associativity: direct mapped
+    Block size (bytes): 32
+    Read/write Ports: 0
+    Read ports: 1
+    Write ports: 1
+    Technology size (nm): 22
+
+    Access time (ns): 0.1091
+    Cycle time (ns):  0.109924
+    Total dynamic read energy per access (nJ): 0.00317674
+    Total dynamic write energy per access (nJ): 0.00430586
+    Total leakage power of a bank (mW): 1.00342
+    Total gate leakage power of a bank (mW): 0.00266106
+    Cache height x width (mm): 0.0841481 x 0.112946
+
+    Best Ndwl : 2
+    Best Ndbl : 2
+    Best Nspd : 1
+    Best Ndcm : 2
+    Best Ndsam L1 : 1
+    Best Ndsam L2 : 1
+
+    Data array, H-tree wire type: Global wires with 30% delay penalty
+
+Time Components:
+
+  Data side (with Output driver) (ns): 0.1091
+	H-tree input delay (ns): 0
+	Decoder + wordline delay (ns): 0.0614179
+	Bitline delay (ns): 0.0234218
+	Sense Amplifier delay (ns): 0.00193262
+	H-tree output delay (ns): 0.0223273
+
+
+Power Components:
+
+  Data array: Total dynamic read energy/access  (nJ): 0.00317674
+	Total energy in H-tree (that includes both address and data transfer) (nJ): 0
+	Output Htree inside bank Energy (nJ): 0
+	Decoder (nJ): 1.08074e-05
+	Wordline (nJ): 6.4341e-05
+	Bitline mux & associated drivers (nJ): 6.24059e-05
+	Sense amp mux & associated drivers (nJ): 0
+	Bitlines precharge and equalization circuit (nJ): 0.000232512
+	Bitlines (nJ): 0.000348621
+	Sense amplifier energy (nJ): 0.00011695
+	Sub-array output driver (nJ): 0.00234111
+	Total leakage power of a bank (mW): 1.00342
+	Total leakage power in H-tree (that includes both address and data network) ((mW)): 0
+	Total leakage power in cells (mW): 0
+	Total leakage power in row logic(mW): 0
+	Total leakage power in column logic(mW): 0
+	Total gate leakage power in H-tree (that includes both address and data network) ((mW)): 0
+
+
+Area Components:
+
+  Data array: Area (mm2): 0.00950422
+	Height (mm): 0.0841481
+	Width (mm): 0.112946
+	Area efficiency (Memory cell area/Total area) - 27.5962 %
+		MAT Height (mm): 0.0841481
+		MAT Length (mm): 0.112946
+		Subarray Height (mm): 0.0137984
+		Subarray Length (mm): 0.049005
+
+Wire Properties:
