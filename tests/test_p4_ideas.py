@@ -178,3 +178,80 @@ class TestFaults(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
+
+class TestReuseCost(unittest.TestCase):
+    """B2 steps 3-4 (src/p4_ideas/reuse_cost.py)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import reuse_cost as RC
+        cls.RC = RC
+        cls.ks = RC.stage_kernels("smolvla", "vision", RC.SCHEME_DEFAULT)
+
+    def _first(self, kind):
+        return next(k for k in self.ks if k.kind == kind)
+
+    def test_scale_r1_identity(self):
+        RC = self.RC
+        hw, prm = RC.hardware(64, 2048, 25.6, 1.0, RC.SCHEME_DEFAULT, "min_traffic_any_db"), RC.params()
+        a = [RC.CM.kernel_cost(k, hw, prm)["cycles"] for k in self.ks]
+        b = [RC.CM.kernel_cost(k, hw, prm)["cycles"] for k in RC.scale_kernels(self.ks, 1.0, 1024)]
+        self.assertEqual(a, b)
+
+    def test_scale_halves_gemm_compute(self):
+        g = next(k for k in self.ks if k.kind == "gemm" and k.dims["M"] == 1024)
+        s = self.RC.scale_kernels([g], 0.5, 1024)[0]
+        self.assertEqual(s.dims["M"], 512)
+        self.assertEqual((s.dims["N"], s.dims["K"]), (g.dims["N"], g.dims["K"]))
+        self.assertEqual(g.dims["M"], 1024)                         # the input is not modified
+
+    def test_attention_keys_unchanged(self):
+        a = self._first("attention")
+        s = self.RC.scale_kernels([a], 0.25, 1024)[0]
+        self.assertEqual((s.dims["L"], s.dims["S"]), (256, 1024))
+
+    def test_vector_scaled(self):
+        v = self._first("vector")
+        s = self.RC.scale_kernels([v], 0.5, 1024)[0]
+        self.assertEqual(s.elem, -(-v.elem // 2))
+        self.assertEqual(s.ops[0].numel, -(-v.ops[0].numel // 2))
+
+    def test_fresher_monotone(self):
+        """Static fraction falling with the gap: some k' < k fits the full System 2's budget; a flat zero curve gives
+        k' = k (no incremental run is cheaper than a full one)."""
+        RC = self.RC
+        t_full = 1.0
+        t_inc = lambda f: 0.05 + (1 - f) * t_full                     # noqa: E731  overhead + recomputed share
+        curve = lambda g: max(0.0, 0.95 - 0.4 * g)                     # noqa: E731
+        k_p = RC.fresher_k(16, 0.1, t_full, t_inc, curve)
+        self.assertLess(k_p, 16)
+        self.assertLessEqual(t_inc(curve(k_p * 0.1)) / k_p, t_full / 16)
+        self.assertGreater(t_inc(curve((k_p - 1) * 0.1)) / (k_p - 1), t_full / 16)
+        self.assertEqual(RC.fresher_k(16, 0.1, t_full, t_inc, lambda g: 0.0), 16)
+
+    def test_no_reuse_matches_dse(self):
+        """frac_static = 0 and no overhead: System-2 time and energy of SmolVLA's chosen design equal part 3b's."""
+        RC = self.RC
+        row = RC.chosen_designs()["smolvla"]
+        s = RC.saving("smolvla", row, 0.0, overhead=False)
+        self.assertAlmostEqual(s["t_before_ms"], float(row["s2_ms"]), places=2)
+        self.assertAlmostEqual(s["e_before_mj"], float(row["s2_mj"]), places=3)
+        self.assertAlmostEqual(s["t_after_ms"], s["t_before_ms"], places=9)
+
+    def test_frames_curve(self):
+        """The verdict's static fraction comes from reuse_layout_fractions.csv (the action test's frames)."""
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "f.csv"
+            path.write_text("gap_s,layout,threshold,frac_tokens,n_pairs\n0.1,pi05,16,0.9,6\n0.5,pi05,16,0.6,6\n"
+                            "0.1,pi05,8,0.5,6\n0.1,groot,16,0.1,6\n")
+            c = self.RC.frames_curve("pi05", 16, path)
+            self.assertAlmostEqual(c(0.1), 0.9)
+            self.assertAlmostEqual(c(0.5), 0.6)
+
+    def test_curve_interpolates(self):
+        c = self.RC.make_curve([(0.1, 0.8), (0.5, 0.4)])
+        self.assertAlmostEqual(c(0.1), 0.8)
+        self.assertAlmostEqual(c(0.05), 0.8)                           # clamped below the grid
+        self.assertAlmostEqual(c(9.0), 0.4)                            # clamped above
+        self.assertTrue(0.4 < c(0.3) < 0.8)

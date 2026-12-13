@@ -1,0 +1,9 @@
+idea,rule,value,passes
+B2,smolvla: >= 30% tokens reusable below the floor at the real gap and >= 15% of the system's time or energy saved,"frac 0.462, time -42.4%, energy -43.5%",True
+B2,groot: >= 30% tokens reusable below the floor at the real gap and >= 15% of the system's time or energy saved,"frac 0.658, time -41.3%, energy -42.3%",True
+B2,pi05: >= 30% tokens reusable below the floor at the real gap and >= 15% of the system's time or energy saved,"frac 0.664, time -50.9%, energy -51.9%",True
+B2,robodual_gen: >= 30% tokens reusable below the floor at the real gap and >= 15% of the system's time or energy saved,"frac 0.712, time -10.7%, energy -16.0%",True
+B2,ticvla: >= 30% tokens reusable below the floor at the real gap and >= 15% of the system's time or energy saved,"frac 0.051, time -1.2%, energy -0.9%",False
+B2,ticvla_policy_encode: >= 30% tokens reusable below the floor at the real gap and >= 15% of the system's time or energy saved,"frac 0.907, time -84.1%, energy -85.4%",True
+B2,robodual_spec: >= 30% tokens reusable below the floor at the real gap and >= 15% of the system's time or energy saved,"frac 0.965, time -7.6%, energy -36.1%",True
+B2,at least 2 of the 7 encoder uses pass,6 of 7,True
