@@ -140,3 +140,55 @@ class TestFaultCampaignTorch(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
+
+@unittest.skipUnless(HAVE_TORCH, "needs torch, lerobot and smolvla_base")
+class TestReuseTorch(unittest.TestCase):
+    def _masks(self, value):
+        import numpy as np
+        import reuse_run as R
+        return {cam: np.full((8, 8), value) for cam in R.CAMERAS}
+
+    def test_reuse_all_dynamic_equals_full(self):
+        """No static token: the reused chunk is exactly the full run on the current observation."""
+        import torch
+        import harness as H
+        import reuse_run as R
+        policy, _ = policy_and_obs()
+        pair = R.load_pairs(gap_s=0.5, n_pairs=1, seed=0)[0]
+        ours = R.reuse_chunk(policy, pair["prev"], pair["cur"], self._masks(False), seed=1)
+        full = H.sample(policy, pair["cur"], seed=1)
+        self.assertTrue(torch.equal(ours, full), f"max diff {(ours - full).abs().max().item()}")
+
+    def test_reuse_all_static_same_frame(self):
+        """Same frame twice and every token static: equal to the full run."""
+        import torch
+        import harness as H
+        import reuse_run as R
+        policy, obs = policy_and_obs()
+        ours = R.reuse_chunk(policy, obs[0], obs[0], self._masks(True), seed=2)
+        full = H.sample(policy, obs[0], seed=2)
+        self.assertTrue(torch.allclose(ours, full, atol=1e-6), f"max diff {(ours - full).abs().max().item()}")
+
+    def test_static_positions(self):
+        """Static token (i, j) of camera c sits at prefix position c * (64 + 2 s) + s + 8 i + j, s = special tokens."""
+        import numpy as np
+        import reuse_run as R
+        policy, _ = policy_and_obs()
+        s = 1 if policy.model.add_image_special_tokens else 0
+        m = {cam: np.zeros((8, 8), dtype=bool) for cam in R.CAMERAS}
+        m[R.CAMERAS[1]][2, 3] = True
+        self.assertEqual(R.static_positions(policy, m).tolist(), [(64 + 2 * s) + s + 8 * 2 + 3])
+
+
+@unittest.skipUnless(HAVE_TORCH, "needs torch, lerobot and smolvla_base")
+class TestReuseFractions(unittest.TestCase):
+    def test_pair_fraction_same_frame(self):
+        """prev = cur: every valid token of both cameras is static, in every layout."""
+        import reuse_run as R
+        import static_patches as SP
+        _, obs = policy_and_obs()
+        p = {"prev": obs[0], "cur": obs[0]}
+        for name in SP.LAYOUTS:
+            n_st, n_va = R.pair_fraction(p, SP.LAYOUTS[name], 2)
+            self.assertGreater(n_va, 0)
+            self.assertEqual(n_st, n_va, name)
