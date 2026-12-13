@@ -17,7 +17,7 @@ from cocotb.triggers import FallingEdge, RisingEdge, Timer
 from conftest import run_sim
 from golden import quant_scale, requant_bf16, requant_bf16_rows, requant_i8, rne_bf16
 
-LAT = 3          # RESCALE_LAT
+LAT = 5          # RESCALE_LAT
 
 
 async def reset(dut):

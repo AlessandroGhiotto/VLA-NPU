@@ -5,9 +5,12 @@
 //   fold f streams its cfg_m activation rows in cycles T_f .. T_f + cfg_m - 1, T_f = N + f * P;
 //   fold f's weights load in N cycles starting at E_0 = 0, E_f = T_{f-1} (f >= 1), commit in the last of them.
 // A token (row address, first / last K block, last row, last fold) enters a delay line with each activation row
-// and leaves it 2N - 1 cycles later, when the de-skewed partial sums of that row leave the output skew. One cycle
-// before, the token reads the row's accumulator (unless it is the first K block); when it leaves, the core writes
-// acc + psum back (K blocks before the last) or sends it on the result stream (last K block).
+// and leaves it 2N cycles later (input register + skews + array), when the de-skewed partial sums of that row leave
+// the output skew. Two cycles before (the buffer's read latency), the token reads the row's accumulator (unless it
+// is the first K block); when it leaves, the core writes acc + psum back (K blocks before the last) or sends it on
+// the result stream (last K block).
+// The streams pass one input register before the skews; busy_cycles counts from the cycle the first weight enters
+// the array, so the input register is a fixed latency outside it (like the rescale stages of ws_tile).
 // Stall: one advance signal `adv` enables every register; it is low while a needed input stream is not valid or a
 // pending result row is not accepted. s_valid is high only when the inputs allow the core to advance, so a row is
 // sent exactly once (s_valid && s_ready). Then the last partial sum leaves the array at
@@ -39,8 +42,13 @@ module ws_core #(
     output logic                    done,
     output logic [31:0]             busy_cycles
 );
+  // the accumulator of row m is read 2 cycles before fold f's row leaves and written when fold f-1's row left, P
+  // cycles earlier: the read sees the write only if P = max(M, N) >= 3
+  if (N < 3) begin : g_check
+    $error("ws_core needs N >= 3 (accumulator read latency 2)");
+  end
   localparam int TOK_W = AW + 5;               // {last_fold, last_row, last_k, first_k, valid, addr}
-  localparam int D_OUT = 2 * N - 1;            // token delay to the de-skewed output row
+  localparam int D_OUT = 2 * N;                // token delay to the de-skewed output row (incl. the input register)
 
   // ------------------------------------------------------------------ configuration and timeline
   logic          running;
@@ -85,7 +93,7 @@ module ws_core #(
   assign x_last_row = (32'(xm) == 32'(m_cfg) - 32'd1);
   assign x_last_nb  = (x_nb == nb_cfg - 16'd1);
   assign tok_in = {x_last_k && x_last_nb && x_last_row, x_last_row, x_last_k, x_first_k, x_act, xm};
-  assign tok_rd  = (D_OUT >= 2) ? tok_line[D_OUT-2] : tok_in;
+  assign tok_rd  = tok_line[D_OUT-3];          // read issued 2 advancing cycles before the row leaves
   assign tok_out = tok_line[D_OUT-1];
 
   logic out_valid, out_first_k, out_last_k, out_last_row, out_last_fold;
@@ -106,8 +114,8 @@ module ws_core #(
   assign x_ready = x_act && adv;
 
   // ------------------------------------------------------------------ data path
-  logic [N-1:0][7:0]       a_vec, w_vec;
-  logic [N-1:0]            f_vec, l_vec, c_vec;
+  logic [N-1:0][7:0]       a_vec, w_vec, a_q, w_q;
+  logic [N-1:0]            f_vec, l_vec, c_vec, f_q, l_q, c_q;
   logic [N-1:0][7:0]       a_sk, w_sk;
   logic [N-1:0][0:0]       f_sk, l_sk, c_sk;
   logic [N-1:0][ACC_W-1:0] p_raw, p_row;
@@ -118,11 +126,18 @@ module ws_core #(
   assign l_vec = {N{w_act}};
   assign c_vec = {N{w_commit_now}};
 
-  skew #(.N(N), .W(8))  u_skew_a (.clk, .rst_n, .en(adv), .din(a_vec), .dout(a_sk));
-  skew #(.N(N), .W(1))  u_skew_f (.clk, .rst_n, .en(adv), .din(f_vec), .dout(f_sk));
-  skew #(.N(N), .W(8))  u_skew_w (.clk, .rst_n, .en(adv), .din(w_vec), .dout(w_sk));
-  skew #(.N(N), .W(1))  u_skew_l (.clk, .rst_n, .en(adv), .din(l_vec), .dout(l_sk));
-  skew #(.N(N), .W(1))  u_skew_c (.clk, .rst_n, .en(adv), .din(c_vec), .dout(c_sk));
+  // input register: the sequencer's outputs are registered before the skews, so no path runs from the 32-bit
+  // timeline comparators into the array (lane 0 of each skew is a wire)
+  always_ff @(posedge clk) begin
+    if (!rst_n) {a_q, w_q, f_q, l_q, c_q} <= '0;
+    else if (adv) {a_q, w_q, f_q, l_q, c_q} <= {a_vec, w_vec, f_vec, l_vec, c_vec};
+  end
+
+  skew #(.N(N), .W(8))  u_skew_a (.clk, .rst_n, .en(adv), .din(a_q), .dout(a_sk));
+  skew #(.N(N), .W(1))  u_skew_f (.clk, .rst_n, .en(adv), .din(f_q), .dout(f_sk));
+  skew #(.N(N), .W(8))  u_skew_w (.clk, .rst_n, .en(adv), .din(w_q), .dout(w_sk));
+  skew #(.N(N), .W(1))  u_skew_l (.clk, .rst_n, .en(adv), .din(l_q), .dout(l_sk));
+  skew #(.N(N), .W(1))  u_skew_c (.clk, .rst_n, .en(adv), .din(c_q), .dout(c_sk));
 
   ws_array #(.N(N), .ACC_W(ACC_W)) u_array (
       .clk, .rst_n, .en(adv),
@@ -135,6 +150,7 @@ module ws_core #(
   acc_buf #(.N(N), .M_MAX(M_MAX), .ACC_W(ACC_W)) u_acc (
       .clk,
       .rd_en  (adv && rd_valid && !rd_first_k),
+      .out_en (adv),
       .rd_addr(rd_addr),
       .rd_data(acc_rd),
       .wr_en  (adv && out_valid && !out_last_k),
@@ -202,7 +218,7 @@ module ws_core #(
           end else x_kb <= x_kb + 16'd1;
         end
         if (out_valid && out_last_fold) begin  // last result row leaves: the last psum just left the array
-          busy_cycles <= t;
+          busy_cycles <= t - 32'd1;          // minus the input register: the array's busy cycles
           running <= 1'b0;
           done <= 1'b1;
         end

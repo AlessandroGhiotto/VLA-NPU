@@ -2,7 +2,9 @@
 // and the per-column scale registers. Stream formats and ports: see hw/tb/test_ws_tile.py.
 //
 // - Scales: written one output column per cycle (sc_valid, sc_idx) while the tile is idle; column j of the GEMM
-//   uses entry j, so cfg_nb * N <= NOUT_MAX. One scale for every column gives per-tensor quantization.
+//   uses entry j, so cfg_nb * N <= NOUT_MAX. One scale for every column gives per-tensor quantization. They are
+//   stored in N banks of NOUT_MAX / N entries: lane c's bank holds columns c, c + N, c + 2N, ... and is read at the
+//   current N block's index, so each lane has its own small memory (no copy of the whole table per lane).
 // - Per-row scales (dynamic per-token quantization, B1's accuracy gate): written one row per cycle (rs_valid,
 //   rs_idx) while idle; with cfg_row_scale = 1, output row m is also multiplied by entry m (bf16 path), otherwise
 //   by 1.0.
@@ -19,7 +21,9 @@ module ws_tile #(
     parameter int NOUT_MAX = 64,
     localparam int MW = $clog2(M_MAX + 1),
     localparam int SW = $clog2(NOUT_MAX),
-    localparam int AW = $clog2(M_MAX)
+    localparam int AW = $clog2(M_MAX),
+    localparam int BD = NOUT_MAX / N,          // scale bank depth
+    localparam int BW = (BD > 1) ? $clog2(BD) : 1
 ) (
     input  logic                    clk,
     input  logic                    rst_n,
@@ -52,18 +56,10 @@ module ws_tile #(
     output logic                    done,
     output logic [31:0]             busy_cycles
 );
-  localparam int RESCALE_LAT = 3;               // must equal rescale.sv's RESCALE_LAT (checked by an assertion)
+  localparam int RESCALE_LAT = 5;               // must equal rescale.sv's RESCALE_LAT (checked by an assertion)
 
-  // ------------------------------------------------------------------ per-column scales
-  logic [30:0] m0_r [NOUT_MAX];
-  logic [5:0]  sh_r [NOUT_MAX];
-  logic [15:0] bf_r [NOUT_MAX];
-  always_ff @(posedge clk) begin
-    if (sc_valid) begin
-      m0_r[sc_idx] <= sc_m0;
-      sh_r[sc_idx] <= sc_shift;
-      bf_r[sc_idx] <= sc_scale_bf16;
-    end
+  if (NOUT_MAX % N != 0) begin : g_check
+    $error("ws_tile: NOUT_MAX must be a multiple of N (one scale bank per lane)");
   end
 
   // ------------------------------------------------------------------ per-row scales
@@ -77,8 +73,7 @@ module ws_tile #(
   logic [AW-1:0] m_cnt;                         // row index of the current result row within its N block
   logic [15:0]   row_scale;
   logic signed [7:0] zp_q;
-  logic [15:0]   nb_q, nb_cnt;
-  logic [SW:0]   col_base;                      // first output column of the current N block
+  logic [15:0]   nb_q, nb_cnt;                  // number of N blocks, index of the current one
   logic          pipe_en;
 
   assign go = start && !busy;
@@ -102,12 +97,24 @@ module ws_tile #(
   /* verilator lint_on UNUSEDSIGNAL */
 
   for (genvar c = 0; c < N; c++) begin : g_lane
-    logic [SW-1:0] idx;
-    assign idx = SW'(col_base + (SW + 1)'(c));
+    // this lane's scale bank: columns c, c + N, c + 2N, ...
+    logic [30:0]   m0_b [BD];
+    logic [5:0]    sh_b [BD];
+    logic [15:0]   bf_b [BD];
+    logic [BW-1:0] wa, ra;
+    assign wa = BW'(sc_idx / SW'(N));
+    assign ra = BW'(nb_cnt);
+    always_ff @(posedge clk) begin
+      if (sc_valid && (sc_idx % SW'(N)) == SW'(c)) begin
+        m0_b[wa] <= sc_m0;
+        sh_b[wa] <= sc_shift;
+        bf_b[wa] <= sc_scale_bf16;
+      end
+    end
     rescale #(.ACC_W(ACC_W)) u_rs (
         .clk, .rst_n, .en(pipe_en),
         .in_valid(s_valid), .acc(s_data[c]),
-        .m0(m0_r[idx]), .shift(sh_r[idx]), .zp(zp_q), .scale_bf16(bf_r[idx]), .scale_row_bf16(row_scale),
+        .m0(m0_b[ra]), .shift(sh_b[ra]), .zp(zp_q), .scale_bf16(bf_b[ra]), .scale_row_bf16(row_scale),
         .out_bf16(out_bf16_q),
         .out_valid(rv[c]), .out_i8(y_data_i8[c]), .out_bf(y_data_bf[c]));
   end
@@ -131,7 +138,6 @@ module ws_tile #(
       zp_q <= '0;
       nb_q <= '0;
       nb_cnt <= '0;
-      col_base <= '0;
       {f_v, f_last_row, f_last_all} <= '0;
     end else begin
       done <= 1'b0;
@@ -143,7 +149,6 @@ module ws_tile #(
         zp_q <= cfg_zp;
         nb_q <= cfg_nb;
         nb_cnt <= '0;
-        col_base <= '0;
       end
       if (pipe_en) begin
         f_v        <= {f_v[RESCALE_LAT-2:0], s_valid};
@@ -151,7 +156,6 @@ module ws_tile #(
         f_last_all <= {f_last_all[RESCALE_LAT-2:0], s_valid && s_last_row && last_block};
         if (s_valid && s_last_row) begin        // last row of an N block accepted: next block's scales
           nb_cnt <= nb_cnt + 16'd1;
-          col_base <= col_base + (SW + 1)'(N);
           m_cnt <= '0;
         end else if (s_valid) begin
           m_cnt <= m_cnt + AW'(1);

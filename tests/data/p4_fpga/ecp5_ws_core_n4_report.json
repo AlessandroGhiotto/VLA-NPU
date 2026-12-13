@@ -1,0 +1,126 @@
+{
+ "fmax": {
+  "$glbnet$clk$TRELLIS_IO_IN": {
+   "achieved": 73.16358947753906,
+   "constraint": 100
+  }
+ },
+ "utilization": {
+  "ALU54B": {
+   "available": 78,
+   "used": 0
+  },
+  "CLKDIVF": {
+   "available": 4,
+   "used": 0
+  },
+  "DCCA": {
+   "available": 56,
+   "used": 1
+  },
+  "DCSC": {
+   "available": 2,
+   "used": 0
+  },
+  "DDRDLL": {
+   "available": 4,
+   "used": 0
+  },
+  "DLLDELD": {
+   "available": 8,
+   "used": 0
+  },
+  "DP16KD": {
+   "available": 208,
+   "used": 4
+  },
+  "DQSBUFM": {
+   "available": 14,
+   "used": 0
+  },
+  "DTR": {
+   "available": 1,
+   "used": 0
+  },
+  "ECLKBRIDGECS": {
+   "available": 2,
+   "used": 0
+  },
+  "ECLKSYNCB": {
+   "available": 10,
+   "used": 0
+  },
+  "EHXPLLL": {
+   "available": 4,
+   "used": 0
+  },
+  "EXTREFB": {
+   "available": 2,
+   "used": 0
+  },
+  "GND": {
+   "available": 1,
+   "used": 1
+  },
+  "GSR": {
+   "available": 1,
+   "used": 0
+  },
+  "IOLOGIC": {
+   "available": 224,
+   "used": 0
+  },
+  "JTAGG": {
+   "available": 1,
+   "used": 0
+  },
+  "MULT18X18D": {
+   "available": 156,
+   "used": 16
+  },
+  "OSCG": {
+   "available": 1,
+   "used": 0
+  },
+  "PCSCLKDIV": {
+   "available": 2,
+   "used": 0
+  },
+  "SEDGA": {
+   "available": 1,
+   "used": 0
+  },
+  "SIOLOGIC": {
+   "available": 141,
+   "used": 0
+  },
+  "TRELLIS_COMB": {
+   "available": 83640,
+   "used": 1846
+  },
+  "TRELLIS_ECLKBUF": {
+   "available": 8,
+   "used": 0
+  },
+  "TRELLIS_FF": {
+   "available": 83640,
+   "used": 2100
+  },
+  "TRELLIS_IO": {
+   "available": 205,
+   "used": 4
+  },
+  "TRELLIS_RAMW": {
+   "available": 10455,
+   "used": 0
+  },
+  "USRMCLK": {
+   "available": 1,
+   "used": 0
+  },
+  "VCC": {
+   "available": 1,
+   "used": 1
+  }
+ }
+}

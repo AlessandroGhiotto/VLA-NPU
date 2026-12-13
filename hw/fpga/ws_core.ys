@@ -1,0 +1,8 @@
+# Yosys script template for src/p4_rtl/fpga_run.py (it replaces {N}, {DESIGN}, {RTL}, {SYNTH}, {JSON}).
+# Manual run from the repo root, e.g. N = 4, ECP5:
+#   sed -e 's/{N}/4/; s/{DESIGN}/0/; s#{RTL}#hw/rtl#g; s/{SYNTH}/synth_ecp5 -top fpga_wrap -json w.json/' \
+#       hw/fpga/ws_core.ys > /tmp/w.ys && yosys -m slang /tmp/w.ys
+# DESIGN = 0: ws_core, 1: ws_tile, both inside hw/fpga/fpga_wrap.sv (serial in, one output pin).
+read_slang -G N={N} -G DESIGN={DESIGN} --top fpga_wrap {RTL}/pe.sv {RTL}/skew.sv {RTL}/ws_array.sv {RTL}/acc_buf.sv {RTL}/ws_core.sv {RTL}/rescale.sv {RTL}/ws_tile.sv {RTL}/../fpga/fpga_wrap.sv
+{SYNTH}
+tee -o stat.txt stat

@@ -1,0 +1,25 @@
+=== fpga_wrap ===
+
+        +----------Local Count, excluding submodules.
+        | 
+     3127 wires
+     7337 wire bits
+      127 public wires
+     2657 public wire bits
+        4 ports
+        4 port bits
+     3644 cells
+        1   BUFG
+      183   CARRY4
+       16   DSP48E2
+     2078   FDRE
+        3   IBUF
+       68   INV
+      604   LUT2
+      420   LUT3
+       46   LUT4
+       52   LUT5
+      153   LUT6
+        1   OBUF
+       19   RAM64M8
+

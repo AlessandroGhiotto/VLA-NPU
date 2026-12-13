@@ -1,0 +1,17 @@
+family,device,design,n,luts,ffs,dsps,brams,fmax_mhz,fits,note
+ecp5,LFE5U-85F-6 CABGA381,ws_core,4,1846,2100,16,4,83.12,True,dsp expected 16
+ecp5,LFE5U-85F-6 CABGA381,ws_core,8,4644,6696,64,8,65.85,True,dsp expected 64
+ecp5,LFE5U-85F-6 CABGA381,ws_core,12,9037,14108,144,11,49.56,True,dsp expected 144
+ecp5,LFE5U-85F-6 CABGA381,ws_core,16,5912,24336,256,15,,False,"does not fit; synth counts; ERROR: Unable to place cell 'g_core.u_dut.u_array.g_r[12].g_c[13].u_pe.prod_MULT18X18D_P9', no BELs remaining to implement cell type 'MULT18X18D'"
+ecp5,LFE5U-85F-6 CABGA381,ws_tile,4,8463,4443,40,4,73.86,True,dsp expected 40
+ecp5,LFE5U-85F-6 CABGA381,ws_tile,8,17505,11158,112,8,59.92,True,dsp expected 112
+ecp5,LFE5U-85F-6 CABGA381,ws_tile,12,15044,20689,216,11,,False,"does not fit; synth counts; ERROR: Unable to place cell 'g_tile.u_dut.g_lane[1].u_rs.plh_TRELLIS_FF_Q_1_DI_MULT18X18D_P30', no BELs remaining to implement cell type 'MULT18X18D'"
+ecp5,LFE5U-85F-6 CABGA381,ws_tile,16,21681,33035,352,15,,False,"does not fit; synth counts; ERROR: Unable to place cell 'g_tile.u_dut.u_core.u_array.g_r[7].g_c[10].u_pe.prod_MULT18X18D_P9', no BELs remaining to implement cell type 'MULT18X18D'"
+xilinx,XCK26 (Kria K26),ws_core,4,1427,2078,16,0,,True,synth only; 152 LUTs as memory
+xilinx,XCK26 (Kria K26),ws_core,8,3947,6646,64,0,,True,synth only; 296 LUTs as memory
+xilinx,XCK26 (Kria K26),ws_core,16,13715,24328,256,0,,True,synth only; 592 LUTs as memory
+xilinx,XCK26 (Kria K26),ws_core,32,,,,,,,synthesis stopped (rc -6; memory cap of fpga_run.py)
+xilinx,XCK26 (Kria K26),ws_tile,4,4972,4307,40,0,,True,synth only; 368 LUTs as memory
+xilinx,XCK26 (Kria K26),ws_tile,8,11007,10894,112,0,,True,synth only; 704 LUTs as memory
+xilinx,XCK26 (Kria K26),ws_tile,16,27683,32515,352,0,,True,synth only; 1384 LUTs as memory
+xilinx,XCK26 (Kria K26),ws_tile,32,,,,,,,synthesis stopped (rc -6; memory cap of fpga_run.py)
