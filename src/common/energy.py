@@ -12,6 +12,8 @@ import json
 import os
 from pathlib import Path
 
+import numpy as np
+
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT = ROOT / "configs" / "p2" / "energy.json"
 
@@ -27,5 +29,9 @@ def load_energy() -> dict:
 def leakage_w(en: dict, area_mm2: float, logic_mm2: float) -> float:
     """Leakage in W of a chip of area_mm2, of which logic_mm2 is logic (the rest SRAM, PHY)."""
     if "logic_leakage_w_per_mm2" in en:
-        return logic_mm2 * en["logic_leakage_w_per_mm2"] + (area_mm2 - logic_mm2) * en["leakage_w_per_mm2"]
+        # an engine with no PE for its schemes has inf area and inf logic: inf leakage (not inf - inf = NaN)
+        rest = np.subtract(area_mm2, logic_mm2, where=np.isfinite(logic_mm2),
+                           out=np.full(np.broadcast_shapes(np.shape(area_mm2), np.shape(logic_mm2)), np.inf))
+        out = np.multiply(logic_mm2, en["logic_leakage_w_per_mm2"]) + rest * en["leakage_w_per_mm2"]
+        return float(out) if np.ndim(out) == 0 else out
     return area_mm2 * en["leakage_w_per_mm2"]

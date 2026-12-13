@@ -41,6 +41,19 @@ class TestEnergy(unittest.TestCase):
         en = {"leakage_w_per_mm2": 0.01, "logic_leakage_w_per_mm2": 0.002}
         self.assertAlmostEqual(E.leakage_w(en, 2.0, 0.5), 0.5 * 0.002 + 1.5 * 0.01)
 
+    def test_leakage_split_invalid_engine(self):
+        """An engine with no PE for the schemes has inf area and inf logic: its leakage is inf (as under the old
+        rule), not NaN, also inside NumPy arrays and without a warning."""
+        import warnings
+        import numpy as np
+        en = {"leakage_w_per_mm2": 0.01, "logic_leakage_w_per_mm2": 0.002}
+        self.assertEqual(E.leakage_w(en, float("inf"), float("inf")), float("inf"))
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            out = E.leakage_w(en, np.array([2.0, np.inf]), np.array([0.5, np.inf]))
+        self.assertAlmostEqual(float(out[0]), 0.5 * 0.002 + 1.5 * 0.01)
+        self.assertEqual(float(out[1]), float("inf"))
+
     def test_make_energy_keys(self):
         base = json.loads(P2.read_text())
         synth = [{"design": "ws_core", "n": "8", "stage": "synth", "area_um2_array": "7600.0"},
