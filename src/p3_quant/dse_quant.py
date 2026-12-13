@@ -60,6 +60,7 @@ sys.path[:0] = [str(Path(__file__).resolve().parent), str(ROOT / "p2_dse"), str(
 import cost_model as CM  # noqa: E402
 import dse  # noqa: E402
 import energy as EP  # noqa: E402
+import dse_space as DS  # noqa: E402
 import hw_cost as H  # noqa: E402
 import realtime as RT  # noqa: E402
 import stages as ST  # noqa: E402
@@ -436,6 +437,14 @@ def write(name, rows):
         w.writerows(rows)
 
 
+def space_sizes():
+    """Points of the single-engine sweep per model, operating point and system (spec A6)."""
+    dims = {"array": len(ARRAYS), "scratchpad": len(SPAD_KB), "scheme": len(SCHEMES), "vector width": len(VEC_MULTS),
+            "tiling": len(POLICIES), "bandwidth": len(BWS), "clock": len(CLOCKS)}
+    return [r for key, m in RT.MODELS.items() for point, _ in operating_points(m) for system in ("S2", "S1")
+            for r in DS.size_rows("dse_quant.py", m["name"], point, system, dims)]
+
+
 def main():
     t0 = time.time()
     space = sweep()
@@ -444,6 +453,7 @@ def main():
     write("designs.csv", designs)
     write("by_scheme.csv", best_by_scheme(space))
     write("vec_width.csv", best_by_vec(space))
+    DS.write_sizes(OUT / "space_size.csv", space_sizes())
     shown = {m["k_trained"] for m in RT.MODELS.values()} | {1, 8}
     print(f"\n{'scheme set':25s} {'model':17s} {'point':13s} {'k':>2s} {'design':21s} {'area':>7s} {'W':>6s} "
           f"{'S2 ms':>8s} {'S1 ms':>7s}  engines")

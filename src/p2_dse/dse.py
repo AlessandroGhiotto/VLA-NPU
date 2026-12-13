@@ -49,6 +49,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(REPO / "src" / "common")]
 import cost_model as CM  # noqa: E402
 import energy as EP  # noqa: E402
+import dse_space as DS  # noqa: E402
 import realtime as RT  # noqa: E402
 
 OUT = REPO / "results" / os.environ.get("P2_DSE_OUT", "p2_dse")   # P2_DSE_OUT: results subdirectory
@@ -57,7 +58,7 @@ EN = EP.load_energy()                    # configs/p2/energy.json, or the file n
 ARRAYS = [32, 64, 128, 256, 512]
 SPAD_KB = [32, 64, 128, 256]
 BWS = [12.8, 25.6, 51.2, 102.4, 204.8, 409.6]
-CLOCKS = [0.5, 0.75, 1.0, 1.5]
+CLOCKS = DS.clocks([0.5, 0.75, 1.0, 1.5])  # DSE_CLOCKS / DSE_CLOCK_CAP_GHZ override (src/common/dse_space.py)
 PRECISION = {"fp32": 4, "bf16": 2, "int8": 1}
 POLICIES = ["heuristic", "min_traffic"]
 HW = ("N", "spad_kb", "precision", "tiling", "bw_gbs")
@@ -327,6 +328,14 @@ def write(name, rows):
         w.writerows(rows)
 
 
+def space_sizes():
+    """Points of the single-engine sweep per model, operating point and system (spec A6)."""
+    dims = {"array": len(ARRAYS), "scratchpad": len(SPAD_KB), "precision": len(PRECISION), "tiling": len(POLICIES),
+            "bandwidth": len(BWS), "clock": len(CLOCKS)}
+    return [r for key, m in RT.MODELS.items() for point, _ in operating_points(m) for system in ("S2", "S1")
+            for r in DS.size_rows("dse.py", m["name"], point, system, dims)]
+
+
 def main():
     space = sweep()
     write("space.csv", space)
@@ -334,6 +343,7 @@ def main():
     write("designs.csv", designs)
     knobs = knob_table()
     write("knobs.csv", knobs)
+    DS.write_sizes(OUT / "space_size.csv", space_sizes())
     print(f"\n{'precisions':13s} {'model':17s} {'point':13s} {'k':>2s} {'design':21s} {'area':>7s} {'W':>6s} "
           f"{'1-clk W':>7s} {'S2 ms':>8s} {'S1 ms':>7s} {'f2':>4s} {'f1':>4s}  engines")
     shown = {m["k_trained"] for m in RT.MODELS.values()} | {8}

@@ -78,6 +78,7 @@ import dse  # noqa: E402
 import dse_quant as DQ  # noqa: E402
 import hierarchy as HI  # noqa: E402
 import energy as EP  # noqa: E402
+import dse_space as DS  # noqa: E402
 import hw_cost as H  # noqa: E402
 import realtime as RT  # noqa: E402
 import stages as ST  # noqa: E402
@@ -826,6 +827,21 @@ def write(name, rows):
             w.writerow(r)
 
 
+def space_sizes():
+    """Points of the single-engine sweep per model, operating point, level and system (spec A6); the partner scheme
+    is the other system's scheme on the same chip."""
+    rows = []
+    for key, m in RT.MODELS.items():
+        for point, _ in DQ.operating_points(m):
+            for lv in LEVEL_NAMES:
+                dims = {"array": len(ARRAYS), "scratchpad": len(SPAD_KB), "scheme": len(SCHEMES4),
+                        "partner scheme": 1 if lv == "off" else len(SCHEMES4), "tiling": len(LEVEL_POLICIES[lv]),
+                        "bandwidth": len(BWS), "L2": 1 if lv == "off" else len(L2_GRID), "clock": len(CLOCKS)}
+                for system in ("S2", "S1"):
+                    rows += DS.size_rows(f"dse_mem.py level {lv}", m["name"], point, system, dims)
+    return rows
+
+
 def main():
     t0 = time.time()
     space = sweep(option_sets=OPTION_SETS)
@@ -833,6 +849,7 @@ def main():
     designs = best_designs(space)
     print(f"  designs: {time.time() - t1:.0f} s", flush=True)
     write("designs.csv", designs)
+    DS.write_sizes(OUT / "space_size.csv", space_sizes())
     abl = ablation(designs)
     write("ablation.csv", abl)
     t1 = time.time()
