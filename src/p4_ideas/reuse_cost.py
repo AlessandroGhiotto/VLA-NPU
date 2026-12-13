@@ -157,11 +157,14 @@ def overhead_kernel(pixels, tokens, hidden):
 
 
 def _engine(label):
-    """(N, spad KB total, bw GB/s, tiling) of a dse_quant.label string."""
-    t = label.split()
-    n = int(t[0].split("x")[0])
-    i = t.index("MB")
-    return n, int(float(t[i - 1]) * 1024), float(t[i + 1]), t[i + 3]
+    """(N, spad KB total, bw GB/s, tiling) of an engine label, parsed by designs.parse_engine (ValueError naming
+    the label if it does not parse). This cost path models vector width x1 and no L2 only, so other labels are
+    rejected by name instead of being costed as x1 without L2."""
+    import designs as D
+    e = D.parse_engine(label)
+    if e.vec_mult != 1 or e.l2_mb:
+        raise ValueError(f"reuse_cost models vec x1 without L2 only: {label!r}")
+    return e.n, int(e.spad_mb * 1024), e.bw_gbs, e.tiling
 
 
 def chosen_designs(path=DESIGNS, kind=("one NPU, k = 1", "one NPU, S2 every k"), k=None):
@@ -307,13 +310,16 @@ def frames_curve(layout, threshold, path=FRAMES):
     return make_curve(pts)
 
 
-def accepted_thresholds(path=RES / "reuse_actions.csv"):
-    """{measured gap (s): largest threshold with every pair's action change below its noise floor (0 if none)}."""
+def accepted_thresholds(path=RES / "reuse_actions.csv", threshold="floor"):
+    """{measured gap (s): largest change threshold with every pair's action change below its noise floor
+    (threshold "floor", the spec's rule) or below the fixed threshold (threshold "fixed", reported beside it);
+    0 if none}."""
     by = {}
     with open(path) as fh:
         rows = list(csv.DictReader(fh))
     for r in rows:
-        by.setdefault(float(r["gap_s"]), {}).setdefault(int(r["threshold"]), []).append(r["below_floor"] == "True")
+        ok = r["below_floor"] == "True" if threshold == "floor" else r["crit_fixed"] == "False"
+        by.setdefault(float(r["gap_s"]), {}).setdefault(int(r["threshold"]), []).append(ok)
     return {g: max([t for t, v in d.items() if all(v)], default=0) for g, d in by.items()}
 
 
@@ -384,6 +390,7 @@ def _merge_verdicts(rows, path=RES / "verdicts.csv"):
 
 def main():
     acc = accepted_thresholds()
+    acc_fixed = accepted_thresholds(threshold="fixed")
     designs = chosen_designs()
     sav = []
     for use in USES:
@@ -396,6 +403,11 @@ def main():
                  frac_whole_episode=round(whole, 4), t_saved_whole_episode=round(saving(use, designs[key], whole)[
                      "t_saved"], 4), design=designs[key]["s2_engine"], k=designs[key]["k"])
         s["go"] = bool(fr >= GO_FRAC and max(s["t_saved"], s["e_saved"]) >= GO_SAVING)
+        fr_f, thr_f, _ = frac_at(use, g, acc_fixed)
+        s_f = saving(use, designs[key], fr_f)
+        s.update(threshold_fixed=thr_f, frac_static_fixed=round(fr_f, 4), t_saved_fixed=round(s_f["t_saved"], 4),
+                 e_saved_fixed=round(s_f["e_saved"], 4),
+                 go_fixed=bool(fr_f >= GO_FRAC and max(s_f["t_saved"], s_f["e_saved"]) >= GO_SAVING))
         for c in ("t_before_ms", "t_after_ms", "e_before_mj", "e_after_mj"):
             s[c] = round(s[c], 4)
         for c in ("t_saved", "e_saved"):
@@ -421,6 +433,10 @@ def main():
              "passes": s["go"]} for s in sav]
     verd.append({"idea": "B2", "rule": f"at least {GO_USES} of the {len(sav)} encoder uses pass",
                  "value": f"{n_go} of {len(sav)}", "passes": n_go >= GO_USES})
+    n_go_f = sum(s["go_fixed"] for s in sav)
+    verd.append({"idea": "B2", "rule": f"reported beside the rule: at least {GO_USES} of the {len(sav)} uses pass "
+                                       f"with the fixed threshold in place of the floor",
+                 "value": f"{n_go_f} of {len(sav)}", "passes": n_go_f >= GO_USES})
     _merge_verdicts(verd)
     print(f"B2 verdict: {n_go} of {len(sav)} uses pass -> {'go' if n_go >= GO_USES else 'no-go'}")
 

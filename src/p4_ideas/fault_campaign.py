@@ -316,19 +316,7 @@ def summarize():
     order = {c: k for k, c in enumerate(MAIN_CELLS + PERSISTENT_CELLS)}
     rows = []
     for cell in sorted(by, key=lambda c: order.get(c, 999)):
-        rs = by[cell]
-        n = len(rs)
-        cnt = {c: sum(r["cls"] == c for r in rs) for c in ("masked", "tolerable", "critical")}
-        cf = sum(bool(r["crit_fixed"]) for r in rs)
-        lo, hi = F.wilson(cnt["critical"], n)
-        flo, fhi = F.wilson(cf, n)
-        rows.append({"site": cell[0], "stage": cell[1], "mode": cell[2], "system": F.system_of(cell[1], cell[0]),
-                     "n": n, **cnt, "crit_fixed": cf, "rate": round(cnt["critical"] / n, 5),
-                     "ci_lo": round(lo, 5), "ci_hi": round(hi, 5), "rate_fixed": round(cf / n, 5),
-                     "ci_fixed_lo": round(flo, 5), "ci_fixed_hi": round(fhi, 5),
-                     "nonfinite": sum(bool(r["nonfinite"]) for r in rs),
-                     "median_dist": round(float(np.median([r["dist"] if r["dist"] is not None else math.inf
-                                                           for r in rs])), 6)})
+        rows.append(F.cell_row(cell, by[cell]))
     out = H.RESULTS / "fault_rates.csv"
     with out.open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))

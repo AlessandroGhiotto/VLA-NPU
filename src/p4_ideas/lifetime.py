@@ -213,14 +213,14 @@ def load_rates(path=RESULTS / "fault_rates.csv"):
 
 def masked_share(rates, steps=range(1, 6), threshold="floor"):
     """Share of masked-or-tolerable outcomes over the transient cells of expert steps `steps` (all sites pooled):
-    floor = (masked + tolerable) / n; fixed = 1 - crit_fixed / n."""
+    floor = (masked + tolerable) / (n - excluded), excluded = records without a floor class (tiny floor);
+    fixed = 1 - crit_fixed / n."""
     cells = [r for r in rates if r["mode"] == "transient" and r["stage"] in {f"expert_{j}" for j in steps}]
     n = sum(int(r["n"]) for r in cells)
-    if not n:
-        return float("nan")
     if threshold == "floor":
-        return sum(int(r["masked"]) + int(r["tolerable"]) for r in cells) / n
-    return 1 - sum(int(r["crit_fixed"]) for r in cells) / n
+        nf = n - sum(int(r.get("excluded") or 0) for r in cells)
+        return sum(int(r["masked"]) + int(r["tolerable"]) for r in cells) / nf if nf else float("nan")
+    return 1 - sum(int(r["crit_fixed"]) for r in cells) / n if n else float("nan")
 
 
 VULN_FIELDS = ["model", "point", "k", "reuse", "design", "domain", "system", "threshold", "bit_s", "V", "V_lo",
@@ -271,7 +271,7 @@ def verdict_rows(vuln, rates):
         ok = ratio >= 2 or ratio <= 0.5
         factor_ok.append(ok)
         rows.append({"idea": "B1", "rule": f"on-chip V per bit-second, S2 / S1 at k = 1 ({thr}): >= 2 or <= 1/2",
-                     "value": f"{ratio:.3g} (95% interval {lo:.3g}-{hi:.3g})", "passes": ok})
+                     "value": f"{ratio:.3g} (bounds from per-cell 95% intervals {lo:.3g}-{hi:.3g})", "passes": ok})
     masked = []
     for thr in ("floor", "fixed"):
         sh = masked_share(rates, threshold=thr)

@@ -93,13 +93,38 @@ def wilson(k: int, n: int, z: float = 1.959964) -> tuple[float, float]:
     return max(0.0, c - h), min(1.0, c + h)
 
 
+TINY_FLOOR = 1e-6          # harness.TINY_FLOOR
+
+
 def classify(dist: float, floor: float, nonfinite: bool, max_rel: float) -> tuple[str, bool]:
     """(class against the noise floor, critical against the fixed threshold). masked < 1 % of the floor <= tolerable
-    < floor <= critical; a non-finite output is critical for both."""
+    < floor <= critical; a non-finite output is critical for both. An observation whose floor is tiny
+    (harness.tiny_floor) gets no floor class ("excluded"); the fixed threshold still applies."""
     if nonfinite or not math.isfinite(dist):
         return "critical", True
+    if floor < TINY_FLOOR:
+        return "excluded", bool(max_rel > FIXED_REL)
     cls = "masked" if dist < 0.01 * floor else "tolerable" if dist < floor else "critical"
     return cls, bool(max_rel > FIXED_REL)
+
+
+def cell_row(cell: tuple, rs: list[dict]) -> dict:
+    """One fault_rates.csv row for cell (site, stage, mode) from its records. The floor classes and their rate and
+    Wilson interval are counted over the records with a floor class (n - excluded); the fixed-threshold rate over
+    all n."""
+    n = len(rs)
+    cnt = {c: sum(r["cls"] == c for r in rs) for c in ("masked", "tolerable", "critical", "excluded")}
+    nf = n - cnt["excluded"]
+    cf = sum(bool(r["crit_fixed"]) for r in rs)
+    lo, hi = wilson(cnt["critical"], nf)
+    flo, fhi = wilson(cf, n)
+    return {"site": cell[0], "stage": cell[1], "mode": cell[2], "system": system_of(cell[1], cell[0]),
+            "n": n, **cnt, "crit_fixed": cf, "rate": round(cnt["critical"] / nf, 5) if nf else float("nan"),
+            "ci_lo": round(lo, 5), "ci_hi": round(hi, 5), "rate_fixed": round(cf / n, 5),
+            "ci_fixed_lo": round(flo, 5), "ci_fixed_hi": round(fhi, 5),
+            "nonfinite": sum(bool(r["nonfinite"]) for r in rs),
+            "median_dist": round(float(np.median([r["dist"] if r["dist"] is not None else math.inf
+                                                  for r in rs])), 6)}
 
 
 def bit_table(records: list[dict]) -> list[dict]:

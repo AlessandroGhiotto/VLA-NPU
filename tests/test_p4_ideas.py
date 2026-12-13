@@ -35,6 +35,16 @@ class TestHarnessNumpy(unittest.TestCase):
         chunks = [base, base + 1.0, base + 3.0]
         self.assertAlmostEqual(H.floor_from_runs(chunks), 2.0, places=12)
 
+    def test_chunk_distance_executed_only(self):
+        """Final review #3: the reuse distance compares the executed actions only, as the floor does."""
+        full = np.zeros((50, 6))
+        late = full.copy()
+        late[15:] = 5.0
+        self.assertEqual(H.chunk_distance(late, full), 0.0)
+        early = full.copy()
+        early[0] = 1.0
+        self.assertAlmostEqual(H.chunk_distance(early, full), H.action_distance(early[:15], full[:15]), places=12)
+
     def test_tiny_floor_flag(self):
         """Identical chunks: floor 0 and the tiny-floor flag set (Review Focus 4)."""
         chunks = [np.ones((50, 6))] * 4
@@ -174,6 +184,24 @@ class TestFaults(unittest.TestCase):
         self.assertEqual(F.classify(1.5, 1.0, False, 0.01), ("critical", False))
         self.assertEqual(F.classify(float("nan"), 1.0, True, float("nan")), ("critical", True))
 
+    def test_classify_tiny_floor(self):
+        """Final review #5 (Review Focus 4): a tiny floor gives no floor class; the fixed threshold still applies,
+        and a non-finite output is still critical."""
+        self.assertEqual(F.classify(0.0, 0.0, False, 0.0), ("excluded", False))
+        self.assertEqual(F.classify(0.5, 0.0, False, 0.06), ("excluded", True))
+        self.assertEqual(F.classify(float("nan"), 0.0, True, float("nan")), ("critical", True))
+
+    def test_cell_row_skips_excluded(self):
+        """The floor rate of a cell is counted over the records that have a floor class."""
+        rs = [{"cls": "masked", "crit_fixed": False, "nonfinite": False, "dist": 0.0},
+              {"cls": "critical", "crit_fixed": True, "nonfinite": False, "dist": 2.0},
+              {"cls": "excluded", "crit_fixed": True, "nonfinite": False, "dist": 0.5}]
+        row = F.cell_row(("acc", "expert_1", "transient"), rs)
+        self.assertEqual((row["n"], row["excluded"], row["critical"], row["crit_fixed"]), (3, 1, 1, 2))
+        self.assertEqual(row["rate"], 0.5)
+        self.assertEqual((row["ci_lo"], row["ci_hi"]), tuple(round(x, 5) for x in F.wilson(1, 2)))
+        self.assertAlmostEqual(row["rate_fixed"], round(2 / 3, 5))
+
     def test_bit_table(self):
         """Per (site, mode, bit) counts over all stages; sites in the order weight, acc, kv; bits ascending."""
         def rec(site, bit, cls, cf, nf=False, mode="transient", stage="expert_1"):
@@ -207,6 +235,28 @@ class TestReuseCost(unittest.TestCase):
 
     def _first(self, kind):
         return next(k for k in self.ks if k.kind == kind)
+
+    def test_accepted_thresholds_fixed(self):
+        """Final review #2: the accepted threshold per gap under the noise floor and under the fixed threshold."""
+        import tempfile
+        RC = self.RC
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "a.csv"
+            p.write_text("gap_s,threshold,below_floor,crit_fixed\n0.5,2,True,False\n0.5,16,True,True\n"
+                         "0.5,2,True,False\n0.5,16,True,False\n")
+            self.assertEqual(RC.accepted_thresholds(p), {0.5: 16})
+            self.assertEqual(RC.accepted_thresholds(p, threshold="fixed"), {0.5: 2})
+
+    def test_engine_label(self):
+        """Final review #6 (Review Focus 5): engine labels go through designs.parse_engine; a label that does not
+        parse, or one with a vector width or L2 this cost path does not model, is a clear error naming it."""
+        RC = self.RC
+        self.assertEqual(RC._engine("64x64 W8A8 static attn-int8 rescale-array vec x1 2 MB 25.6 GB/s min_traffic"),
+                         (64, 2048, 25.6, "min_traffic"))
+        for bad in ("garbage", "64x64 W8A8 static attn-int8 rescale-array vec x2 2 MB 25.6 GB/s min_traffic"):
+            with self.assertRaises(ValueError) as cm:
+                RC._engine(bad)
+            self.assertIn(bad, str(cm.exception))
 
     def test_scale_r1_identity(self):
         RC = self.RC
@@ -364,6 +414,29 @@ class TestLifetime(unittest.TestCase):
         self.assertIn("inf", rows[0]["value"])
         self.assertIn("5-inf", rows[0]["value"])            # interval: (0.05) / (0.01) = 5 to infinity
         self.assertEqual(rows[-1]["value"], "go")
+
+    def test_masked_share_skips_excluded(self):
+        """Records without a floor class (tiny floor) are left out of the floor share."""
+        import lifetime as L
+        rates = [{"mode": "transient", "stage": "expert_1", "n": "10", "masked": "4", "tolerable": "4",
+                  "critical": "0", "excluded": "2", "crit_fixed": "1"}]
+        self.assertEqual(L.masked_share(rates), 1.0)
+        self.assertAlmostEqual(L.masked_share(rates, threshold="fixed"), 0.9)
+
+    def test_verdict_interval_label(self):
+        """Final review #4: the factor's range comes from per-cell 95 % intervals combined at their extremes, so it
+        is labelled as bounds, not as a 95 % interval."""
+        import lifetime as L
+        def g(system, thr, V, lo, hi):
+            return {"k": 1, "domain": "onchip", "threshold": thr, "design": "one NPU, k = 1", "system": system,
+                    "bit_s": 10.0, "V": V, "V_lo": lo, "V_hi": hi, "V_per_bit_s": V / 10.0}
+        vuln = [g("S2", t, 4.0, 2.0, 8.0) for t in ("floor", "fixed")] + [g("S1", t, 1.0, 0.5, 2.0)
+                                                                          for t in ("floor", "fixed")]
+        rates = [{"mode": "transient", "stage": "expert_1", "n": "10", "masked": "9", "tolerable": "1",
+                  "crit_fixed": "0"}]
+        v = L.verdict_rows(vuln, rates)[0]["value"]
+        self.assertIn("bounds from per-cell 95% intervals 1-16", v)
+        self.assertNotIn("95% interval ", v)
 
     def test_campaign_scheme(self):
         """The gate's scheme (accuracy_gate.csv) with the design's rescale variant; vector when it has none."""

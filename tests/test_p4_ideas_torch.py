@@ -43,6 +43,24 @@ class TestHarnessTorch(unittest.TestCase):
         self.assertTrue(torch.allclose(ours, ref, atol=1e-5), f"max diff {(ours - ref).abs().max().item()}")
 
 
+    def test_state_and_action_normalized(self):
+        """Final review #1: smolvla_base stores normalizer stats only under robot-specific names, so the harness
+        passes the dataset's stats (as lerobot's fine-tuning does): the state reaching the model is
+        (raw - mean) / std, and the postprocessor maps a zero action to the dataset's action mean."""
+        import torch
+        from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
+        import harness as H
+        policy, obs = policy_and_obs()
+        st = LeRobotDatasetMetadata(H.DEFAULT_REPO).stats
+        mean, std = (torch.as_tensor(st["observation.state"][k], dtype=torch.float32) for k in ("mean", "std"))
+        raw = obs[0]["observation.state"].float()
+        got = H._batch(policy, obs[0])["observation.state"].reshape(-1).float()
+        self.assertTrue(torch.allclose(got, (raw - mean) / (std + 1e-8), atol=1e-4), f"{got} vs raw {raw}")
+        amean = torch.as_tensor(st["action"]["mean"], dtype=torch.float32)
+        out = policy.post(torch.zeros(1, 6)).reshape(-1).float()
+        self.assertTrue(torch.allclose(out, amean, atol=1e-3), f"{out} vs {amean}")
+
+
 @unittest.skipUnless(HAVE_TORCH, "needs torch")
 class TestQuantTorch(unittest.TestCase):
     def test_quantsim_close_to_fp32_linear(self):

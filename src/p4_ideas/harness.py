@@ -45,6 +45,11 @@ def action_distance(a, b) -> float:
     return float(np.sqrt(np.mean(d * d)))
 
 
+def chunk_distance(a, b) -> float:
+    """action_distance over the executed parts of two full chunks."""
+    return action_distance(executed(a), executed(b))
+
+
 TINY_FLOOR = 1e-6
 
 
@@ -68,18 +73,32 @@ class PrefixCache:
     prefix_pad_masks: object         # (1, prefix_len) bool
 
 
-def load_policy(path: str = "smolvla_base"):
-    """SmolVLA in eval mode on CPU, fp32, with its pre / post processors attached as policy.pre / policy.post."""
+def load_policy(path: str = "smolvla_base", repo_id: str = DEFAULT_REPO):
+    """SmolVLA in eval mode on CPU, fp32, with its pre / post processors attached as policy.pre / policy.post.
+
+    smolvla_base stores its normalizer stats only under robot-specific names (`so100-blue.buffer.action.*`, ...),
+    so lerobot's normalizer finds no stats for `observation.state` or `action` and would pass both through
+    unchanged. The state and action are normalized with the dataset's mean / std instead, as lerobot's own
+    fine-tuning does for a pretrained checkpoint (lerobot_train.py: normalizer / unnormalizer overrides with
+    dataset.meta.stats)."""
     import torch
+    from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
     from lerobot.policies.factory import make_pre_post_processors
     from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy
     torch.set_num_threads(THREADS)
     p = ROOT / path if not Path(path).is_absolute() else Path(path)
     policy = SmolVLAPolicy.from_pretrained(str(p)).eval()
     policy.config.device = "cpu"
-    ov = {"device_processor": {"device": "cpu"}}
-    policy.pre, policy.post = make_pre_post_processors(policy.config, pretrained_path=str(p),
-                                                       preprocessor_overrides=ov, postprocessor_overrides=ov)
+    stats = LeRobotDatasetMetadata(repo_id).stats
+    cfg = policy.config
+    pre_ov = {"device_processor": {"device": "cpu"},
+              "normalizer_processor": {"stats": stats, "features": {**cfg.input_features, **cfg.output_features},
+                                       "norm_map": cfg.normalization_mapping}}
+    post_ov = {"device_processor": {"device": "cpu"},
+               "unnormalizer_processor": {"stats": stats, "features": cfg.output_features,
+                                          "norm_map": cfg.normalization_mapping}}
+    policy.pre, policy.post = make_pre_post_processors(cfg, pretrained_path=str(p),
+                                                       preprocessor_overrides=pre_ov, postprocessor_overrides=post_ov)
     return policy
 
 

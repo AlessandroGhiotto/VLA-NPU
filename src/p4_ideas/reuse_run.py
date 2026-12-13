@@ -20,8 +20,8 @@ action effect come from the same frames (static_fraction.csv averages whole epis
 
 CLI (external/venv-p4/bin/python; background): SO-100 pairs (t, t + gap) at gaps 0.1, 0.27, 0.5, 1, 2 s and change
 thresholds 2, 4, 8, 16 -> results/p4_ideas/reuse_actions.csv:
-  gap_s, threshold, frac_tokens (static over valid image tokens, both cameras), dist_reuse (harness.action_distance
-  between the reused and the full chunk, same noise), floor (noise floor of obs_cur, 10 seeds), below_floor,
+  gap_s, threshold, frac_tokens (static over valid image tokens, both cameras), dist_reuse (harness.chunk_distance:
+  the executed actions of the reused and the full chunk, same noise), floor (noise floor of obs_cur, 10 seeds), below_floor,
   crit_fixed (some executed action moves by more than faults.FIXED_REL of its dimension's range), plus episode,
   frame, gap_frames, n_static, n_valid.
 """
@@ -153,7 +153,7 @@ def run(n_pairs: int = 6, seed: int = 0, gaps=GAPS, thresholds=THRESHOLDS, out: 
                 n_st = int(sum(m.token_static.sum() for m in masks.values()))
                 n_va = int(sum(m.token_valid.sum() for m in masks.values()))
                 y = prep.chunk({c: m.token_static for c, m in masks.items()}, seed=0).numpy()
-                dist = H.action_distance(y, full)
+                dist = H.chunk_distance(y, full)
                 ex = H.executed(y) - H.executed(full)
                 max_rel = float(np.max(np.abs(ex) / ranges[None, :]))
                 rows.append({"gap_s": round(p["gap_s"], 4), "threshold": thr,
