@@ -10,6 +10,8 @@ One row per run and stage:
                free during the fault campaign.
   stage final  from logs/.../6_report.json (after detailed routing); timing at the 1000 ps clock; no per-module
                split.
+Timing corner: the ORFS asap7 default CORNER = BC (fast-fast libraries, 0.77 V), so wns_ps and fmax_ghz are
+optimistic; the typical-corner slack (TT, 0.70 V) is in results/p4_rtl/power.csv (wns_ps_tt, Task 12).
 Columns: platform, design, n, clock_ps, wns_ps, fmax_ghz (= 1 / (clock - WNS)), area_um2_total (standard cells,
 without the fake register-file macros), area_um2_array (PEs and array glue), area_um2_rescale (rescale_lane only),
 area_um2_control (the rest: skews, schedule, accumulate adders, acc_buf's output register), area_um2_macros (the

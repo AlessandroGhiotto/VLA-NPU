@@ -1,0 +1,30 @@
+=== ANNOTATION
+vcd         35203
+unannotated     2
+=== POWER
+Group                  Internal  Switching    Leakage      Total
+                          Power      Power      Power      Power (Watts)
+----------------------------------------------------------------
+Sequential             7.38e-04   1.06e-04   1.28e-07   8.44e-04  42.1%
+Combinational          2.25e-04   2.96e-04   1.21e-06   5.22e-04  26.1%
+Clock                  3.72e-04   2.66e-04   5.75e-08   6.37e-04  31.8%
+Macro                  0.00e+00   0.00e+00   0.00e+00   0.00e+00   0.0%
+Pad                    0.00e+00   0.00e+00   0.00e+00   0.00e+00   0.0%
+----------------------------------------------------------------
+Total                  1.33e-03   6.68e-04   1.40e-06   2.00e-03 100.0%
+                          66.6%      33.3%       0.1%
+=== SLACK
+wns -1.028563900717927e-10
+=== INSTANCES
+   Internal  Switching    Leakage      Total
+      Power      Power      Power      Power (Watts)
+--------------------------------------------
+   7.13e-06   1.45e-05   1.02e-09   2.16e-05 clkbuf_2_0__f_clk
+   7.12e-06   1.44e-05   1.02e-09   2.15e-05 clkbuf_2_1__f_clk
+   7.12e-06   1.42e-05   1.02e-09   2.13e-05 clkbuf_2_2__f_clk
+   7.11e-06   1.38e-05   1.02e-09   2.10e-05 clkbuf_2_3__f_clk
+   1.00e-05   7.41e-06   1.43e-09   1.74e-05 clkbuf_leaf_29_clk
+   9.99e-06   7.10e-06   1.43e-09   1.71e-05 clkbuf_leaf_28_clk
+   9.99e-06   7.10e-06   1.43e-09   1.71e-05 clkbuf_leaf_1_clk
+   9.99e-06   7.08e-06   1.43e-09   1.71e-05 clkbuf_leaf_12_clk
+=== END
