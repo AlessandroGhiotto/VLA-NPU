@@ -141,7 +141,7 @@ def fig_vulnerability(vuln, out=None):
         ax.set_xlabel("k (System-1 runs per System-2 run)")
         ax.set_title(title)
     axes[0].set_ylabel("critical chunks per upset\n(upset uniform over the live bit-seconds)")
-    axes[0].legend(frameon=False, fontsize=8, loc="lower right")
+    axes[0].legend(frameon=False, fontsize=8, loc="upper left")
     ax = axes[2]
     series = [("onchip", g, lab, c, mk) for g, lab, c, mk in groups] + [("dram", "KV", "KV cache in DRAM", GREY, "D")]
     for dom, g, lab, c, mk in series:
