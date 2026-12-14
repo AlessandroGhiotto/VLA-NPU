@@ -60,6 +60,14 @@ def floor_from_runs(chunks) -> float:
     return float(np.median([action_distance(a, b) for a, b in combinations(ex, 2)]))
 
 
+def pair_max_rel(chunks, ranges) -> list[float]:
+    """Seed spread: for every pair of fault-free chunks, the largest |a - b| / range over the executed actions
+    (the quantity the fixed threshold faults.FIXED_REL is compared with)."""
+    ex = [executed(c) for c in chunks]
+    r = np.asarray(ranges, dtype=np.float64)[None, :]
+    return [float(np.max(np.abs(np.asarray(a, np.float64) - b) / r)) for a, b in combinations(ex, 2)]
+
+
 def tiny_floor(floor: float) -> bool:
     """True when the floor is too small to use as a yardstick (such observations use the fixed threshold only)."""
     return floor < TINY_FLOOR
@@ -278,10 +286,31 @@ def _floor(n_obs: int = 20):
     print("pooled median", np.median(fl), "p95", np.percentile(fl, 95))
 
 
+def _spread(n_obs: int = 20, n_seeds: int = 10):
+    """Seed spread of the fault-free model on the floor's observations -> results/p4_ideas/seed_spread.csv: per
+    observation, the median and p95 over seed pairs of max |a - b| / range and the share of pairs above the fixed
+    threshold. It tells whether faults.FIXED_REL lies inside the model's own sampling spread."""
+    import faults as F
+    import fault_campaign as FC
+    policy, ranges = load_policy(), FC.action_ranges()
+    rows, pooled = [], []
+    for obs in load_observations(n=n_obs):
+        _, chunks = noise_floor(policy, obs, n_seeds=n_seeds)
+        rel = pair_max_rel(chunks, ranges)
+        pooled += rel
+        rows.append({"obs_id": obs["obs_id"], "episode": obs["episode"], "frame": obs["frame"],
+                     "median_max_rel": round(float(np.median(rel)), 5),
+                     "p95_max_rel": round(float(np.percentile(rel, 95)), 5),
+                     "share_over_fixed": round(float(np.mean(np.asarray(rel) > F.FIXED_REL)), 4)})
+        print(rows[-1], flush=True)
+    _write_csv(RESULTS / "seed_spread.csv", rows)
+    print("pooled median", np.median(pooled), "share over fixed", np.mean(np.asarray(pooled) > F.FIXED_REL))
+
+
 if __name__ == "__main__":
     import sys
     cmd = sys.argv[1]
-    if cmd == "floor":
-        _floor(int(sys.argv[2]) if len(sys.argv) > 2 else 20)
+    if cmd in ("floor", "spread"):
+        {"floor": _floor, "spread": _spread}[cmd](int(sys.argv[2]) if len(sys.argv) > 2 else 20)
     else:
         {"timing": _timing}[cmd]()

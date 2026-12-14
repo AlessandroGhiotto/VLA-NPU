@@ -45,6 +45,18 @@ class TestHarnessNumpy(unittest.TestCase):
         early[0] = 1.0
         self.assertAlmostEqual(H.chunk_distance(early, full), H.action_distance(early[:15], full[:15]), places=12)
 
+    def test_pair_max_rel(self):
+        """Seed spread: per seed pair, the largest |a - b| / range over the executed actions only."""
+        ranges = np.array([2.0, 1.0, 1.0, 1.0, 1.0, 1.0])
+        a = np.zeros((50, 6))
+        b = a.copy()
+        b[3, 0] = 0.1           # 0.1 / 2 = 0.05
+        b[20, 1] = 9.0          # not executed
+        c = a.copy()
+        c[0, 2] = 0.3
+        self.assertEqual(len(H.pair_max_rel([a, b, c], ranges)), 3)
+        np.testing.assert_allclose(sorted(H.pair_max_rel([a, b, c], ranges)), [0.05, 0.3, 0.3])
+
     def test_tiny_floor_flag(self):
         """Identical chunks: floor 0 and the tiny-floor flag set (Review Focus 4)."""
         chunks = [np.ones((50, 6))] * 4
