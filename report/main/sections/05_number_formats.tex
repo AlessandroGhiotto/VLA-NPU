@@ -10,7 +10,7 @@
 %   between the actions of pairs of random starts (results/p4_ideas/noise_floor.csv).
 % Fig. architecture: the array takes data from the registers as in the PyTorchSim core; expand = dequantizer, rescale = rescale unit of
 %   src/p3_quant/hw_cost.py (N lanes each, 0.0025 mm2 per lane). Without the rescale unit the int32 sums go to DRAM (rescale-vector).
-% Fig. layer: stage_kernels_q("pi05", ...)["denoise"]: 39 kernels per layer in W8A8 dynamic attn-bf16 rescale-array, 34 in W4A16.
+% Operations of one layer: stage_kernels_q("pi05", ...)["denoise"]: 39 kernels per layer in W8A8 dynamic attn-bf16 rescale-array, 34 in W4A16.
 % Fig. seven formats: results/p3_quant/bounds.csv, "part-1 edge NPU", pi0.5, S1, ms x percentage; array = array_pct + weight_wait_pct;
 %   W8A8 rows with the rescale unit at the array. Multiplier area: 4,096 x pe_mm2 (configs/p2/energy.json). Chip column:
 %   results/p3_quant/by_scheme.csv, median area over "int8 (part 2)" on the 88 cases where every format has a design.
@@ -97,50 +97,7 @@ bf16 & bf16 & bf16 & bf16 & bf16 & none & none\\
 \label{tab:fmt-list}
 \end{table}
 
-\Cref{fig:fmt-layer} follows one layer of the action expert of $\pi_{0.5}$ in dynamic 8-bit. A layer has 39 operations, and 34 with 4-bit weights. The five more are four searches for the largest value and one conversion. The other conversions are added to operations that already run on the lanes.
-
-\begin{figure}[tb]
-\centering
-\begin{tikzpicture}[font=\footnotesize, x=1cm, >={Stealth[length=1.6mm]},
-  b/.style={rounded corners=2pt, thick, align=center, text width=1.62cm, minimum height=1.3cm, inner sep=2pt},
-  aq/.style={b, draw=cblue, fill=cblue!80, text=white}, ab/.style={b, draw=cblue, fill=cblue!22},
-  l/.style={b, draw=gray, fill=gray!12}, lc/.style={b, draw=black, fill=black!78, text=white}]
-  \node[aq] (a1) at (0.0,0) {step product\\[1pt]\scriptsize 8 bits};
-  \node[lc] (a2) at (2.13,0) {scale, shift\\[1pt]\scriptsize find scale, to 8 bits};
-  \node[aq] (a3) at (4.26,0) {Q, K, V\\[1pt]\scriptsize 8 bits};
-  \node[l] (a4) at (6.39,0) {position,\\old K, V\\[1pt]\scriptsize bf16};
-  \node[ab] (a5) at (8.52,0) {Q $\times$ K\\[1pt]\scriptsize bf16};
-  \node[l] (a6) at (10.65,0) {softmax\\[1pt]\scriptsize bf16};
-  \node[ab] (a7) at (12.78,0) {$\times$ V\\[1pt]\scriptsize bf16};
-  \node[lc] (b1) at (0.0,-2.0) {joined heads\\[1pt]\scriptsize find scale, to 8 bits};
-  \node[aq] (b2) at (2.13,-2.0) {output\\[1pt]\scriptsize 8 bits};
-  \node[l] (b3) at (4.26,-2.0) {add, normalise\\[1pt]\scriptsize bf16};
-  \node[lc] (b4) at (6.39,-2.0) {scale, shift\\[1pt]\scriptsize find scale, to 8 bits};
-  \node[aq] (b5) at (8.52,-2.0) {MLP: gate, up\\[1pt]\scriptsize 8 bits};
-  \node[lc] (b6) at (10.65,-2.0) {GELU, multiply\\[1pt]\scriptsize find scale, to 8 bits};
-  \node[aq] (b7) at (12.78,-2.0) {MLP: down\\[1pt]\scriptsize 8 bits};
-  \draw[->] (a1)--(a2);
-  \draw[->] (a2)--(a3);
-  \draw[->] (a3)--(a4);
-  \draw[->] (a4)--(a5);
-  \draw[->] (a5)--(a6);
-  \draw[->] (a6)--(a7);
-  \draw[->] (b1)--(b2);
-  \draw[->] (b2)--(b3);
-  \draw[->] (b3)--(b4);
-  \draw[->] (b4)--(b5);
-  \draw[->] (b5)--(b6);
-  \draw[->] (b6)--(b7);
-  \draw[->] (a7.south)--++(0,-0.35)-|(b1.north);
-  \draw[->] (b7.east)--++(0.45,0) node[right, align=left] {add,\\norm.};
-  \begin{scope}[yshift=-3.35cm]
-  \foreach \x/\st/\t in {0/aq/{array, 8 bits}, 3.1/ab/{array, bf16}, 5.9/l/{lanes, bf16}, 8.6/lc/{lanes, with a conversion to 8 bits}} {
-    \node[\st, text width=0.25cm, minimum height=0.25cm, inner sep=0pt] at (\x,0) {}; \node[anchor=west] at (\x+0.2,0) {\t};}
-  \end{scope}
-\end{tikzpicture}
-\caption{One layer of the action expert of $\pi_{0.5}$ in dynamic 8-bit with attention in bf16. ``Old K, V'' are the values that System~2 stored for System~1. ``Step product'' is a small product that adapts the layer to the refinement step. The products in dark blue return bf16 through the rescale unit. Each black box reads its data once to find the scale and once to convert.}
-\label{fig:fmt-layer}
-\end{figure}
+For example, one layer of the action expert of $\pi_{0.5}$ has 39 operations in dynamic 8-bit, and 34 with 4-bit weights. The five more are four searches for the largest value and one conversion. The other conversions are added to operations that already run on the lanes.
 
 We gave every tensor of the five models a format, and inserted the conversions that each format needs. The cost model counts their time, their traffic and the area of the extra units.
 
