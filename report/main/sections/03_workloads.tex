@@ -1,0 +1,13 @@
+% !TEX root = ../main.tex
+\section{What a VLA asks of the hardware}
+\label{sec:workloads}
+\begin{plan}
+\textbf{Plan, about 7 pages.} Questions 1 and 2: what limits each part, and is it the same for all models?
+\begin{itemize}
+  \item The five models: their parts, sizes, number of tokens and steps. The paragraphs on $\pi_{0.5}$, GR00T, RoboDual and TIC-VLA, which are not in the separate background, go here in a shorter form.
+  \item SmolVLA on nine NPUs: where the time goes, and why the data moves about five times.
+  \item What would happen if every piece of data moved only once.
+  \item The five models on the same small NPU: which parts the array limits and which ones the weights limit.
+\end{itemize}
+\textbf{Figures:} table of the models; time split of SmolVLA; causes of the traffic; time split of the five models.
+\end{plan}

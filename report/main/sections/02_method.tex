@@ -1,0 +1,13 @@
+% !TEX root = ../main.tex
+\section{How we simulate an NPU and search for the smallest one}
+\label{sec:method}
+\begin{plan}
+\textbf{Plan, about 4.5 pages.} What do we simulate, and why can we trust it?
+\begin{itemize}
+  \item The simulated NPU: array, vector unit, scratchpad and DRAM, and how a large matrix is cut into blocks.
+  \item What each tool covers: PyTorchSim, SCALE-Sim and our cost model. Why SCALE-Sim needed up to 3.8 times the cycles of PyTorchSim, and how we made them agree.
+  \item Why the weights stay in the array, compared with keeping the inputs or the outputs there.
+  \item The cost model: time, area and power, and its errors against PyTorchSim.
+\end{itemize}
+\textbf{Figures:} the NPU with its data paths; estimated against simulated time.
+\end{plan}

@@ -1,0 +1,11 @@
+% !TEX root = ../main.tex
+\section{What the memory costs}
+\label{sec:memory}
+\begin{plan}
+\textbf{Plan, about 4 pages.} Question 4, second half: which costs does a simple memory model leave out?
+\begin{itemize}
+  \item The wait for the first block of each operation, a fixed cost per block, and two engines that share the DRAM, each checked on PyTorchSim.
+  \item When a second level of on-chip memory is worth its area.
+\end{itemize}
+\textbf{Figures:} chips with one and two engines; the time of one operation with and without the new costs.
+\end{plan}

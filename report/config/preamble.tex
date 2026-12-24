@@ -1,0 +1,73 @@
+% Shared preamble of report/main and report/background: packages, colours, project data.
+% Both documents are compiled from their own folder, so paths go up one level.
+% Essential packages
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage[T1]{fontenc}
+\usepackage{titlesec}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, decorations.pathreplacing}
+% stage colours of the plots (src/p1_profiling/plots/style.py)
+\definecolor{visc}{HTML}{2A78D6}
+\definecolor{conc}{HTML}{EB6834}
+\definecolor{prec}{HTML}{1BAF7A}
+\definecolor{denc}{HTML}{EDA100}
+\colorlet{sysii}{visc}   % System 2 in the timing figures
+\colorlet{sysi}{denc}    % System 1
+\usepackage{eso-pic}
+\usepackage{transparent}
+\usepackage{caption}
+\usepackage{amsmath, amssymb, amsthm, bm, thmtools}
+\usepackage{tabularx, booktabs, colortbl}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{tcolorbox}
+\usepackage{stfloats}
+\usepackage{microtype}
+\usepackage[section]{placeins}  % floats stay inside their section
+% floats at the top of a page or on pages of their own, never top + text + bottom
+\makeatletter\renewcommand{\fps@figure}{tp}\renewcommand{\fps@table}{tp}\makeatother
+\setcounter{topnumber}{2}
+\renewcommand{\topfraction}{0.8}
+\renewcommand{\textfraction}{0.15}
+\renewcommand{\floatpagefraction}{0.65}
+
+%CUSTOM DASHLIST
+\newlist{dashlist}{itemize}{3}
+\setlist[dashlist,1]{
+    label=--,
+    leftmargin=1.2em,
+    labelsep=0.5em,
+    itemsep=0.7em,
+    topsep=0.4em,
+    parsep=0pt
+}
+\setlist[dashlist,2]{
+    label=--,
+    leftmargin=1.2em,
+    labelsep=0.5em,
+    itemsep=0.3em,
+    topsep=0.2em,
+    parsep=0pt
+}
+
+% Reference packages
+\usepackage[colorlinks=true,
+            linkcolor=black,
+            citecolor=blue!70!black,
+            urlcolor=blue!70!black]{hyperref}
+\usepackage{cleveref}
+\usepackage[square, numbers, sort&compress]{natbib}
+\bibliographystyle{plain}
+
+% Shared figures, seen from report/main/ and report/background/
+\graphicspath{{../../figures/}{../../figures/plots/}{../../figures/polimi/}{../../figures/papers/}}
+
+\input{../config/config}
+
+\renewcommand{\author}{Alessandro Ghiotto}
+\newcommand{\advisor}{Tommaso Spagnolo}
+\newcommand{\course}{High Performance Computing Engineering}
+\newcommand{\YEAR}{2026--2027}

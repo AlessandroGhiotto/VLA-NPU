@@ -1,0 +1,157 @@
+% !TEX root = ../main.tex
+% SOURCES (paths from the repo root; recomputed on 2026-12-24)
+% 450 M parameters, 100 M in the expert: papers/3.2. 3.3 B: papers/3.1. System 1 / System 2: papers/3.7.
+% 15 actions at 30 per second = 500 ms: results/p2_realtime/budgets.csv (SmolVLA paper: 30 fps, n = 50, g = 0.7).
+% OpenVLA 6 Hz on an RTX 4090: papers/3.3, sec. 3.5. MolmoAct 200-300x, 75 %, 5x compute and 1.4x time: papers/4.1, sec. 4.1.
+% pi0 on the RTX 4090, compute-bound and memory-bound: papers/4.2, sec. 4.2 (840 and 64.5 FLOP/byte, ridge point 330).
+% DRAM two orders of magnitude: papers/1.1, text next to Fig. 24.
+% Tokens 1,024 / 241 / 50 / 1: results/p2_workloads/workload_summary.csv (SmolVLA; decode stages of RoboDual and TIC-VLA).
+% Other accelerators: arXiv 2611.24234 (read), 2608.04428, 2610.00311, 2602.18397, 2610.05062 (abstract pages).
+% 52-70 %, 0.69 s: results/sweep_summary.csv. 69 % (68.5) waiting, 29 and 5.9 GB: results/attribution_stages.csv, edge_64x64_lpddr5.
+% 69 % action expert at 12.8 GB/s: max(ideal_compute_ms, ideal_mem_ms, vu_busy_ms) per stage, same file.
+% More than half of System 2 moving weights: results/p2_dse/bounds.csv, 63 % RoboDual and 53 % TIC-VLA (Fig. 3 of brief 2).
+% 1.3x: results/p3_quant/designs.csv, "supported schemes, mixing" over results/p2_dse/designs.csv, median of 81 cases = 1.32.
+% Areas, 28 of 37, 2 of 79: results/p3_mem/designs_supported.csv, level checked, no options, feasible.
+
+\section{Introduction}
+\label{sec:introduction}
+
+\subsection{Robots controlled by a vision-language-action model}
+
+A vision-language-action (VLA) model receives camera images and an instruction in words, such as ``put the red cup on the plate'', and returns the next movements of a robot. It is built from a vision-language model that has already learned from images and text on the internet, and is then trained on recordings of robots at work~\cite{black2024pi0,pmlr-v270-kim25c}.
+
+Many recent VLAs have two parts (\cref{fig:intro-vla}). In the first, a vision encoder~\cite{dosovitskiy2020image} turns each image into a sequence of vectors, called \emph{tokens}, and a language model~\cite{vaswani2017attention} reads them together with the instruction. The second part, the \emph{action expert}, is a smaller transformer. It starts from random numbers and turns them, in a few steps, into a list of future actions called a \emph{chunk}. SmolVLA~\cite{smolvla2025}, $\pi_0$~\cite{black2024pi0}, $\pi_{0.5}$~\cite{pi05} and GR00T~N1~\cite{gr00tn1} are built this way. Their size varies a lot: SmolVLA has 450~million parameters, $\pi_0$ has 3.3~billion. Following GR00T, we call the first part \emph{System~2}, because it looks at the scene and interprets the request, and the second \emph{System~1}, because it produces the movements.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small, >={Stealth[length=2mm]},
+  b/.style={draw=cblue, thick, fill=cblue!10, rounded corners=2pt, align=center, minimum height=1.05cm, minimum width=2.5cm}]
+  \node[align=center] (in) at (0,0) {camera images,\\instruction};
+  \node[b] (vis) at (3.35,0) {vision\\encoder};
+  \node[b] (llm) at (6.45,0) {language\\model};
+  \node[b, draw=corange, fill=corange!15] (act) at (10.35,0) {action\\expert};
+  \node[align=center] (out) at (13.75,0) {chunk of\\actions};
+  \draw[->] (in)--(vis); \draw[->] (vis)--(llm); \draw[->] (llm)--(act); \draw[->] (act)--(out);
+  \draw[->, corange, thick] ($(act.north)+(0.6,0)$) .. controls +(0.1,0.6) and +(-0.1,0.6) .. ($(act.north)+(-0.6,0)$);
+  \node[corange, font=\footnotesize] at (10.35,1.2) {a few steps};
+  \draw[cblue, densely dashed, rounded corners=3pt] (1.85,-0.8) rectangle (7.95,0.8);
+  \node[cblue] at (4.9,1.08) {System 2};
+  \node[corange] at (10.35,-0.85) {System 1};
+  % timeline
+  \begin{scope}[yshift=-2.55cm]
+  \node[anchor=east] at (1.0,0) {NPU};
+  \node[anchor=east] at (1.0,-0.85) {robot};
+  \foreach \x/\n in {1.2/2,5.2/3,9.2/4} {
+    \fill[cblue] (\x,-0.27) rectangle (\x+2.6,0.27);
+    \fill[corange] (\x+2.6,-0.27) rectangle (\x+3.5,0.27);
+    \node[white, font=\footnotesize] at (\x+1.3,0) {computes chunk \n};}
+  \foreach \x/\n in {1.2/1,5.2/2,9.2/3} {
+    \draw[gray, fill=gray!15] (\x,-1.12) rectangle (\x+4,-0.58);
+    \foreach \i in {1,...,7} {\draw[gray!60] (\x+0.5*\i,-1.12)--(\x+0.5*\i,-1.0);}
+    \node[font=\footnotesize] at (\x+2,-0.82) {executes actions of chunk \n};}
+  \draw[<->] (1.2,-1.4)--(5.2,-1.4) node[midway, below, font=\footnotesize] {time limit for one inference};
+  \draw[->] (9.2,-1.4)--(13.2,-1.4) node[midway, below, font=\footnotesize] {time};
+  \end{scope}
+\end{tikzpicture}
+\caption{Top: the two parts of a VLA. The position of the robot is a further input, of System~2 or System~1 depending on the model. Bottom: the robot executes the actions of one chunk while the hardware computes the next one. If the next chunk is late, the robot has to stop.}
+\label{fig:intro-vla}
+\end{figure}
+
+A VLA has to keep up with the robot. While the robot executes the actions of one chunk, the model already computes the next one~\cite{black2025rtc}, and the time it can take is the time that those actions last. For example, SmolVLA executes 15~actions at 30 per second before it needs new ones, so one inference must finish within 500~ms.
+
+Some models give the two parts different deadlines. In Helix~\cite{helix2025}, RoboDual~\cite{bu2024robodual} and TIC-VLA~\cite{huang2026ticvla}, System~2 runs less often, and System~1 runs several times with its last result. Only System~1 must then follow the pace of the robot. We use the letter $k$ for the number of System~1 runs for each run of System~2.
+
+\subsection{Why running a VLA on the robot is difficult}
+
+A powerful GPU is hard to mount on a mobile robot, and a remote one adds the network delay~\cite{black2025rtc}. Even a powerful GPU can be slow: OpenVLA~\cite{pmlr-v270-kim25c}, with 7~billion parameters, computes about 6~actions per second on a desktop RTX~4090. On two boards made for robots, NVIDIA Jetson Orin and Thor, the VLA MolmoAct is 200 to 300~times too slow for 10~inferences per second~\cite{vlabottleneck2026}. Thor can do five times the calculations of Orin, but runs the model only 1.4~times faster. The model spends about 75\% of its time writing text one token at a time, and during this phase it waits for the external memory (DRAM).
+
+The roofline model~\cite{10.1145/1498765.1498785} explains this result. The time of an operation is set either by the calculations or by the data to read, depending on how many calculations it does for each byte. In a VLA this ratio changes from one part to the other. On an RTX~4090, the language model of $\pi_0$ is limited by the calculations and its action expert by the memory~\cite{vlaxpus2026}. Hardware sized for one part is therefore partly idle during the other.
+
+This work looks at a different kind of hardware, the neural processing unit (NPU). An NPU has an array of multipliers for matrix products, a vector unit for the other operations, and a small on-chip memory (\cref{fig:intro-npu}, left). Google's TPU~\cite{jouppi2017datacenter} is a well-known example. Reading a value from DRAM takes about a hundred times the energy of reading it from an on-chip memory of a few kilobytes~\cite{sze2017efficient}, so an NPU is efficient when it uses each value many times after loading it. Eyeriss~\cite{chen2016eyeriss} and many later designs are built around this idea.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small, >={Stealth[length=2mm]},
+  m/.style={draw=gray, thick, fill=gray!15, rounded corners=2pt, align=center}]
+  \node[m, minimum width=1.25cm, minimum height=2.3cm] (d) at (0,0) {DRAM\\[2pt]\footnotesize all the\\\footnotesize weights};
+  \draw[gray, rounded corners=3pt] (1.75,-1.45) rectangle (7.0,1.45);
+  \node[gray, anchor=south] at (4.4,1.45) {NPU};
+  \node[m, minimum width=1.5cm, minimum height=2.3cm] (s) at (2.75,0) {on-chip\\memory\\[2pt]\footnotesize a few MB};
+  \begin{scope}[shift={(4.55,-0.35)}]
+    \foreach \i in {0,...,4} \foreach \j in {0,...,4} \draw[cblue, fill=cblue!15] (0.44*\i,0.3*\j) rectangle +(0.38,0.24);
+  \end{scope}
+  \node[cblue, font=\footnotesize] at (5.65,1.25) {array of multipliers};
+  \node[draw=cblue, thick, fill=cblue!8, rounded corners=2pt, minimum width=2.15cm, minimum height=0.5cm, font=\footnotesize] (v) at (5.62,-0.87) {vector unit};
+  \draw[<->, corange, very thick] (d)--(s);
+  \draw[<->] (3.5,0.35)--(4.5,0.35); \draw[<->] (3.5,-0.87)--(v.west);
+  % bars
+  \begin{scope}[xshift=11.35cm, yshift=0.85cm, x=0.0029cm, y=0.62cm]
+  \foreach \y/\n/\v/\t/\c in {0/{vision encoder}/1024/{1,024}/cblue, -1/{language model, reading}/241/241/cblue, -2/{action expert}/50/50/corange, -3/{language model, writing}/3/1/cblue} {
+    \node[anchor=east] at (-40,\y) {\n};
+    \fill[\c] (0,\y-0.3) rectangle (\v,\y+0.3);
+    \node[anchor=west] at (\v+15,\y) {\t};}
+  \draw[gray] (0,-3.5)--(0,0.5);
+  \node[anchor=north, align=center, font=\footnotesize] at (200,-3.6) {tokens that use a weight in one run};
+  \end{scope}
+\end{tikzpicture}
+\caption{Left: an NPU. The weights stay in DRAM, because they do not fit on the chip. Right: how many tokens use each weight in one run of a stage. The more they are, the more work the array has for each byte read from DRAM. The first three bars are SmolVLA. The last one holds for the models that write text, such as RoboDual and TIC-VLA.}
+\label{fig:intro-npu}
+\end{figure}
+
+The parts of a VLA are very different in this respect (\cref{fig:intro-npu}, right). The vision encoder uses each weight for about a thousand tokens, the action expert for about fifty. A language model that writes text uses each weight for a single token, and then has to read all of them again for the next one.
+
+\subsection{What earlier work leaves open}
+
+Several studies measure or model VLAs on hardware that already exists, mostly GPUs and robot boards~\cite{vlabottleneck2026,vlaxpus2026,jung2026beyond,jiang2026vlaperf}. Others propose one new accelerator, usually for the action expert. Geens~et~al.~\cite{geens2026rising} use weights of only 2 to 4~bits for the action expert of GR00T. Deltoris~\cite{liu2026deltoris} computes only what changes between consecutive inputs. EdgeDAE~\cite{chen2026edgedae} keeps the whole action expert of a small model on the chip of an FPGA, and leaves the vision part to a GPU.
+
+We did not find a study that fixes the pace of the robot and then searches for the smallest NPU, for several VLAs and with both parts of the model included. This is what we do here.
+
+\subsection{The questions of this work}
+
+The project started from one observation: the two parts of a VLA are two different workloads and can also run at a different pace, so they may need two different NPUs. To check this, we ask five questions.
+\begin{enumerate}[leftmargin=1.6em, itemsep=2pt, topsep=2pt]
+  \item What limits each part of a VLA on an NPU: calculations, on-chip memory or DRAM? (\cref{sec:workloads})
+  \item Is the answer the same for different VLAs? (\cref{sec:workloads})
+  \item How fast must the NPU be, and what changes if System~2 runs less often than System~1? (\cref{sec:limits})
+  \item What do smaller number formats and the memory really cost? (\cref{sec:formats,sec:memory})
+  \item What is the smallest NPU for each model, and is one NPU better than one for each part? (\cref{sec:smallest})
+\end{enumerate}
+
+\subsection{What we did}
+
+We studied five VLAs with released code. We first simulated SmolVLA in detail with PyTorchSim~\cite{pytorchsim}, which runs a whole model on a simulated NPU, DRAM included. PyTorchSim needs hours for one NPU, too long to compare thousands of them. We therefore wrote a cost model that estimates the time, the area and the power of an NPU from the list of operations of a model, and checked its times against PyTorchSim. For the array, we also compared PyTorchSim with a second simulator, SCALE-Sim~\cite{samajdar2020scalesim,scalesimv3}. The search then tries thousands of NPUs for each model and keeps the smallest one that meets the time limit of the robot (\cref{fig:intro-flow}).
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small, >={Stealth[length=2mm]},
+  b/.style={draw=cblue, thick, fill=cblue!10, rounded corners=2pt, align=center, minimum height=1.35cm, text width=2.55cm},
+  g/.style={draw=gray, thick, fill=gray!12, rounded corners=2pt, align=center, minimum height=0.95cm, text width=3.1cm}]
+  \node[b] (a) at (0,0) {released code\\of five VLAs};
+  \node[b] (l) at (4.05,0) {list of operations\\with their sizes};
+  \node[b] (c) at (8.1,0) {cost model:\\time, area, power};
+  \node[b, draw=corange, fill=corange!15] (n) at (12.6,0) {smallest NPU that meets the limit};
+  \draw[->] (a)--(l); \draw[->] (l)--(c); \draw[->] (c)--(n) node[midway, above, font=\footnotesize] {search};
+  \node[g] (p) at (8.1,-1.95) {PyTorchSim and SCALE-Sim};
+  \draw[->, densely dashed] (p)--(c) node[midway, right, font=\footnotesize] {check};
+  \node[g] (t) at (12.6,-1.95) {pace of the robot, $k$};
+  \draw[->] (t)--(n);
+  \node[g] (f) at (4.05,-1.95) {number formats and conversions};
+  \draw[->] (f)--(l);
+\end{tikzpicture}
+\caption{The method. The search changes the size of the array, the on-chip memory, the DRAM bandwidth, the clock and the number format, and tries one NPU for the whole model or one for each part.}
+\label{fig:intro-flow}
+\end{figure}
+
+\subsection{What we found}
+
+The two parts do need different things. In our simulations of SmolVLA the vision encoder takes most of the time, between 52\% and 70\% on every NPU we tried. A small NPU, with a $64\times64$ array and 51~GB/s of bandwidth, needs 0.69~s for one inference and waits for the DRAM for about two thirds of it. It moves 29~GB of data where 5.9~GB would be enough, mainly because of how the compiler cuts the matrices into blocks and passes results through DRAM. If all data moved only once, at 12.8~GB/s the action expert would take 69\% of the time, because it reads its 400~MB of weights ten times.
+
+The other models show that the number of tokens matters more than the name of the part. With better blocks and 8-bit numbers, System~2 of SmolVLA, GR00T and $\pi_{0.5}$ is limited by the array, and their action expert needs bandwidth or smaller weights. In RoboDual and TIC-VLA, System~2 writes text, and on a small NPU it spends more than half of its time moving data, mostly weights.
+
+Among the number formats with evidence that the robot still acts correctly, the search picks 16-bit numbers and 4-bit weights. The NPU is then about 1.3~times as large as with 8-bit numbers whose conversions cost nothing.
+
+Running System~2 less often makes the NPU smaller. At the usual pace of each model, and with at most 102.4~GB/s, the smallest NPU goes from 4.8 to 1.9~mm$^2$ for SmolVLA, from 6.2 to 5.0 for GR00T and from 16.1 to 3.7 for $\pi_{0.5}$ when $k$ goes from 1 to 8. In exchange the robot acts on older images, and these three models would need new training. RoboDual fits only with $k=16$ or more, twice the value it was trained for, and TIC-VLA does not fit at all.
+
+Even so, one NPU for the whole model is usually better than one for each part. When we compare the two solutions on a single chip, the first is smaller in 28 of the 37~cases where both are possible, because System~2 can use the time that System~1 leaves free. A second level of on-chip memory pays for its area in only 2 of 79~cases.
+
+These numbers come from simulations and estimates for a 7~nm chip, and nothing was measured on a real one. The comparisons between NPUs are more reliable than the single areas.

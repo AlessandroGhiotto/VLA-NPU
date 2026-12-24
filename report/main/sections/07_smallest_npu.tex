@@ -1,0 +1,14 @@
+% !TEX root = ../main.tex
+\section{The smallest NPU for each model}
+\label{sec:smallest}
+\begin{plan}
+\textbf{Plan, about 7 pages.} Question 5 and the final results: how large is the smallest NPU, and is one better than two?
+\begin{itemize}
+  \item What the search tries and what it minimises, with at most 102.4~GB/s and 8~MB of second-level memory.
+  \item What helps each part: a larger array, more bandwidth, more on-chip memory or better blocks.
+  \item The smallest NPU of each model as $k$ grows, and one NPU against two.
+  \item Why a small delay can make the chip much larger, with the example of GR00T at 100~ms.
+  \item What changes with other limits, with times 10\% longer, with least power, or if any number format were accurate enough. Comparison with the accelerator of Geens et al.
+\end{itemize}
+\textbf{Figures:} map of the final areas; table of the chosen NPUs; GR00T's area, one change at a time.
+\end{plan}

@@ -1,0 +1,30 @@
+% Main report on parts 1 to 3. Compile in this folder: latexmk -pdf main.tex
+% Main version of the results: only number formats with evidence of accuracy (SUPPORTED in src/p3_quant/formats.py).
+% Target length: 35 to 40 pages. Each section file starts with the source of its numbers.
+\documentclass[10.5pt,a4paper]{article}
+\input{../config/preamble}
+\usetikzlibrary{calc}
+\crefname{figure}{Figure}{Figures}
+\crefname{table}{Table}{Tables}
+\crefname{section}{Section}{Sections}
+\definecolor{cblue}{HTML}{2A78D6}   % System 2, array
+\definecolor{corange}{HTML}{EB6834} % System 1, data movement
+
+% Box with the plan of a section that is not written yet
+\newtcolorbox{plan}{colback=gray!6, colframe=gray!45, boxrule=0.5pt, arc=2pt, left=6pt, right=6pt, top=4pt, bottom=4pt, fontupper=\small}
+
+\renewcommand{\title}{Workload-Driven Exploration of Edge NPU Architectures for Vision-Language-Action Models}
+\newcommand{\subtitle}{The smallest NPU that runs a robot model in real time}
+
+\begin{document}
+\input{../config/title_page}
+\input{sections/01_introduction}
+\input{sections/02_method}
+\input{sections/03_workloads}
+\input{sections/04_time_limits}
+\input{sections/05_number_formats}
+\input{sections/06_memory}
+\input{sections/07_smallest_npu}
+\input{sections/08_conclusions}
+\bibliography{../references}
+\end{document}
