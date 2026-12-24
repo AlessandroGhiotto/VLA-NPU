@@ -124,6 +124,10 @@ def main(argv=None) -> list[dict]:
         for k, v in r.items():
             if isinstance(v, float):
                 r[k] = round(v, 4)
+    if OUT.exists():        # runs deleted from disk (N = 8 to 64) keep their saved rows
+        on_disk = {(r["design"], r["n"]) for r in rows}
+        with open(OUT) as f:
+            rows += [{**r, "n": int(r["n"])} for r in csv.DictReader(f) if (r["design"], int(r["n"])) not in on_disk]
     order = {"synth": 0, "grt": 1, "final": 2}
     rows.sort(key=lambda r: (r["design"], r["n"], order[r["stage"]]))
     OUT.parent.mkdir(parents=True, exist_ok=True)

@@ -27,5 +27,3 @@
 - `results/`: summary CSVs only (raw simulator logs are not versioned), one directory per NPU config.
 - `figures/plots/p1/`: part-1 figures (PDF for the report, PNG for markdown).
 - `ENVIRONMENT.md`: container setup.
-
-clocks slows down it's lazy. it's almost 2 clock cycle. answer: data arrives before the clock ticks. so I'm a clock late

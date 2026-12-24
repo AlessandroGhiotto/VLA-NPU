@@ -21,7 +21,7 @@ stage_account lists, per category, the lane-ops and DRAM bytes of one stage inst
 A vector kernel's lane-ops go to the category of each op; its bytes go to the category with most lane-ops if it
 contains only conversion ops, else to non-linear.
 
-  python3 src/p3_quant/account.py   -> results/p3_quant/bounds.csv, results/p3_quant/account.csv
+  python3 src/p3_quant/account.py   -> results/p3_quant/bounds.csv
 """
 import csv
 import os
@@ -184,19 +184,7 @@ def main():
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
-
-    acc = []
-    for stage in ("prefix", "denoise"):
-        for scheme in SCHEMES:
-            hw = part1_hw(scheme)
-            for r in stage_account("pi05", stage, scheme, hw):
-                acc.append({"model": RT.MODELS["pi05"]["name"], "stage": stage, "scheme": scheme,
-                            "multiplier": ST.stage_kernels_q("pi05", scheme)[stage][1], **r})
-    with (OUT / "account.csv").open("w", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=list(acc[0]))
-        w.writeheader()
-        w.writerows(acc)
-    print(f"{len(rows)} bounds rows, {len(acc)} account rows -> {OUT}")
+    print(f"{len(rows)} bounds rows -> {OUT}")
 
 
 if __name__ == "__main__":

@@ -40,11 +40,6 @@ def npu_logic(N, vec_mult, mac_formats, rescale_unit, dequantizer) -> float:
             + (N * EN["rescale_lane_mm2"] if rescale_unit else 0) + (N * EN["dequant_lane_mm2"] if dequantizer else 0))
 
 
-def chip_logic(engines) -> float:
-    """mm2 of logic of the engines of one chip (chip_area's `engines`)."""
-    return sum(npu_logic(e[0], *e[2:]) for e in engines)
-
-
 def chip_area(engines, bw, l2_mb) -> float:
     """mm2 of one chip: `engines` = list of (N, spad_kb, vec_mult, mac_formats, rescale_unit, dequantizer) (npu_area's
     arguments without bw), one DRAM PHY for `bw` GB/s shared by all engines, and l2_mb of L2 SRAM. The first engine

@@ -110,7 +110,7 @@ def main():
     ROOT = Path(a.root)
     e2e = ROOT / "torchsim_e2e"
     rows = []
-    for name in ["vision", "connector", "prefix", "denoise", "denoise_x4", "e2e"]:
+    for name in ["vision", "connector", "prefix", "denoise", "e2e"]:
         log = e2e / name / "timing" / "stdout.log"
         if log.exists():
             rows.append({"name": name, **stats(log)})

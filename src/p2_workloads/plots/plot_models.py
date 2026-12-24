@@ -90,34 +90,20 @@ def classes(cls_rows):
         rs = [r for r in cls_rows if r["model"] == model]
         stages = list(dict.fromkeys(r["stage"] for r in rs))
         total = sum(r["ms"] * r["per_chunk"] for r in rs)
-        mins = [r for r in cls_rows if r["model"] == model + " minimal"]   # π0.7: minimal context as thin bars
-        min_total = sum(r["ms"] * r["per_chunk"] for r in mins)
         for i, st in enumerate(stages):
             left = 0
-            y, h = (i - 0.13, 0.5) if mins else (i, 0.62)
             for cl in S.CLASSES:
                 v = sum(r["ms"] * r["per_chunk"] for r in rs if r["stage"] == st and r["class"] == cl)
-                ax.barh(y, v, left=left, height=h, color=S.CLASS_COLOR[cl], edgecolor="white", linewidth=1)
+                ax.barh(i, v, left=left, height=0.62, color=S.CLASS_COLOR[cl], edgecolor="white", linewidth=1)
                 left += v
-            ax.text(left, y, f"  {left:,.0f} ms ({100 * left / total:.0f}%)", va="center", fontsize=7,
+            ax.text(left, i, f"  {left:,.0f} ms ({100 * left / total:.0f}%)", va="center", fontsize=7,
                     color=S.INK2)
-            if mins:
-                left = 0
-                for cl in S.CLASSES:
-                    v = sum(r["ms"] * r["per_chunk"] for r in mins if r["stage"] == st and r["class"] == cl)
-                    ax.barh(i + 0.27, v, left=left, height=0.2, color=S.CLASS_COLOR[cl], alpha=0.55, linewidth=0)
-                    left += v
-                mult = int(next(r["per_chunk"] for r in mins if r["stage"] == st))
-                ax.text(left, i + 0.27, f"  minimal ×{mult}: {left:,.0f} ms", va="center", fontsize=6.5,
-                        color=S.INK2)
         ax.set_yticks(range(len(stages)), [f"{STAGE_NAME[s]} ×{int(next(r['per_chunk'] for r in rs if r['stage'] == s))}"
                                            for s in stages])
         ax.invert_yaxis()
         ax.set_xlim(0, 1.3 * max(sum(r["ms"] * r["per_chunk"] for r in rs if r["stage"] == s) for s in stages))
         ax.grid(axis="y", visible=False)
-        ax.set_title(f"{model}: action chunk {total:,.0f} ms"
-                     + (f" (full context; thin bars: minimal context, {min_total:,.0f} ms)" if mins else ""),
-                     loc="left")
+        ax.set_title(f"{model}: action chunk {total:,.0f} ms", loc="left")
     axes[-1].set_xlabel("time per action chunk (ms)")
     handles = [plt.Rectangle((0, 0), 1, 1, color=S.CLASS_COLOR[c]) for c in S.CLASSES]
     fig.legend(handles, [S.CLASS_LABEL[c].replace(" (vision)", "") for c in S.CLASSES], ncol=5,

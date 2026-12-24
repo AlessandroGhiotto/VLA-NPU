@@ -2,7 +2,6 @@
 
   fault_campaign.py run [--cells main|persistent|all|<site:stage:mode>,...] [--n 2000] [--workers 3] [--threads 4]
   fault_campaign.py summarize          -> results/p4_ideas/fault_rates.csv, fault_bits.csv
-  fault_campaign.py extend             cells with a critical rate below 5 %: more injections (spec rule, up to 20,000)
 
 Every injection: one observation (injection i uses observation i mod 20), noise seed 0, one fault (faults.py),
 compared with the fault-free int8 run of the same observation and seed. The scheme and scales come from the

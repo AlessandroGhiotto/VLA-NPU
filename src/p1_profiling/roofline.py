@@ -13,7 +13,6 @@ per cycle, and the Ramulator-derived DRAM bandwidth per core cycle.
 """
 import argparse
 import csv
-import json
 import re
 import sys
 from pathlib import Path
