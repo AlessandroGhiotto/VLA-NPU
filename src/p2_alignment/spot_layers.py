@@ -51,7 +51,7 @@ Layers (built from the same modules as src/p2_workloads/record_{groot,pi07}.py):
                          reports them in results/p3_quant/spot_conversions.csv.
   *_attn      the attention block of a layer without its norms (q/k/v/o projections, RoPE, softmax attention), and
   *_mlp       the MLP block without its norm: these have no norm, so they also run in fp16 (--dtype fp16; norms
-              fail in PyTorchSim's fp16 lowering, docs/progress.md section 6). Ops are recorded in fp32 (the cost
+              fail in PyTorchSim's fp16 lowering, internal/progress.md section 6). Ops are recorded in fp32 (the cost
               model scales bytes by the element size).
 Each run records the module's ops on CPU (record_ops, the attention routing of record_common) into
 results/<config stem>/p2_spot/<layer>/ops.csv and then times it on PyTorchSim (TOGSim stats in stdout.log). The

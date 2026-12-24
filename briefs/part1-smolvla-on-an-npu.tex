@@ -1,0 +1,220 @@
+% Brief on part 1 (PyTorchSim profiling of SmolVLA). Written 2026-12-24 from the result files, not from the older texts.
+% Paths are relative to the repo root. Names: "64x64 NPU" = edge_64x64_lpddr5 and sweep_bw_64x64_ch{1,2,8,16};
+% "32x32" = edge_32x32_lpddr5 (2 MB) and sweep_sa_32x32_spad4m (4 MB); "128x128" = sweep_sa_128x128_spad4m;
+% "large NPU" = timing_heuristic; "our rule" = extmap_64x64_ch{1,4}; "default rule" = heuristic mapping.
+% Stages: vision encoder = vision; language model = prefix; action expert = denoise (one step).
+%
+% SOURCES
+% Total and per-stage times, simulated shares, DRAM traffic, scratchpad comparison: results/sweep_summary.csv, results/sweep_stages.csv.
+% GFLOP and minimum traffic per stage (Fig. 1): results/sweep_stages.csv (gflop, compulsory_mb) x multiplier.
+% 840 GFLOP, 76 % vision: results/gemms_by_phase.csv.
+% Time split (Fig. 2, and all "waiting for DRAM" / "array" percentages): results/attribution_stages.csv, columns array_ms,
+%   vector_ms, exposed_mem_ms, summed over the stages with their multiplier. "other" is below 0.4 % and not drawn.
+% Vision attention = a third of the 32x32 time: results/attribution_classes.csv, 3 x 113.06 ms of 1028 ms.
+% Traffic by cause (Fig. 3): results/attribution_stages.csv, edge_64x64_lpddr5, x multiplier. needed = compulsory_mb_roofline;
+%   passed through DRAM = rd_intermediate + wr_intermediate; weights and inputs read again = rd_tiling_external + rd_cross_kernel;
+%   intermediate read again = rd_tiling_produced + rd_partial_sum + wr_rewrites; other = the rest (misaligned requests, padding).
+% Ideal times and shares (Fig. 4, 46 / 127 / 177 ms): max(ideal_compute_ms, ideal_mem_ms, vu_busy_ms) per stage x multiplier,
+%   from results/attribution_stages.csv. The ideal columns of sweep_summary.csv and scenarios.csv leave out vu_busy_ms.
+% Our rule: extmap rows of results/sweep_summary.csv. 360 ms with results kept on chip: results/scenarios.csv, "fused (est)", 51.2 GB/s.
+% Eight and sixteen reads: tile of 128 rows from src/common/mapping.py heuristic_tile(1024,3072,768,64,64KB);
+%   16 = 1024 / 64-row query tile of PyTorchSim's attention template (internal/p1_profiling.md 5.7).
+% 0.9 GB less per image: mapping.min_traffic_tile with n_extra 2 -> 0, 12 layers of the 3 vision shapes: 2378 -> 1472 MB.
+%   38 %: vision time of extmap_64x64_ch1 scaled by (4762 - 906) / 4762, other stages unchanged.
+% Minimum reads at 16 MB (1.00 / 1.12 / 1.00) and at 4 MB (1.27 to 1.75): the same functions, n_extra 0.
+% SCALE-Sim comparison: results/scalesim_check/comparison.csv; after the fix and the 1.24: results/p2_alignment/gemm_alignment.csv.
+% 0.2 %: e2e row of results/<config>/torchsim_e2e/e2e_summary.csv against the sum in sweep_summary.csv.
+% Automatic tuning, 59 % of the gain on one language-model layer: internal/progress.md 8.3 (runs archived, not re-checked).
+% Error below 1e-5, exact replays, 16-bit and automatic tuning failures: internal/progress.md 6, 7, 8.3, 11.
+% 100 million expert weights: tensor sizes in smolvla_base/model.safetensors (99.8 M, 399 MB in fp32).
+\documentclass[10.5pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage[top=1.9cm,bottom=1.7cm,left=2.4cm,right=2.4cm]{geometry}
+\usepackage{xcolor,pgfplots,booktabs,tabularx,titlesec,microtype,caption,needspace}
+\pgfplotsset{compat=1.16}
+\usetikzlibrary{arrows.meta,decorations.pathreplacing}
+\definecolor{bluePoli}{cmyk}{0.4,0.1,0,0.4}
+\definecolor{cblue}{HTML}{2A78D6}
+\definecolor{corange}{HTML}{EB6834}
+\usepackage[colorlinks=true,urlcolor=blue!70!black]{hyperref}
+\titleformat{\section}{\color{bluePoli}\normalfont\large\bfseries}{}{0pt}{}
+\titlespacing*{\section}{0pt}{1.7ex}{0.5ex}
+\captionsetup{labelfont={color=bluePoli,bf},font=small,skip=5pt}
+\setlength\parindent{0pt}
+\setlength\parskip{4pt plus 1pt}
+\begin{document}
+
+{\Large\bfseries\color{bluePoli} Where does the time of one SmolVLA inference go on an NPU?}\\[2pt]
+{\small Brief on part 1, 24 December 2026. All times come from simulations run in October 2026 with PyTorchSim, in 32-bit floating point. Nothing was measured on a real chip. Numbers marked \emph{est.}\ are our own calculations.}
+
+\section{The answer}
+In the simulations the vision encoder takes most of the time: between 52\% and 70\% on every NPU we tried. On a small NPU with a $64\times64$ array, one inference takes 0.69~s, and for about two thirds of it the NPU only waits for the external memory (DRAM). It waits so long because it moves about five times the data the model needs, mainly because of the way PyTorchSim's compiler divides the work. If every piece of data moved only once, most of the time on an NPU with little bandwidth would go to the action expert, which reads its 400~MB of weights ten times per inference. The two parts therefore need different things from the hardware: the vision encoder needs compute and well-used on-chip memory, the action expert needs bandwidth or smaller weights.
+
+\section{What we considered}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Choice & Options & What we chose, and why\\
+\midrule
+Model & SmolVLA, $\pi_0$ or $\pi_{0.5}$ & \textbf{SmolVLA}: it is small and made for efficient deployment. Larger models were left for part 2\\\addlinespace[3pt]
+Simulator & SCALE-Sim, PyTorchSim & \textbf{PyTorchSim}: it simulates the whole model, DRAM included. SCALE-Sim covers only the matrix products, so we used it to check six of them\\\addlinespace[3pt]
+Number format & 32-bit or 16-bit floating point & \textbf{32-bit}: in 16-bit, PyTorchSim fails on the layers with a normalisation\\\addlinespace[3pt]
+How matrices are cut into blocks & PyTorchSim's default rule, its automatic tuning, a rule of ours & \textbf{default rule} everywhere, and \textbf{our rule} on the $64\times64$ NPU to see how much the cutting matters. We dropped the automatic tuning: over half of its gain came from operations wrongly timed at 0 or 1 cycles\\\addlinespace[3pt]
+NPU & one large, eight small & \textbf{all nine}. The large one resembles Google's TPUv3: two $128\times128$ arrays, 16~MB on chip, 481~GB/s. The small ones have one array ($32\times32$, $64\times64$ or $128\times128$), 2 or 4~MB on chip, and 12.8 to 205~GB/s\\
+\bottomrule
+\end{tabularx}
+\captionof{table}{The choices of part 1. The project plan had SCALE-Sim as the main tool and PyTorchSim for a few checks. We did the opposite in part 1, to see the whole model first.}
+\end{center}
+
+\section{How we did it}
+SmolVLA takes three camera images and an instruction, and returns the next 50 robot actions. Its stages run one after the other, and two of them run several times.
+
+\begin{center}
+\begin{tikzpicture}[font=\small, >={Stealth[length=2mm]},
+  b/.style={draw=cblue, thick, fill=cblue!8, rounded corners=2pt, align=center, minimum height=1.25cm, minimum width=3.3cm, inner xsep=3pt}]
+  \node[align=center] (in) at (0,0) {3 images\\+ instruction};
+  \node[b] (vis) at (3.15,0) {\textbf{vision encoder}\\runs 3 times,\\once per image};
+  \node[b] (llm) at (7.2,0) {\textbf{language model}\\runs once};
+  \node[b, fill=corange!15, draw=corange] (act) at (11.25,0) {\textbf{action expert}\\runs 10 times, on\\the same 50 actions};
+  \node[align=center] (out) at (14.0,0) {50\\actions};
+  \draw[->] (in)--(vis); \draw[->] (vis)--(llm); \draw[->] (llm)--(act); \draw[->] (act)--(out);
+  \begin{scope}[font=\footnotesize]
+  \node[anchor=east, align=right] at (1.5,-1.05) {tokens per run};
+  \node[anchor=east, align=right] at (1.45,-1.5) {calculations, all runs};
+  \node[anchor=east, align=right] at (1.45,-1.95) {data needed, all runs};
+  \foreach \x/\t/\f/\d in {3.15/{1,024}/641 GFLOP/1.0 GB, 7.2/241/79 GFLOP/0.6 GB, 11.25/50/114 GFLOP/4.1 GB} {
+    \node at (\x,-1.05) {\t}; \node at (\x,-1.5) {\f}; \node at (\x,-1.95) {\d};}
+  \end{scope}
+\end{tikzpicture}
+\captionof{figure}{The stages of one inference. ``Data needed'' counts every weight, input and output of a run once. The vision encoder has most of the calculations, the action expert most of the data. A small layer between the first two stages, about 1\% of the time or less, is left out.}
+\end{center}
+
+An NPU has an array of multipliers for matrix products, a vector unit for the rest (softmax, normalisations, activation functions) and a small on-chip memory called the scratchpad. In PyTorchSim the array and the vector unit grow together: a $64\times64$ array comes with 64 vector lanes. The weights stay in DRAM, and so does everything else that does not fit on chip.
+
+A large matrix does not fit in the scratchpad, so the compiler cuts the product into blocks and loads them one at a time. The size of the blocks decides how often the same data is read. For example, the vision encoder has 1,024 tokens, and on the $64\times64$ NPU the default rule processes 128 of them at a time in the largest layers. The weights of those layers are then read from DRAM eight times.
+
+The original code cannot be compiled in one piece, so we rewrote each stage with fixed sizes and the real weights. We then compared the simulated time with an \emph{ideal time} (est.). For each stage we computed how long the array, the vector unit and the DRAM would each need, working at full speed and moving the needed data once, and took the longest of the three.
+
+\section{With little bandwidth, the NPU mostly waits for DRAM}
+\begin{center}
+\begin{tikzpicture}[font=\small, x=0.082cm, y=0.46cm]
+  \foreach \y/\n/\a/\v/\d/\t in {
+    0/{$64\times64$, 12.8 GB/s}/5.2/3.3/91.5/{2,882 ms},
+    -1/{$64\times64$, 51 GB/s}/21.0/10.4/68.5/{689 ms},
+    -2/{$64\times64$, 205 GB/s}/51.8/24.6/23.5/{262 ms},
+    -3.4/{$32\times32$, 51 GB/s}/49.5/23.5/26.7/{1,028 ms},
+    -4.4/{$128\times128$, 51 GB/s}/9.8/6.8/83.4/{517 ms},
+    -5.8/{large NPU, 481 GB/s}/32.4/31.1/36.5/{105 ms}} {
+    \node[anchor=east] at (-1.5,\y) {\n};
+    \fill[cblue] (0,\y-0.36) rectangle (\a,\y+0.36);
+    \fill[cblue!35] (\a,\y-0.36) rectangle (\a+\v,\y+0.36);
+    \fill[corange] (\a+\v,\y-0.36) rectangle (\a+\v+\d,\y+0.36);
+    \node[anchor=east] at (120,\y) {\t};}
+  \draw[gray] (0,-6.4)--(100,-6.4);
+  \foreach \x in {0,25,50,75,100} {\draw[gray] (\x,-6.4)--(\x,-6.55); \node[anchor=north, font=\footnotesize] at (\x,-6.5) {\x};}
+  \node[anchor=north, font=\small] at (50,-7.2) {share of the time of one inference (\%)};
+  \begin{scope}[font=\footnotesize]
+  \fill[cblue] (0,0.95) rectangle +(2.5,0.4); \node[anchor=west] at (3,1.15) {array working};
+  \fill[cblue!35] (31,0.95) rectangle +(2.5,0.4); \node[anchor=west] at (34,1.15) {only vector unit};
+  \fill[corange] (64,0.95) rectangle +(2.5,0.4); \node[anchor=west] at (67,1.15) {only waiting for DRAM};
+  \node[anchor=east] at (120,1.15) {total};
+  \end{scope}
+\end{tikzpicture}
+\captionof{figure}{What the NPU does during one inference, with the default rule. The orange part grows when bandwidth falls (first three rows) and when the array grows (compare the three rows at 51~GB/s).}
+\end{center}
+
+On the $64\times64$ NPU with 51~GB/s, the three images take 413~ms, the language model 79~ms and the ten runs of the action expert 193~ms. An array four times larger with the same memory gives 517~ms, only 1.3 times faster. The action expert gains almost nothing (188~ms), because its time is spent on DRAM transfers. Four times the bandwidth with the same array gives 262~ms, and the action expert falls to 59~ms.
+
+The array is the largest part of the time when bandwidth is high for its size: on the $32\times32$ NPU, and on the $64\times64$ NPU with 205~GB/s. The vector unit matters too. On the $32\times32$ NPU it has only 32 lanes, and the attention of the vision encoder takes a third of the whole inference. For half of that third, only the vector unit is working, mostly on the softmax.
+
+\section{The simulated NPU moves about five times the data it needs}
+\begin{center}
+\begin{tikzpicture}[font=\small, x=0.6cm, y=0.68cm]
+  \foreach \y/\n/\a/\b/\c/\d/\e/\t in {
+    0/vision encoder/1.05/5.09/4.92/5.55/0.56/17.2,
+    -1/language model/0.64/1.21/1.57/0.13/0.07/3.6,
+    -2/action expert/4.10/3.06/0.26/0.29/0.51/8.2} {
+    \node[anchor=east] at (-0.2,\y) {\n};
+    \fill[cblue] (0,\y-0.33) rectangle (\a,\y+0.33);
+    \fill[corange] (\a,\y-0.33) rectangle (\a+\b,\y+0.33);
+    \fill[corange!62] (\a+\b,\y-0.33) rectangle (\a+\b+\c,\y+0.33);
+    \fill[corange!30] (\a+\b+\c,\y-0.33) rectangle (\a+\b+\c+\d,\y+0.33);
+    \fill[gray!55] (\a+\b+\c+\d,\y-0.33) rectangle (\a+\b+\c+\d+\e,\y+0.33);
+    \node[anchor=west] at (\a+\b+\c+\d+\e+0.1,\y) {\t~GB};}
+  \draw[gray] (0,-2.6)--(18,-2.6);
+  \foreach \x in {0,3,...,18} {\draw[gray] (\x,-2.6)--(\x,-2.7); \node[anchor=north, font=\footnotesize] at (\x,-2.68) {\x};}
+  \node[anchor=north] at (9,-3.2) {data moved to and from DRAM in one inference (GB)};
+  \begin{scope}[font=\footnotesize]
+  \fill[cblue] (10.4,-0.75) rectangle +(0.35,0.24); \node[anchor=west] at (10.8,-0.63) {needed};
+  \fill[corange] (10.4,-1.15) rectangle +(0.35,0.24); \node[anchor=west] at (10.8,-1.03) {results passed through DRAM to the next operation};
+  \fill[corange!62] (10.4,-1.55) rectangle +(0.35,0.24); \node[anchor=west] at (10.8,-1.43) {weights and inputs read again};
+  \fill[corange!30] (10.4,-1.95) rectangle +(0.35,0.24); \node[anchor=west] at (10.8,-1.83) {intermediate results read again};
+  \fill[gray!55] (10.4,-2.35) rectangle +(0.35,0.24); \node[anchor=west] at (10.8,-2.23) {padding and simulator overhead};
+  \end{scope}
+\end{tikzpicture}
+\captionof{figure}{Why data moves more than once, on the $64\times64$ NPU with 51~GB/s and the default rule. Blue is what the model needs, the other colours are extra. The extra data is mostly in the vision encoder.}
+\end{center}
+
+The whole inference moves 29~GB, and 5.9~GB would be enough. There are two main causes. The first is the cutting into blocks, which adds 13~GB of repeated reads: the largest weights of the vision encoder are read eight times, and its attention reads two of its input matrices 16 times. The second, 9~GB, is that the simulated NPU keeps nothing on chip between two operations: every result goes to DRAM, and the next operation reads it back. The action expert has few repeated reads. It moves twice the data it needs, and three quarters of the extra comes from the second cause.
+
+A larger scratchpad does not help by itself. On the $32\times32$ NPU we went from 2 to 4~MB: the traffic fell by 4\% and the time rose by 2\%. The default rule chooses the blocks that fill the scratchpad best, without looking at the traffic, so the vision encoder moved less data and the language model moved more.
+
+\section{With ideal data movement, the action expert can take most of the time}
+The number of tokens decides which part of the NPU a stage uses most. The vision encoder uses each weight it loads for 1,024 tokens, so the array has a lot to do for each byte read. The action expert uses each weight for only 50 tokens, then must load the next one. Its ten runs are sequential and its 100 million weights do not fit on chip, so it reads all 400~MB every time.
+
+\begin{center}
+\begin{tikzpicture}[font=\small, x=0.09cm, y=0.45cm]
+  \foreach \y/\n/\a/\b/\c/\t in {
+    0/{default rule}/60.2/12.6/27.2/{2,882 ms},
+    -1/{our rule}/55.7/10.0/34.3/{2,411 ms},
+    -2/{ideal (est.)}/17.6/13.4/69.0/{464 ms},
+    -3.6/{default rule}/59.9/12.1/28.0/{689 ms},
+    -4.6/{our rule}/58.8/9.4/31.8/{577 ms},
+    -5.6/{ideal (est.)}/46.0/8.8/45.2/{177 ms},
+    -7.2/{default rule}/68.2/9.3/22.5/{262 ms},
+    -8.2/{ideal (est.)}/72.8/9.3/17.9/{112 ms}} {
+    \node[anchor=east] at (-1.5,\y) {\n};
+    \fill[cblue] (0,\y-0.36) rectangle (\a,\y+0.36);
+    \fill[gray!40] (\a,\y-0.36) rectangle (\a+\b,\y+0.36);
+    \fill[corange] (\a+\b,\y-0.36) rectangle (100,\y+0.36);
+    \node[text=white, font=\footnotesize\bfseries] at (\a/2,\y) {\pgfmathprintnumber[fixed,precision=0]{\a}};
+    \node[text=white, font=\footnotesize\bfseries] at (100-\c/2,\y) {\pgfmathprintnumber[fixed,precision=0]{\c}};
+    \node[anchor=east] at (117,\y) {\t};}
+  \node[anchor=east, font=\small\bfseries] at (-26,-1) {12.8 GB/s};
+  \node[anchor=east, font=\small\bfseries] at (-26,-4.6) {51 GB/s};
+  \node[anchor=east, font=\small\bfseries] at (-26,-7.7) {205 GB/s};
+  \begin{scope}[font=\footnotesize]
+  \fill[cblue] (0,0.95) rectangle +(2.5,0.4); \node[anchor=west] at (3,1.15) {vision encoder};
+  \fill[gray!40] (32,0.95) rectangle +(2.5,0.4); \node[anchor=west] at (35,1.15) {language model};
+  \fill[corange] (68,0.95) rectangle +(2.5,0.4); \node[anchor=west] at (71,1.15) {action expert};
+  \node[anchor=east] at (117,1.15) {total};
+  \end{scope}
+\end{tikzpicture}
+\captionof{figure}{Share of the time of each stage (\%) on the $64\times64$ NPU, for three bandwidths. In the simulations blue stays the largest. In the ideal case orange grows as bandwidth falls. Grey includes the small layer left out of Figure~1.}
+\end{center}
+
+To get closer to the ideal case, we simulated our own rule for cutting the matrices, which picks the blocks with the least DRAM traffic. The $64\times64$ NPU went from 689 to 577~ms. At 12.8~GB/s the share of the action expert rose from 27\% to 34\%, still far from the ideal 69\%, because the vision encoder kept moving about 14 times the data it needs. Our rule does not change the attention, and results still pass through DRAM.
+
+\section{What each stage needs from the hardware}
+The vision encoder needs a large array, a vector unit that keeps up with it, and blocks chosen to avoid repeated reads. With well-chosen blocks, its three main matrix products would read almost everything once with 16~MB on chip, and move 1.3 to 1.8 times their minimum with 4~MB (est.).
+
+The action expert needs bandwidth, or fewer bytes per weight: 16-bit numbers would halve its 400~MB and 8-bit numbers would divide them by four. More on-chip memory helps it only to keep the small results between operations, because no small NPU can hold the weights.
+
+\section{How far to trust it}
+The amount of calculation and the data needed are reliable, because they come from the model and not from the simulator. The rewritten stages give the same results as the original code (relative error below $10^{-5}$). The simulations are also consistent: on three NPUs we ran a whole inference in one go, and its time matches the sum of the stages within 0.2\%.
+
+The simulated shares are less general. They describe SmolVLA with PyTorchSim's compiler, and a good compiler would fall between the simulated and the ideal bars of Figure~4. These are the limits we know:
+\begin{itemize}\setlength\itemsep{1pt}\setlength\parskip{0pt}
+  \item Everything is in 32-bit. With 16 or 8 bits an NPU moves less data and waits less for DRAM.
+  \item PyTorchSim cannot keep results on chip between operations. If it could, we estimate about 360~ms instead of 577 on the $64\times64$ NPU with 51~GB/s and our rule.
+  \item Our rule kept too much scratchpad free, for two extra output blocks that PyTorchSim does not reserve. With the right amount, the vision encoder would move about 0.9~GB less per image, out of 4.8 (est.). We did not repeat the simulation, so the gain from 689 to 577~ms is a lower limit. The conclusion stays the same: at 12.8~GB/s the action expert would reach about 38\% (est.).
+  \item The ideal time uses the vector work as PyTorchSim compiles it, and assumes that the three units overlap perfectly. The report leaves the vector unit out of the ideal time. For the large NPU it has 21~ms instead of 46, and 51\% vision and 41\% action expert instead of 73\% and 21\%.
+  \item The two simulators agree within 16\% on the large matrix products of the vision encoder, but on those of the action expert SCALE-Sim needs up to 3.8 times the cycles. It loads the weights and computes in sequence, while PyTorchSim loads the next weights during the computation. PyTorchSim is also slightly optimistic: with only 50 tokens, a real $64\times64$ array would need up to 1.24 times its array cycles. In part 1 this hardly matters, because the action expert mostly waits for DRAM.
+\end{itemize}
+
+\section{What comes next}
+Part 2 makes the two simulators agree, adds larger models, tries smaller number formats and sets a limit on the execution time. With the same blocks in both, and SCALE-Sim changed to load weights during the computation, their array cycles differ by less than 1\% on the matrix products with 241 tokens or more. The simulation of our rule needs repeating only if we want to quote its exact gain.
+
+\end{document}

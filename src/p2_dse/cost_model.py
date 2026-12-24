@@ -335,7 +335,7 @@ def _compulsory(b, outputs=()):
 
 
 def kernel_breakdown(k, hw, prm):
-    """kernel_cost plus where the cycles and the bytes go, as in part 1's attribution (docs/p1_profiling.md 5.7):
+    """kernel_cost plus where the cycles and the bytes go, as in part 1's attribution (internal/p1_profiling.md 5.7):
       cycles = array + vector (compute on each unit) + exposed (DRAM time not hidden by compute) + lat
       bytes  = compulsory (weights, stage inputs, stage outputs) + roundtrip (intermediates written by one kernel
                and read by another) + reread (the same data read again because of tiling: weights per M tile,

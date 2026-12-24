@@ -1,4 +1,4 @@
-"""SmolVLA on CPU for the part-4 feasibility tests (spec docs/superpowers/specs/2026-12-12-part4-revised-design.md,
+"""SmolVLA on CPU for the part-4 feasibility tests (spec internal/superpowers/specs/2026-12-12-part4-revised-design.md,
 Track B). Run with external/venv-p4/bin/python (lerobot 0.7.1, torch 2.15.0+cpu, transformers 5.22.2, installed
 2026-12-12 with `pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu` and
 `pip install "lerobot[smolvla,dataset]"`).

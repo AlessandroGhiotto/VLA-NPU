@@ -1,0 +1,162 @@
+% Trial brief. Source: "internal/reports/Tiny VLA and accelerators for KV260.md" and its notes, 2026-12-23;
+% the instruction-swap test was re-read in the MicroVLA model card on 2026-12-24.
+\documentclass[10.5pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage[top=1.9cm,bottom=1.8cm,left=2.4cm,right=2.4cm]{geometry}
+\usepackage{xcolor,pgfplots,booktabs,tabularx,titlesec,microtype,caption,needspace}
+\pgfplotsset{compat=1.16}
+\usetikzlibrary{arrows.meta,decorations.pathreplacing}
+\definecolor{bluePoli}{cmyk}{0.4,0.1,0,0.4}
+\definecolor{cblue}{HTML}{2A78D6}
+\definecolor{corange}{HTML}{EB6834}
+\usepackage[colorlinks=true,urlcolor=blue!70!black]{hyperref}
+\titleformat{\section}{\color{bluePoli}\normalfont\large\bfseries}{}{0pt}{}
+\titlespacing*{\section}{0pt}{1.7ex}{0.5ex}
+\captionsetup{labelfont={color=bluePoli,bf},font=small,skip=5pt}
+\setlength\parindent{0pt}
+\setlength\parskip{4pt plus 1pt}
+\begin{document}
+
+{\Large\bfseries\color{bluePoli} Which small VLA, and which accelerator, for the KV260?}\\[2pt]
+{\small Brief for the start of part 4c, 23 December 2026. Nothing has been built or run yet: the numbers come from the authors of each project, and those marked \emph{est.}\ are our own calculations.}
+
+\section{The proposal}
+Start from the model \href{https://huggingface.co/Ngseo/microvla-seqgru-libero}{MicroVLA} and the open accelerator \href{https://github.com/athithan-elamaran1/smolvla-kr260}{smolvla-kr260}. The accelerator already runs a whole SmolVLA on the same FPGA chip as our board, and MicroVLA is about 30 times smaller than SmolVLA. Before changing the hardware, we must check that we can rebuild the accelerator from its source, and that we can reproduce the accuracy of the model.
+
+\section{The models we found}
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=0.98\textwidth, height=6.5cm, xmode=log, xmin=0.3, xmax=1500, ymin=72, ymax=101,
+  xtick={1,10,100,1000}, xticklabels={1 M,10 M,100 M,1000 M},
+  xlabel={parameters, text encoder included}, ylabel={success on LIBERO (\%)},
+  label style={font=\small}, tick label style={font=\small}, grid=major, grid style={gray!18},
+  axis lines=left, clip=false, legend style={font=\small, draw=none, fill=none, at={(0.02,0.04)}, anchor=south west}, legend cell align=left]
+\addplot[only marks, mark=*, mark size=2.6pt, cblue] coordinates {(14.3,90.45) (95.6,76.4) (216,97.6) (202.4,75.1) (450,87.3) (776,94.8)};
+\addlegendentry{reads the instruction}
+\addplot[only marks, mark=o, thick, mark size=2.6pt, cblue] coordinates {(7.0,94.8) (161,78.7)};
+\addlegendentry{reads it, but weights or licence are a problem}
+\addplot[only marks, mark=square*, mark size=2.3pt, gray] coordinates {(0.545,95.75) (4.94,97.8)};
+\addlegendentry{no language: receives a task number}
+\begin{scope}[font=\small]
+\node[anchor=west, xshift=3pt, text=cblue, font=\small\bfseries] at (axis cs:14.3,90.45) {MicroVLA};
+\node[anchor=north, yshift=-3pt] at (axis cs:7.0,94.8) {BridgeQuant};
+\node[anchor=south, yshift=3pt] at (axis cs:0.545,95.75) {MINERVA};
+\node[anchor=south, yshift=3pt] at (axis cs:4.94,97.8) {STAR};
+\node[anchor=east, xshift=-3pt] at (axis cs:95.6,76.4) {IMPACT};
+\node[anchor=south, yshift=3pt] at (axis cs:161,78.7) {NanoVLA};
+\node[anchor=west, xshift=3pt] at (axis cs:202.4,75.1) {Octo-Base};
+\node[anchor=south, yshift=3pt] at (axis cs:216,97.6) {TurboVLA};
+\node[anchor=west, xshift=3pt] at (axis cs:450,87.3) {SmolVLA};
+\node[anchor=west, xshift=3pt] at (axis cs:776,94.8) {Evo-1};
+\end{scope}
+\end{axis}
+\end{tikzpicture}
+\captionof{figure}{Size and success of the models we considered. LIBERO is a widely used simulated benchmark. Each group tested in its own way, so differences of a few points mean nothing.}
+\end{center}
+
+Small models can succeed as often as large ones. The very smallest, MINERVA and STAR, reach this without reading any text: they receive the number of the task, so they are not VLAs. We keep MINERVA as a comparison, to show what language adds.
+
+Among the models that read the instruction, two are much smaller than the rest. BridgeQuant is the smallest and also has weights for a real SO-101 arm, but its code has been taken offline and its licence is restrictive. That leaves MicroVLA. IMPACT is the best documented of the small ones, with code, data and tests on a real arm, but it uses convolutions, which neither of the accelerators we prefer can run. TurboVLA has the best results here among the models that read text, but it is 15 times larger than MicroVLA.
+
+\section{The accelerators we found}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Accelerator & Written in & Runs on our chip? & Why we chose it, or did not\\
+\midrule
+\textbf{smolvla-kr260} & C++ and Verilog & yes & \textbf{first choice:} runs a complete VLA\\\addlinespace[4pt]
+\href{https://github.com/cruxopen-labs/openTARS}{openTARS} & SystemVerilog & yes & \textbf{second choice:} runs language models and a vision transformer, but slowly\\\addlinespace[4pt]
+\href{https://github.com/MerlijnW70/bitnet-kv260}{bitnet-kv260} & Verilog & yes & only for models whose weights are $-1$, 0 or 1\\\addlinespace[4pt]
+\href{https://github.com/Xilinx/finn}{FINN} & Python tool that generates the circuit & board supported, but no transformer published on it & makes a new circuit for each network\\\addlinespace[4pt]
+\href{https://github.com/ucb-bar/gemmini}{Gemmini} & Chisel & no, the published version is too large & nobody has published a KV260 version; it has MX units we can learn from\\\addlinespace[4pt]
+\href{https://github.com/Elios-Lab/realtime-vit-accelerator-fpga}{Elios-Lab ViT} & Verilog & no, it uses 2,182 multipliers and we have 1,248 & only for vision transformers\\
+\bottomrule
+\end{tabularx}
+\captionof{table}{The main open-source accelerators we compared.}
+\end{center}
+
+\section{The model we propose: MicroVLA}
+MicroVLA takes two camera images and a written instruction, and returns the next 16 robot actions. It has 12.4 million parameters, plus a fixed table of 1.9 million that turns words into numbers. All the actions are computed in one pass. SmolVLA instead runs its action expert ten times for each group of actions, and has to keep a KV cache between the runs.
+
+The model really uses the instruction. The authors tested this by exchanging the two objects in the sentence: for example, ``put the red cup in the blue cup'' becomes ``put the blue cup in the red cup''. With the correct sentence the robot succeeds in 91\% of the attempts, with the exchanged one in 11\%. A model that ignored the text would move in the same way in both cases. The published files do not say whether the second result is scored on the original task or on the exchanged one, so the test shows that the text changes what the robot does, but not that the robot can follow a new instruction.
+
+There are two weak points. The authors published the weights but we could not find the code, so we would have to rewrite the model from the names and sizes of its layers. And it has only been tested in simulation, never on a real arm.
+
+\section{The accelerator we propose: smolvla-kr260}
+It is one fixed circuit that executes a list of commands stored in memory. To run a different model we write a new list of commands, and the circuit stays the same. It has an array of 1,024 multipliers for matrix products, plus units for softmax, normalisation and activation functions. On SmolVLA it takes 0.75~s to compute 50 actions.
+
+The multiplier array is written in Verilog and the rest in C++, which a tool (HLS) translates into hardware. The authors warn that they have not checked that a fresh build gives the same circuit they used.
+
+\section{How well they fit together}
+\begin{center}
+\begin{tikzpicture}[font=\small, >={Stealth[length=2mm]},
+  b/.style={draw=cblue, thick, fill=cblue!8, rounded corners=2pt, align=center, minimum height=1.05cm, inner xsep=6pt}]
+  \node[align=center] (in) at (0,0) {2 images\\+ instruction};
+  \node[b] (vit) at (3.15,0) {vision transformer\\(reads the images)};
+  \node[b, fill=corange!15, draw=corange] (pool) at (7.15,0) {attention block\\(394 tokens to 16)};
+  \node[b] (head) at (11.05,0) {linear layers\\(compute actions)};
+  \node[align=center] (out) at (14.1,0) {16 actions};
+  \draw[->] (in)--(vit); \draw[->] (vit)--(pool); \draw[->] (pool)--(head); \draw[->] (head)--(out);
+  \node[text=cblue, font=\footnotesize] at (3.15,-0.85) {no hardware change};
+  \node[text=corange!85!black, font=\footnotesize] at (7.15,-0.85) {softmax accepts 256 tokens at most};
+  \node[text=cblue, font=\footnotesize] at (11.05,-0.85) {no hardware change};
+\end{tikzpicture}
+\captionof{figure}{The three steps of MicroVLA on smolvla-kr260. Blue: the accelerator already has all the operations the step needs. Orange: the step does not fit as it is. We would have to extend the softmax unit, or run this small step on the board's ARM processor.}
+\end{center}
+
+We estimate about 40~ms for one run of the model, while the 16 actions it returns keep the robot moving for 800~ms. The array is therefore much larger than this model needs, and we could shrink it and use the space for our own changes.
+
+The weights take 12~MB in int8, and twice that in the int16 format the accelerator uses today. The chip has about 2~MB of memory we can realistically use, so the weights stay in the external DRAM. Reading them takes only 1 to 2~ms per run (est.).
+
+\section{What the MX formats can give us}
+The professor suggested the MX formats. They store numbers in blocks of 32: each number has only a few bits (4, 6 or 8) and the whole block shares one scale, which is always a power of two.
+
+\begin{center}
+\begin{tikzpicture}[font=\small, x=1cm, y=1cm]
+  \foreach \y/\n/\e/\c in {1.0/block of weights/a/w, 0/block of inputs/b/x} {
+    \node[anchor=east] at (-0.15,\y+0.25) {\n};
+    \draw[thick, corange, fill=corange!18] (0,\y) rectangle +(1.1,0.5) node[midway, text=black] {$2^{\e}$};
+    \foreach \i in {1,...,4} \draw[thick, cblue, fill=cblue!12] (0.4+\i*0.7,\y) rectangle +(0.7,0.5) node[midway, text=black] {$\c_{\i}$};
+    \node at (4.3,\y+0.25) {$\cdots$};
+    \draw[thick, cblue, fill=cblue!12] (4.7,\y) rectangle +(0.7,0.5) node[midway, text=black] {$\c_{32}$};
+  }
+  \draw[-{Stealth[length=2mm]}, thick] (5.65,0.75) -- (6.45,0.75);
+  \node[text=corange!85!black, font=\normalsize] (sc) at (7.2,0.75) {$2^{\,a+b}$};
+  \node[font=\normalsize] at (7.85,0.75) {$\times$};
+  \node[text=cblue, font=\normalsize] (dp) at (10.35,0.75) {$(w_1x_1 + w_2x_2 + \cdots + w_{32}x_{32})$};
+  \node[text=corange!85!black, font=\footnotesize, anchor=west] at (6.65,1.35) {one addition for the block};
+  \node[text=cblue, font=\footnotesize] at (10.35,0.2) {32 multiplications of small numbers};
+\end{tikzpicture}
+\captionof{figure}{Multiplying two MX blocks. The 32 products use only the small numbers. The two scales are powers of two, so multiplying them means adding their exponents.}
+\end{center}
+
+This has three advantages. The first is in the multiplications. An int8 product needs an $8\times8$-bit multiplier. A 4-bit MX number is a tiny floating-point value with only 2 significant bits, so its product needs a $2\times2$-bit multiplier and a shift. The same number of products per cycle can then take less area and energy. The second is in the scale: applying it is an addition and a shift. In plain int8 the scale can be any number, so every result has to go through a real multiplier, the rescale unit we modelled in part~3. The third is in memory: 32 values take 256 bits in int8 and 136 bits in 4-bit MX.
+
+For MicroVLA the first two matter most. Reading the weights is already a small part of the time, so using less memory would hardly make this model faster. A smaller circuit with lower energy is the gain to look for.
+
+\needspace{5\baselineskip}
+There are three limits that we would have to measure:
+\begin{itemize}\setlength\itemsep{1pt}\setlength\parskip{0pt}
+  \item On an FPGA the multipliers are ready-made blocks (DSPs) of a fixed size, so a smaller product does not make them smaller. We gain only if we put more products in each DSP (two for int8, up to four for 4-bit integers), or if we build the multipliers from ordinary logic.
+  \item Blocks with different scales must be aligned before their results are added. In one published FPGA design this alignment is the largest part of the logic.
+  \item Accuracy can fall. On DeiT-Tiny, a vision transformer of the same size as the one in MicroVLA, the 4-bit format lowers image classification from 72\% to 57\%, and to 66\% if the model is retrained. The 6-bit and 8-bit formats stay close to the original.
+\end{itemize}
+
+\section{If something does not work}
+If we cannot reproduce MicroVLA, we keep the accelerator and use a SmolVLA cut from 16 to 4 layers. It would take about 0.4~s per run (est.), and it is still a model of 164 million parameters. If we cannot rebuild smolvla-kr260, we keep MicroVLA and move to openTARS. One run would take 0.8 to 0.9~s (est.), as long as the robot's motion, because openTARS spends most of its time on 32-bit floating-point attention and element-wise operations.
+
+\section{What would be new in our work}
+We cannot claim the first VLA on this chip: smolvla-kr260 already does it, and so does a paper called \href{https://arxiv.org/abs/2612.23092}{BitVLA}. We searched for two other results and did not find them. The first is how often a VLA still completes its tasks when its numbers are stored in each MX format. The second is what each MX format costs in logic and multipliers on this chip.
+
+Measured on the same model, they would tell us which format gives the smallest circuit that still controls the robot well. The answer could also be plain int8, for the reasons given in the MX section.
+
+\section{What we need to decide}
+\textbf{For the professor: do we have to edit every block in Verilog or SystemVerilog?} If C++ blocks are acceptable, smolvla-kr260 is the better start. If not, we should start from openTARS and accept that it is about 20 times slower.
+
+\textbf{For you: is one simulated robot, with the ten instructions of LIBERO-Goal, a good first task?} The scene stays the same and the instruction decides what the robot does, so language is still needed. A real arm would come later and would need new training.
+
+We can rebuild the accelerator and test the model without the board. The rebuild needs the 2022.2 version of the Xilinx tools (we have 2026.2), and we still have to verify that the free licence covers it.
+
+\end{document}

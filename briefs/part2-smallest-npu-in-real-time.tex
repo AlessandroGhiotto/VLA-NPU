@@ -1,0 +1,257 @@
+% Brief on part 2 (one cost model, five models, real-time limits, design search). Written 2026-12-24 from the result files,
+% not from the older texts. Paths are relative to the repo root.
+% Names: System 2 = S2, System 1 = S1; "small NPU" = 64x64, 4 MB, 51.2 GB/s; "our rule for the blocks" = min_traffic tiling;
+%   "one operation" = one kernel. "Case" = one row of designs.csv: a robot, a limit, a k, and one or two NPUs.
+%
+% SOURCES
+% Areas, powers, sizes, times of the chosen NPUs (Table 3, Fig. 2, text): results/p2_dse/designs.csv, "int8 allowed".
+%   Areas are rounded from the exact value, not from the 2 decimals of the file (14.646 -> 14.6, 7.446 -> 7.4).
+%   Fig. 2 takes the smaller of the one-NPU and the two-NPU area at each k. 34 points of the five models have a design,
+%   two NPUs win at 7: RoboDual k = 4, 8, 16, 32 and TIC-VLA k = 8, 16, 24.
+% 2,880 NPUs per system: results/p2_dse/space_size.csv.
+% 16-bit against 8-bit: "bf16 at least" / "int8 allowed" rows of designs.csv, five models: area 1.26-2.46, power 2.0-3.2.
+% Limits (Table 2): results/p2_realtime/budgets.csv; the 100 ms of GR00T is its target_ms.
+% GFLOP and data needed (Table 2): results/p2_workloads/workload_summary.csv, gflop and compulsory_mb x per_chunk, summed per
+%   system; compulsory_mb is in fp32, divided by 4 for 8-bit.
+% Fig. 3: results/p2_dse/bounds.csv, rows "part-1 edge NPU, int8, min-traffic tiling".
+% Effect of bandwidth and array on the action experts: results/p2_dse/knobs.csv, denoise rows (1.62-1.86 and 0.99-1.08);
+%   vision and language stages: GR00T prefix 1.46 / 1.49, RoboDual gen_prefix 1.65 / 2.10.
+% Simulators: results/p2_alignment/gemm_alignment.csv (dbws_over_array_busy 0.995-1.000 for M >= 241, 1.22-1.24 for M = 50;
+%   untiled_over_total 3.77). Other dataflows: results/p2_alignment/dataflow_systems.csv, five models x 3 NPUs x 2 systems:
+%   ws_serial_ms_vs_ws max 1.28; os_db_ms / is_db_ms max 1.011; os_ms max 1.574; is_ms max 1.121.
+% Cost model: results/p2_alignment/chunk_validation.csv (+4.3, -4.1, -3.9, +1.9, -15.8 % on the five runs not fitted);
+%   stage_validation.csv, cycles summed over classes: mean |error| 9.0 % on the 20 stages not fitted, max 34.7 % (connector),
+%   21 % without the connector. Layers: spot_layers.csv, class = total: 80 runs, median 8.3 %, 72 within 20 %.
+% SmolVLA's NPU simulated: results/p2_alignment/validate_all.csv, p2d_smolvla_s1/s2, "6 params, design check, current fit":
+%   (3 vision + 3 connector + prefix)/0.75 GHz + 10 denoise/1 GHz = 558 ms against 499 ms.
+% 10 % margin: designs_margin10.csv, s2_engine and s1_engine equal: 51 of 71 cases of the five models; with the TIC-VLA variant
+%   60 of 81. In both, one case becomes infeasible (RoboDual, k = 4, one NPU).
+% Refit: src/p2_dse/dse.py run on 2026-12-24 with COST_PARAMS=configs/p2/cost_params_all.json, output outside the repo:
+%   77 of 80 cases unchanged (90 of 95 with the variant); RoboDual k = 8, one NPU: 14.65 mm2.
+% RoboDual, 0.6 %: 128x128 int8 4 MB 204.8 GB/s 1.5 GHz in results/p2_dse/space.csv: 453.2/(8 x 66.67) + 10.4/66.67 = 1.006.
+% RoboDual weight order: decode products at 62 % of the DRAM bandwidth instead of 80 % (internal/progress.md 20, report 8.5), search
+%   repeated on 2026-12-24: k = 8, one NPU 24.2, two NPUs 25.1. Measured layer: spot_layers.csv robodual_llama_decode 0.754.
+% Decode shares: cost_model.stage_cost on the chosen NPUs: RoboDual 314 of 453 ms, TIC-VLA 864 of 1,221 ms.
+% Area constants: configs/p2/energy.json; each of the four area constants x2 and /2, search repeated on 2026-12-24: one or two NPUs
+%   changes at most at 4 of the 34 points; SmolVLA k = 1 2.1-3.5 mm2; k = 8 smaller than k = 1 for all robots, always.
+% DRAM interface, 54 %: 4 x 0.6 mm2 of 4.43 (GR00T, k = 1, 267 ms).
+% TIC-VLA on the robot: arXiv 2602.02459, Table 3: 3,431 and 4,832 ms per System 2 run, over 100 ms = 34 and 48.
+% Real-Time Chunking cost on pi0.5, 76 -> 97 ms: papers/6.1, Table 1, RTX 4090, 5 steps.
+% GR00T with 3 cameras x 2 frames (est.): vision x3, tokens 6 x 64 + 21 = 405 instead of 149; 30 % of the expert's work is on
+%   those tokens (report 8.3): System 2 x2.9, total x2.4.
+% TIC-VLA with 130 tokens and no second pass: designs.csv, "TIC-VLA (130 CoT tokens, no K/V pass)", k = 20.
+\documentclass[10.5pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage[top=1.9cm,bottom=1.7cm,left=2.4cm,right=2.4cm]{geometry}
+\usepackage{xcolor,pgfplots,booktabs,tabularx,titlesec,microtype,caption,needspace}
+\pgfplotsset{compat=1.16}
+\usetikzlibrary{arrows.meta,decorations.pathreplacing}
+\definecolor{bluePoli}{cmyk}{0.4,0.1,0,0.4}
+\definecolor{cblue}{HTML}{2A78D6}
+\definecolor{corange}{HTML}{EB6834}
+\usepackage[colorlinks=true,urlcolor=blue!70!black]{hyperref}
+\titleformat{\section}{\color{bluePoli}\normalfont\large\bfseries}{}{0pt}{}
+\titlespacing*{\section}{0pt}{1.7ex}{0.5ex}
+\captionsetup{labelfont={color=bluePoli,bf},font=small,skip=5pt}
+\setlength\parindent{0pt}
+\setlength\parskip{4pt plus 1pt}
+\begin{document}
+
+{\Large\bfseries\color{bluePoli} What is the smallest NPU that runs a VLA in real time?}\\[2pt]
+{\small Brief on part 2, 24 December 2026. Times come from our own cost model, checked against PyTorchSim simulations. Areas and powers are estimates from published constants. Nothing was measured on a real chip. Numbers marked \emph{est.}\ are extra calculations made for this brief.}
+
+\section{The answer}
+With 8-bit numbers, an NPU of 2.6 to 7.4~mm$^2$ is enough for SmolVLA, GR00T and $\pi_{0.5}$ at the pace their authors use, and 14.6~mm$^2$ if GR00T must react within 100~ms. If the slow part of these models, which looks at the images and reads the instruction, runs only once every 8 runs of the fast part, the NPU becomes 1.3 to 3.6 times smaller, but the robot acts on older information and the models would need new training. RoboDual and TIC-VLA were trained this way, and they still need the most area (16.1 and 23.6~mm$^2$), because their slow part writes text one token at a time. One NPU for the whole model is usually smaller than one for each part. The comparisons are more reliable than the exact areas.
+
+\section{What we considered}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Choice & Options & What we chose, and why\\
+\midrule
+Models & SmolVLA, GR00T N1.7, $\pi_{0.5}$, $\pi_{0.7}$, RoboDual, TIC-VLA & \textbf{all except $\pi_{0.7}$}, which has no released code, so we would have had to guess its structure\\\addlinespace[3pt]
+Tool for the search & PyTorchSim, SCALE-Sim, a cost model of ours & \textbf{our cost model}, checked against PyTorchSim. PyTorchSim needs hours for one NPU, and SCALE-Sim covers only the array\\\addlinespace[3pt]
+What stays in the array & weights, inputs or outputs & \textbf{weights}, with the next ones loaded during the calculation. Without this, a part of a model takes up to 28\% longer. Keeping inputs or outputs, with the same improvement, changes the time by about 1\% at most\\\addlinespace[3pt]
+Number format & 32-bit, 16-bit, 8-bit & \textbf{8-bit}: the search always picks it. With 16-bit the area is 1.3 to 2.5 times larger and the power 2 to 3.2 times higher\\\addlinespace[3pt]
+Waiting for the next actions & stop the robot, or compute while it moves & \textbf{compute while it moves}: the robot never stops, and this sets the time limit\\\addlinespace[3pt]
+Hardware & one NPU for both parts, or one NPU for each & \textbf{both}, compared at every pace\\\addlinespace[3pt]
+Best design & least area, least power & \textbf{least area}, then least power among equals\\
+\bottomrule
+\end{tabularx}
+\captionof{table}{The choices of part 2. For each part of each model the search tries 2,880 NPUs: arrays from $32\times32$ to $512\times512$, 1 to 128~MB on chip, 12.8 to 410~GB/s, three number formats, four clocks, and two rules for cutting the matrices into blocks.}
+\end{center}
+
+\section{How we did it}
+\textbf{One cost model.} In part 1, SCALE-Sim needed up to 3.8 times the cycles of PyTorchSim on the action expert. We gave both tools the same blocks and changed SCALE-Sim to load the next weights during the calculation, as PyTorchSim does. Their array cycles now differ by less than 1\% when a matrix product has more tokens than the array has rows. With the 50 tokens of the action expert, SCALE-Sim still needs up to 1.24 times the cycles, and it is the correct one: PyTorchSim loads 64 rows of weights in 50 cycles, which a real array cannot do. Our cost model uses the correct count and adds the vector unit and the DRAM. For each operation it takes the longer of computing and moving data.
+
+\textbf{Two systems in each model.} \emph{System~2} is the slow part: the vision encoder and the language model. \emph{System~1} is the fast part that produces the actions. We recorded every operation of the released code of the four new models, with its sizes but without the weights.
+
+\textbf{A time limit for each robot.} A model returns a list of actions, and the robot executes some of them while the next list is computed. For example, SmolVLA executes 15 actions at 30 per second, so the next list must be ready 500~ms after the images are taken.
+
+\textbf{How often System~2 runs.} The time between two runs of System~1 is a \emph{period}, and in all our cases it equals the time limit. We call $k$ the number of System~1 runs for each run of System~2. With $k=1$ both systems must finish within one period. With a larger $k$ only System~1 must, and System~2 has $k$ periods.
+
+\begin{center}\small
+\begin{tabular}{@{}lllrrrr@{}}
+\toprule
+& & & \multicolumn{2}{c}{calculations (GFLOP)} & \multicolumn{2}{c}{data needed (GB)}\\
+\cmidrule(lr){4-5}\cmidrule(l){6-7}
+Model & Time limit & Runs System 2 & System 2 & System 1 & System 2 & System 1\\
+\midrule
+SmolVLA & 500 ms, 15 actions & every time & 725 & 114 & 0.5 & 1.0\\
+GR00T N1.7 & 267 ms, 8 actions & every time & 653 & 400 & 1.8 & 4.4\\
+ & 100 ms, NVIDIA advice & & & & &\\
+$\pi_{0.5}$ & 500 ms, 25 actions & every time & 4,635 & 194 & 3.2 & 2.2\\
+RoboDual & 67 ms, 1 action & every 8 periods & 4,195 & 41 & 55 & 0.2\\
+TIC-VLA & 100 ms, 1 action & every 20 periods & 9,048 & 733 & 105 & 0.3\\
+\bottomrule
+\end{tabular}
+\captionof{table}{The five models, for one run of each system. The third column is the pace each model was trained for. ``Data needed'' counts every weight, input and output of a run once, in 8-bit. RoboDual and TIC-VLA need so much data because System~2 writes 8 and 200 tokens, and reads all its weights again for each one.}
+\end{center}
+
+\begin{center}
+\begin{tikzpicture}[font=\small, x=1cm, y=0.62cm]
+  \foreach \p in {0,2.8,5.6,8.4,11.2} {\draw[gray, densely dashed] (\p,0.55)--(\p,-4.0);}
+  \foreach \p in {0,2.8,5.6,8.4} {
+    \fill[cblue] (\p,-0.35) rectangle (\p+1.75,0.35);
+    \fill[corange] (\p+1.75,-0.35) rectangle (\p+2.55,0.35);
+    \fill[corange] (\p,-1.65) rectangle (\p+1.0,-0.95);
+    \fill[corange] (\p,-3.75) rectangle (\p+1.9,-3.05);}
+  \foreach \p/\e in {0/2.8,2.8/5.6,5.6/8.4,8.4/11.0} {\fill[cblue] (\p+1.0,-1.65) rectangle (\e,-0.95);}
+  \fill[cblue] (0,-2.85) rectangle (11.0,-2.15);
+  \node[anchor=east] at (-0.15,0) {one NPU, $k=1$};
+  \node[anchor=east] at (-0.15,-1.3) {one NPU, $k=4$};
+  \node[anchor=east] at (-0.15,-2.5) {two NPUs, $k=4$: first};
+  \node[anchor=east] at (-0.15,-3.4) {second};
+  \begin{scope}[font=\footnotesize]
+  \draw[<->] (0,-4.3)--(2.8,-4.3) node[midway, below] {one period};
+  \fill[cblue] (4.0,-4.95) rectangle +(0.3,0.36); \node[anchor=west] at (4.35,-4.77) {System 2 (slow part)};
+  \fill[corange] (8.0,-4.95) rectangle +(0.3,0.36); \node[anchor=west] at (8.35,-4.77) {System 1 (fast part)};
+  \end{scope}
+\end{tikzpicture}
+\captionof{figure}{The three ways to run a model, not to scale. With $k=4$ on one NPU, System~1 goes first in each period and System~2 uses the time that is left. Its result is used in the next four periods.}
+\end{center}
+
+\section{Running System 2 less often makes the NPU smaller}
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=13.6cm, height=6.4cm, xmode=log, log basis x=2, ymode=log, xmin=0.88, xmax=37, ymin=1.2, ymax=62,
+  xtick={1,2,4,8,16,20,24,32}, xticklabels={1,2,4,8,16,20,24,32}, ytick={1.5,3,6,12,25,50}, yticklabels={1.5,3,6,12,25,50},
+  minor tick style={draw=none}, axis lines=left, axis line style={gray},
+  xlabel={$k$: runs of System 1 for each run of System 2}, ylabel={least area (mm$^2$)}, label style={font=\small},
+  tick label style={font=\footnotesize}, clip=false, every node/.style={font=\footnotesize}]
+  % colours: blue = trained for k = 1, orange = trained for a larger k
+  \addplot[cblue, thick] coordinates {(1,14.65)(2,9.85)(4,6.83)(8,6.83)(16,6.83)(24,6.83)(32,6.83)};
+  \addplot[cblue, thick] coordinates {(1,7.45)(2,4.43)(4,3.23)(8,2.09)(16,2.09)(24,2.09)(32,1.49)};
+  \addplot[cblue, thick] coordinates {(1,4.43)(2,4.43)(4,4.43)(8,3.29)(16,3.23)(24,3.23)(32,3.23)};
+  \addplot[cblue, thick] coordinates {(1,2.63)(2,1.49)(4,1.49)(8,1.49)(16,1.49)(24,1.49)(32,1.49)};
+  \addplot[corange, thick] coordinates {(4,34.72)(8,16.14)(16,8.32)(24,6.83)(32,5.93)};
+  \addplot[corange, thick] coordinates {(8,43.07)(16,24.49)(20,23.62)(24,19.69)(32,14.65)};
+  \addplot[only marks, mark=*, cblue, mark size=2pt] coordinates {(1,14.65)(2,9.85)(4,6.83)(8,6.83)(16,6.83)(24,6.83)(32,6.83)
+    (1,7.45)(2,4.43)(4,3.23)(8,2.09)(16,2.09)(24,2.09)(32,1.49)(1,4.43)(4,4.43)(8,3.29)(16,3.23)(24,3.23)(32,3.23)
+    (1,2.63)(2,1.49)(4,1.49)(8,1.49)(16,1.49)(24,1.49)};
+  \addplot[only marks, mark=*, corange, mark size=2pt] coordinates {(24,6.83)(20,23.62)(32,14.65)};
+  \addplot[only marks, mark=*, mark options={draw=corange, fill=white, thick}, mark size=2.4pt] coordinates
+    {(4,34.72)(8,16.14)(16,8.32)(32,5.93)(8,43.07)(16,24.49)(24,19.69)};
+  \node[anchor=south west, cblue] at (axis cs:1.02,14.9) {GR00T, 100 ms};
+  \node[anchor=south west, cblue] at (axis cs:1.05,7.3) {$\pi_{0.5}$};
+  \node[anchor=north west, cblue] at (axis cs:1.0,4.25) {GR00T, 267 ms};
+  \node[anchor=north east, cblue] at (axis cs:1.6,1.85) {SmolVLA};
+  \node[anchor=south west, corange] at (axis cs:8.3,43) {TIC-VLA};
+  \node[anchor=south west, corange] at (axis cs:4.1,34) {RoboDual};
+  \draw[corange, <-] (axis cs:8.25,17.2)--(axis cs:9.0,21.2) node[anchor=south, inner sep=1pt] {trained $k$};
+  \draw[corange, <-] (axis cs:20.4,25.3)--(axis cs:22.3,32) node[anchor=south, inner sep=1pt] {trained $k$};
+  \addplot[only marks, mark=*, gray, mark size=2pt] coordinates {(1.12,50)};
+  \node[anchor=west] at (axis cs:1.14,50) {one NPU};
+  \addplot[only marks, mark=*, mark options={draw=gray, fill=white, thick}, mark size=2.4pt] coordinates {(1.95,50)};
+  \node[anchor=west] at (axis cs:1.99,50) {two NPUs};
+\end{axis}
+\end{tikzpicture}
+\captionof{figure}{Area of the smallest hardware that meets the limit. Blue models were trained with $k=1$, orange ones with a larger $k$. RoboDual has no solution below $k=4$ and TIC-VLA none below $k=8$. Both scales are logarithmic. The two lowest lines stop at 1.5~mm$^2$ because it is the smallest NPU we tried.}
+\end{center}
+
+SmolVLA goes from 2.6 to 1.5~mm$^2$ already at $k=2$. At $k=8$, $\pi_{0.5}$ goes from 7.4 to 2.1~mm$^2$, and GR00T from 4.4 to 3.3, or from 14.6 to 6.8 with the 100~ms limit.
+
+The price is the age of the information. While System~2 computes, System~1 still uses its previous result, so at the end of the cycle that result comes from images taken up to $2k-1$ periods earlier. For SmolVLA this is up to 1.5~s at $k=2$ and 7.5~s at $k=8$. $\pi_{0.5}$ has a further problem: it reads the position of the robot in System~2, so the position is old too. For these reasons $k=2$ is the more realistic case for the blue models, and each would need new training.
+
+\begin{center}\small
+\begin{tabular}{@{}llllrrr@{}}
+\toprule
+Model and limit & $k$ & Array & On-chip memory & DRAM bandwidth & Area & Power\\
+\midrule
+SmolVLA, 500 ms & 1 & $64\times64$ & 2 MB & 12.8 GB/s & 2.6 mm$^2$ & 0.4 W\\
+GR00T, 267 ms & 1 & $64\times64$ & 2 MB & 51 GB/s & 4.4 mm$^2$ & 1.2 W\\
+GR00T, 100 ms & 1 & $128\times128$ & 4 MB & 205 GB/s & 14.6 mm$^2$ & 3.2 W\\
+$\pi_{0.5}$, 500 ms & 1 & $128\times128$ & 4 MB & 51 GB/s & 7.4 mm$^2$ & 1.3 W\\
+RoboDual, 67 ms & 8 & $128\times128$ and $32\times32$ & 4 and 1 MB & 205 and 12.8 GB/s & 16.1 mm$^2$ & 4.6 W\\
+TIC-VLA, 100 ms & 20 & $256\times256$ & 8 MB & 205 GB/s & 23.6 mm$^2$ & 4.6 W\\
+\bottomrule
+\end{tabular}
+\captionof{table}{The smallest hardware for each model, with the $k$ it was trained for. All use 8-bit numbers and the blocks with the least DRAM traffic. RoboDual uses two NPUs, the first for System~2.}
+\end{center}
+
+\section{One NPU is usually smaller than two}
+A second NPU needs its own array, memory and DRAM interface. For SmolVLA at $k=8$, two of the smallest NPUs take 3.0~mm$^2$ and one takes 1.5. For SmolVLA, GR00T and $\pi_{0.5}$ one NPU is the smaller choice at every $k$.
+
+Two NPUs win at some values of $k$ for RoboDual and TIC-VLA, when sharing would force one NPU to be much faster. RoboDual at $k=8$ is an example. A $128\times128$ NPU with 205~GB/s is fast enough for System~2, but when it also runs System~1 it misses the limit by 0.6\%. The next size that works takes 23.6~mm$^2$. A separate $32\times32$ NPU for System~1 costs only 1.5~mm$^2$, and the total is 16.1.
+
+\section{The two systems need different things}
+\begin{center}
+\begin{tikzpicture}[font=\small, x=0.082cm, y=0.44cm]
+  \foreach \y/\n/\a/\v/\w/\d/\s/\t in {
+    0/{SmolVLA, System 2}/72.9/22.1/0/3.9/1.1/{180 ms},
+    -1/{System 1}/28.6/16.1/6.8/31.7/16.8/{56 ms},
+    -2.3/{GR00T, System 2}/73.7/13.6/0/10.2/2.5/{130 ms},
+    -3.3/{System 1}/39.9/6.1/20.8/29.3/3.9/{138 ms},
+    -4.6/{$\pi_{0.5}$, System 2}/81.7/11.8/0/6.0/0.5/{745 ms},
+    -5.6/{System 1}/21.1/15.5/13.7/43.4/6.3/{115 ms},
+    -6.9/{RoboDual, System 2}/33.2/2.9/38.3/24.9/0.7/{1,864 ms},
+    -7.9/{System 1}/32.0/16.9/7.3/9.4/34.4/{25 ms},
+    -9.2/{TIC-VLA, System 2}/25.1/16.8/29.7/23.6/4.8/{5,083 ms},
+    -10.2/{System 1}/53.0/38.9/0.1/7.5/0.5/{181 ms}} {
+    \node[anchor=east] at (-1.5,\y) {\n};
+    \fill[cblue] (0,\y-0.37) rectangle (\a,\y+0.37);
+    \fill[cblue!35] (\a,\y-0.37) rectangle (\a+\v,\y+0.37);
+    \fill[corange!50] (\a+\v,\y-0.37) rectangle (\a+\v+\w,\y+0.37);
+    \fill[corange] (\a+\v+\w,\y-0.37) rectangle (\a+\v+\w+\d,\y+0.37);
+    \fill[gray!55] (\a+\v+\w+\d,\y-0.37) rectangle (\a+\v+\w+\d+\s,\y+0.37);
+    \node[anchor=east] at (120,\y) {\t};}
+  \draw[gray] (0,-10.8)--(100,-10.8);
+  \foreach \x in {0,25,50,75,100} {\draw[gray] (\x,-10.8)--(\x,-10.95); \node[anchor=north, font=\footnotesize] at (\x,-10.9) {\x};}
+  \node[anchor=north] at (50,-11.7) {share of the time of one run (\%)};
+  \begin{scope}[font=\footnotesize]
+  \fill[cblue] (0,1.75) rectangle +(2.5,0.42); \node[anchor=west] at (3,1.96) {array working};
+  \fill[cblue!35] (31,1.75) rectangle +(2.5,0.42); \node[anchor=west] at (34,1.96) {only vector unit};
+  \fill[gray!55] (64,1.75) rectangle +(2.5,0.42); \node[anchor=west] at (67,1.96) {starting operations};
+  \fill[corange!50] (0,0.85) rectangle +(2.5,0.42); \node[anchor=west] at (3,1.06) {array waiting for its next weights};
+  \fill[corange] (64,0.85) rectangle +(2.5,0.42); \node[anchor=west] at (67,1.06) {only waiting for DRAM};
+  \node[anchor=east] at (120,1.96) {one run};
+  \end{scope}
+\end{tikzpicture}
+\captionof{figure}{What the same small NPU ($64\times64$, 4~MB, 51~GB/s, 8-bit) does during one run of each system. The two orange colours are time spent moving data, mostly weights. They are small in System~2 of the first three models, and large in their System~1 and in System~2 of the last two.}
+\end{center}
+
+In part 1 the NPU mostly waited for DRAM. With 8-bit numbers and better blocks, System~2 of SmolVLA, GR00T and $\pi_{0.5}$ is limited by the array instead. For example, on a $128\times128$ NPU with 16-bit numbers, GR00T's language model becomes about 1.5 times faster with twice the side of the array, with four times the on-chip memory, or with better blocks.
+
+System~1 of these models is an action expert that pushes 41 to 50 tokens through all its weights, several times per run. On the same $128\times128$ NPU, doubling the bandwidth makes one of its steps 1.6 to 1.9 times faster, and doubling the side of the array gives at most 8\%. Smaller weights help it as much as more bandwidth.
+
+Writing text is the extreme case: one token for each read of all the weights. It takes about 70\% of System~2's time in RoboDual and TIC-VLA on the hardware of Table~3. Fewer tokens would help the most. With 130 tokens instead of 200, and without a second pass that TIC-VLA's code does only to recover data it already had, TIC-VLA would need 14.6~mm$^2$ instead of 23.6.
+
+\section{How far to trust it}
+The direction of the results is reliable: a larger $k$ never needs a larger NPU, and the array limits one system while the weights limit the other. The exact sizes are less certain.
+\begin{itemize}\setlength\itemsep{1pt}\setlength\parskip{0pt}
+  \item On five NPUs that we did not use to tune the cost model, its time for a whole SmolVLA inference is within 5\% of PyTorchSim on four, and 16\% too short on the $32\times32$ one. Single stages are off by 9\% on average and by up to 35\%, on one that takes 1\% of the time. In 80 simulations of single layers of other models, half are within 8\% and 72 within 20\%.
+  \item The chosen NPUs have no margin. We simulated SmolVLA's NPU in PyTorchSim, and an inference takes 558~ms against the 499 predicted, so it misses the 500~ms limit. If every time were 10\% longer, 51 of the 71 cases with a solution (a model, a time limit, a $k$, one or two NPUs) would keep the same hardware, 19 would need a larger one (SmolVLA 3.2~mm$^2$ instead of 2.6), and one would have none. Read each area as a minimum.
+  \item RoboDual's two NPUs are a fragile choice. If we tune the cost model on all our simulations, 77 of 80 cases do not change, but RoboDual at $k=8$ fits in one NPU of 14.6~mm$^2$. The model also assumes that the weights are stored in the order the NPU reads them. Without that, one or two NPUs take 24 to 25~mm$^2$ (est.).
+  \item Area and power come from constants in the literature for a 7~nm chip. The DRAM interface alone is 54\% of GR00T's 4.4~mm$^2$. When we double or halve each area constant (est.), SmolVLA's NPU goes from 2.1 to 3.5~mm$^2$, and the choice between one and two NPUs changes at most at 4 of the 34 points of Figure~2.
+  \item The 8-bit format is free here: we did not count the conversions between number formats, or check that the robot still acts correctly. Part 3 corrects this.
+  \item GR00T uses NVIDIA's lightest documented input, two cameras with one image each. Three cameras with two images each would give System~2 about 3 times the work, and the whole model 2.4 times (est.). TIC-VLA was trained with varying delays, and its $k=20$ is the pace in simulation. On the real robot one run of System~2 took 34 to 48 periods.
+  \item We assume that System~1 can interrupt System~2 between two operations, and we do not count the wait. For $\pi_{0.5}$, joining each new list of actions smoothly to the old one has a cost that we left out: on a desktop GPU it takes an inference from 76 to 97~ms.
+\end{itemize}
+The report and the slides still show older sizes for two models, for example 33.2~mm$^2$ for RoboDual and two NPUs for $\pi_{0.5}$ at $k=8$. The sizes in this brief are the right ones: $\pi_{0.5}$ now runs 5 steps of the action expert instead of 10, and RoboDual acts 15 times per second instead of 20, as in their papers.
+
+\section{What comes next}
+Part 3 replaces the free 8-bit numbers with formats that have evidence of keeping the accuracy, and counts the time and the circuits for the conversions. It then puts both systems on one chip with a shared DRAM, and checks whether a second level of on-chip memory is worth its area.
+
+\end{document}

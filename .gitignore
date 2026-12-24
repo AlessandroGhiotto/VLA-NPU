@@ -16,7 +16,8 @@
 /logs/**
 /logs/
 CLAUDE.md
-/docs/
+# logs, plans and research notes written by Claude: kept locally
+/internal/
 /.claude/
 /prompt*.md
 /prompt*.txt
@@ -56,10 +57,8 @@ __pycache__/
 .vscode/
 .idea/
 
-# agent workspaces and research scratch (copies live in docs/, which is not tracked)
+# agent workspace
 .superpowers/
-research_notes/
-reports/
 
 # agent skills installed with npx skills (local only)
 .agents/

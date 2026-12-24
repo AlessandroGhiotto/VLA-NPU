@@ -1,6 +1,6 @@
 """Part 4a Task 16: what the synthesized energy file and the clock cap change in the part-2/3 design choices.
 
-Reruns (src/p4_rtl/plots and docs/progress.md §24.3f), all with DSE_CLOCKS = 0.5, 1.0, 1.5 GHz and the part-3
+Reruns (src/p4_rtl/plots and internal/progress.md §24.3f), all with DSE_CLOCKS = 0.5, 1.0, 1.5 GHz and the part-3
 bounds of the memory sweep (DRAM <= 100 GB/s, L2 <= 8 MB):
   results/p4_rtl/ref/...      configs/p2/energy.json (the literature constants)
   results/p4_rtl/main/...     configs/p4/energy_synth.json (synthesized PE / lane area and energy, split leakage)

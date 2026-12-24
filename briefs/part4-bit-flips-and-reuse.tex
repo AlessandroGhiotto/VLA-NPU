@@ -1,0 +1,218 @@
+% Brief on part 4 (specialised accelerator: tile, idea 4 = bit flips, idea 5 = token reuse). Written 2026-12-24 from the
+% result files, not from the older texts. Paths are relative to the repo root.
+%
+% SOURCES
+% Ideas (Table 1): internal/reports/VLA accelerator niches wider scan.md (six ideas), internal/reports/VLA accelerator research niches.md
+%   (ultra-low power: chips with 1.6 to 8 MB on chip, SmolVLA about 450 MB in int8). Reasons for the choice:
+%   internal/p4_notes/next_steps_summary.md, feedbacks/part4-next-steps.md.
+% Fig. 1 counts and "74,000": results/p4_ideas/fault_rates.csv, columns n and critical, transient + persistent added:
+%   vision weights 2000+2000, vision sums 2000; language model (prefix) weights 2000, sums 2000 (12 critical); KV 20000
+%   (250) + 2000 (60); expert weights 20000+2000, sums 20000 (1). Total 74,000 flips, 323 critical.
+% The 12 critical sums: 11 in v_proj, 1 in k_proj of the VLM, bits 26-31; System 1's one is v_proj of expert layer 13,
+%   a cross-attention layer: results/p4_ideas/raw/faults_w*.jsonl.
+% Fig. 2 and the bit 14 counts (250 of 1,283; 58 of 60; NaN or infinity 250 and 33): results/p4_ideas/fault_bits.csv, site kv.
+%   0.5 in bf16 has exponent 126; setting bit 14 adds 128, so 2^127 = 1.7e38.
+% Noise: results/p4_ideas/noise_floor.csv (median 0.23); 10 seeds, first 15 actions: src/p4_ideas/harness.py.
+% Exposure (risk) at k = 1: results/p4_ideas/vulnerability.csv, V, onchip, floor: S2 798, KV 361, S1 15. Pooled S2 is too high:
+%   critical sums are only in the K and V projections, 12 of the 151 flips there. est. = 12/151 x bit-seconds of
+%   those GEMMs in lifetime.live_bits (the memo's "System 2 has twice the exposure" is therefore wrong) = 346 (424 with their rescale kernels and separate K and V rates).
+% 48 % and 55 %: vulnerability.csv, act_bit_s / (act_bit_s + bit_s), k = 1: 2.344M / 4.875M and 1.968M / 3.595M.
+% 0.14 to 832, factor 28: results/p4_ideas/verdicts.csv. "Every place at least 97 %": 1 - critical / n in fault_rates.csv.
+% DRAM without protection, several hundred times: 592,282 / (798 + 361 + 15), vulnerability.csv; 820 times with
+%   the corrected 346 for S2, so the text says several hundred.
+% Accuracy of the two int8 schemes (8, 6 and 20 of 20): results/p4_ideas/accuracy_gate.csv.
+% Reuse: actions (30 pairs, 6 per interval, threshold 16) results/p4_ideas/reuse_actions.csv; Fig. 3
+%   results/p4_ideas/reuse_saving.csv (frac_static, t_saved, e_saved, gap_s, go, go_fixed). Fresher System 2, 0 to 5 %: fresher_s2.csv, trained k.
+% 22 %: median over the 20 situations of median_max_rel, results/p4_ideas/seed_spread.csv (the memo's 23 % pools all pairs).
+% 39 %: one-sided 95 % limit for 0 failures in 6 trials, 1 - 0.05^(1/6).
+% Optimistic reuse, reuse on the unquantised model: src/p4_ideas/reuse_run.py.
+% Tile: cycles results/p4_rtl/cycles_check.csv (26 runs, busy = model in all, 8 extra cycles per call without stalls);
+%   area per PE synth.csv (rescale unit: 1,180 um2 against 2,500 assumed, included in the rerun); energy configs/p4/energy_synth.json (0.51; PEs alone 0.28) and _literature;
+%   clock power.csv, timing_paths.csv (typical corner: 0.82, 0.81, 0.65 GHz at N = 4, 8, 16; 0.75 GHz at N = 16 for
+%   register-to-register paths);
+%   13 % = 137,653 / 1024 / 118.8 - 1 (N = 32).
+% Effect on the designs: dse_change.csv and dse_capped.csv, 781 rows with a feasible old design: 15 engines changed, power
+%   median x1.35; clock limit: 566 other engines + 40 infeasible, area median x1.35. Made with the part 3 results of
+%   2026-12-13, before the review.
+% FPGA: results/p4_rtl/fpga.csv, ws_tile N = 32 on XCK26, 1,216 of 1,248 DSPs.
+% The reuse savings of RoboDual use a System 1 period of 50 ms; src/p2_dse/realtime.py now has 1/15 s.
+\documentclass[10.5pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage[top=1.9cm,bottom=1.7cm,left=2.4cm,right=2.4cm]{geometry}
+\usepackage{xcolor,pgfplots,booktabs,tabularx,titlesec,microtype,caption,needspace}
+\pgfplotsset{compat=1.16}
+\usetikzlibrary{arrows.meta,decorations.pathreplacing}
+\definecolor{bluePoli}{cmyk}{0.4,0.1,0,0.4}
+\definecolor{cblue}{HTML}{2A78D6}
+\definecolor{corange}{HTML}{EB6834}
+\usepackage[colorlinks=true,urlcolor=blue!70!black]{hyperref}
+\titleformat{\section}{\color{bluePoli}\normalfont\large\bfseries}{}{0pt}{}
+\titlespacing*{\section}{0pt}{1.7ex}{0.5ex}
+\captionsetup{labelfont={color=bluePoli,bf},font=small,skip=5pt}
+\setlength\parindent{0pt}
+\setlength\parskip{4pt plus 1pt}
+\usepackage{enumitem}
+\setlist[itemize]{topsep=1pt,partopsep=0pt,itemsep=1pt,parsep=0pt}
+\begin{document}
+
+{\Large\bfseries\color{bluePoli} Which idea for a specialised VLA accelerator is worth building?}\\[2pt]
+{\small Brief on part 4, 24 December 2026. The numbers come from software tests on SmolVLA and from the synthesis of a small circuit, both run in December 2026. Nothing was measured on a chip or on a robot. Numbers marked \emph{est.}\ are our own calculations.}
+
+\section{The answer}
+None yet. We tested two ideas and both gave promising results, but the tests are too weak to justify building hardware. The first idea is to protect only the parts of the chip where a wrong bit is dangerous. In the places we tested, every dangerous flip was on the path of the KV cache, so a few bits might be enough. The second is to reuse the results for the image areas that did not change since the previous camera frame. On three models this would save 41 to 51\% of the time of the vision encoder and language model (est.).
+
+We also wrote a small piece of the accelerator to check the costs assumed in parts 2 and 3. The area was right, but a multiplication uses about seven times the energy we assumed, and the circuit reaches 0.8~GHz where we allowed up to 1.5. A complete accelerator of our own would take too much time, so we moved to a small existing VLA and an existing open accelerator.
+
+\section{What we considered}
+After part 3 we searched the literature for a use where a special chip would bring something new.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{7.4cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Idea & What we did with it, and why\\
+\midrule
+1. Choose the chip by how often the robot succeeds, and not by a fixed deadline & left out: it needs only our cost model and leads to no new hardware\\\addlinespace[3pt]
+2. Size the on-chip memory for a VLA that remembers past frames & left out, for the same reason\\\addlinespace[3pt]
+3. Size the on-chip memory of the action expert, with costs taken from synthesis & \textbf{first half done}: we wrote and synthesised the tile. The memory study was not done\\\addlinespace[3pt]
+4. Protect only the parts where a bit flip is dangerous, for space or safety-critical robots & \textbf{tested}: we found no study of random bit flips in the two parts of a VLA\\\addlinespace[3pt]
+5. Reuse the results of image areas that did not change & \textbf{tested}: it exists in software for VLAs and in hardware for video, but we found no hardware for VLAs\\\addlinespace[3pt]
+6. A small chip that keeps the robot moving when the connection to a remote server fails & left out: too small for a project, and many papers already split a VLA between robot and server\\\addlinespace[3pt]
+Chips below 0.3~W & left out: they have 1.6 to 8~MB of memory, and SmolVLA needs about 450~MB in int8\\
+\bottomrule
+\end{tabularx}
+\captionof{table}{The main ideas. We tested 4 and 5 because both need new hardware and can build on the tile.}
+\end{center}
+
+\section{The tile we wrote}
+The tile is the part of an NPU that multiplies matrices, written in SystemVerilog. The weights stay still in an $N\times N$ array while the inputs move through it. A buffer adds up the partial sums in 32 bits, and a rescale unit brings each sum back to int8 or to bf16, a 16-bit floating-point format.
+
+In simulation its outputs are identical to those of a Python model, also on pieces of four real SmolVLA layers. In all 26 timing tests the array takes exactly the cycles our cost model predicts, and the tile adds 8 cycles per matrix product. We then synthesised it with open tools (ORFS) and ASAP7, a public library that imitates a 7~nm process.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+ & Assumed & Synthesised & What changes in the designs of parts 2 and 3\\
+\midrule
+Area of one int8 multiplier cell & 120~\textmu m$^2$ & 119~\textmu m$^2$ & almost nothing: 15 of 781 change, none by more than 3\% in area\\\addlinespace[2pt]
+Energy of one int8 multiplication & 0.07~pJ & 0.51~pJ & the median power rises by 35\%\\\addlinespace[2pt]
+Clock & up to 1.5~GHz & about 0.8~GHz & 566 designs change, mostly to larger arrays, and 40 become impossible. The median area rises by 35\%\\
+\bottomrule
+\end{tabularx}
+\captionof{table}{The costs we assumed and those of the synthesised tile. A design here is the smallest chip found for one model, deadline and set of options.}
+\end{center}
+
+The energy is higher because our assumption counted only the multiplier and the adder. A real cell also has registers for the weight, the input and the sum, and a clock that reaches all of them. The cells alone use 0.28~pJ, and the rest goes to the logic around them. The clock is limited by the multiplication and the 32-bit addition, which are done in one cycle. A register between them would allow a faster clock, but we did not add it. At $16\times16$ the control signals are slower still and the clock falls to between 0.65 and 0.75~GHz, so the large arrays of parts 2 and 3 would need more work.
+
+\section{Idea 4: which bit flips are dangerous}
+Radiation or a fault can flip a bit in a chip. Protecting everything costs area, so we asked where a flip changes what the robot does. A VLA has two parts. System~2 is the vision encoder and the language model. System~1 is the action expert, which runs ten times per inference in SmolVLA. System~2 passes its result to System~1 through the KV cache, two sets of values (K and V) computed once and read at every run.
+
+We ran SmolVLA in int8 on 20 situations recorded on a real arm, flipped one random bit per test and compared the actions with those of the correct run. SmolVLA starts from random noise, so two correct runs also give different actions. We call a flip \emph{critical} when it changes the actions more than the typical difference between two correct runs.
+
+\begin{center}
+\begin{tikzpicture}[font=\small, >={Stealth[length=2mm]},
+  b/.style={draw=cblue, thick, fill=cblue!8, rounded corners=2pt, align=center, minimum height=0.95cm, minimum width=2.75cm, inner xsep=3pt}]
+  \node[b] (vis) at (0,0) {\textbf{vision encoder}};
+  \node[b] (llm) at (3.6,0) {\textbf{language model}};
+  \node[b, fill=corange!25, draw=corange] (kv) at (7.2,0) {\textbf{KV cache}};
+  \node[b] (act) at (10.8,0) {\textbf{action expert}};
+  \draw[->] (vis)--(llm); \draw[->] (llm)--(kv); \draw[->] (kv)--(act);
+  \draw[decorate,decoration={brace,amplitude=4pt},gray] (-1.38,0.62)--(4.98,0.62) node[midway,above=4pt,black,font=\footnotesize]{System 2};
+  \draw[decorate,decoration={brace,amplitude=4pt},gray] (9.42,0.62)--(12.18,0.62) node[midway,above=4pt,black,font=\footnotesize]{System 1};
+  \begin{scope}[font=\footnotesize]
+  \node[anchor=east] at (-1.5,-0.85) {weights};
+  \node[anchor=east] at (-1.5,-1.3) {32-bit sums};
+  \node[anchor=east] at (-1.5,-1.75) {stored values};
+  \node at (0,-0.85) {0 of 4,000}; \node at (3.6,-0.85) {0 of 2,000}; \node at (10.8,-0.85) {0 of 22,000};
+  \node at (0,-1.3) {0 of 2,000}; \node[text=corange!85!black] at (3.6,-1.3) {\textbf{12} of 2,000}; \node[text=corange!85!black] at (10.8,-1.3) {\textbf{1} of 20,000};
+  \node at (0,-1.75) {not tested}; \node at (3.6,-1.75) {not tested}; \node[text=corange!85!black] at (7.2,-1.75) {\textbf{310} of 22,000}; \node at (10.8,-1.75) {not tested};
+  \end{scope}
+\end{tikzpicture}
+\captionof{figure}{Critical flips out of the flips tried, 74,000 in total. The 12 critical sums of the language model are all in the layers that compute K and V. The one of the action expert is in a layer that reads the cached values.}
+\end{center}
+
+All 323 critical flips are where the KV cache is computed, stored or read. In the stored cache, almost all hit the same bit. The cache is in bf16, and bit 14 is the largest bit of the exponent. For example, flipping it turns 0.5 into about $1.7\times10^{38}$, and the next calculations overflow.
+
+\begin{center}
+\begin{tikzpicture}[font=\footnotesize, x=0.76cm, y=0.6cm]
+  \foreach \i/\c/\n in {15/gray!25/0,14/corange/308,13/corange!30/1,12/corange!30/1,11/cblue!15/0,10/cblue!15/0,9/cblue!15/0,8/cblue!15/0,7/cblue!15/0,6/gray!10/0,5/gray!10/0,4/gray!10/0,3/gray!10/0,2/gray!10/0,1/gray!10/0,0/gray!10/0} {
+    \draw[fill=\c] (15-\i,0) rectangle +(1,1);
+    \node at (15.5-\i,0.5) {\i};
+    \node at (15.5-\i,-0.45) {\n};}
+  \node[anchor=east] at (-0.2,0.5) {bit};
+  \node[anchor=east] at (-0.2,-0.45) {critical flips};
+  \node at (0.5,1.4) {sign};
+  \draw[decorate,decoration={brace,amplitude=3pt},gray] (1.05,1.1)--(8.95,1.1) node[midway,above=3pt,black]{exponent (size of the number)};
+  \draw[decorate,decoration={brace,amplitude=3pt},gray] (9.05,1.1)--(15.95,1.1) node[midway,above=3pt,black]{mantissa (digits)};
+\end{tikzpicture}
+\captionof{figure}{The 310 critical flips in the stored KV cache, by position in the 16-bit number.}
+\end{center}
+
+So a cheap protection is possible for the cache: one check bit for bit 14 of each value, plus a test for infinite or invalid numbers in the actions. The test alone catches all 250 critical flips that lasted one run of the action expert, but only 33 of the 60 that stayed until the end of the inference. Protecting bit 14 covers 58 of those 60. The layers that compute K and V would also need protection on the 6 highest bits of their sums.
+
+We also estimated the risk of each part, from how many bits it keeps on chip and for how long. System~1 has almost no risk. The KV cache has the highest risk per bit, but System~2 holds 56 times more bits over time, so in total the two are about equal (est.).
+
+\section{Idea 5: reuse of what did not change between two frames}
+A camera fixed above the table sees mostly the same background from one frame to the next. The image is divided into tokens, small squares that the model processes together. We kept the old result for the tokens whose pixels changed on average by less than 16 on a scale from 0 to 255, and recomputed the others.
+
+On SmolVLA we tried 30 pairs of frames, six for each interval from 0.1 to 2~s. The change in the actions was always smaller than the typical difference between two correct runs. After 0.5~s, 46\% of the tokens could be reused. We then used our cost model to estimate the saving for five models, each at its real interval (Figure~3).
+
+We had decided that a case passes if at least 30\% of the tokens can be reused and at least 15\% of the time or energy is saved. Six of the seven cases pass, all except System~2 of TIC-VLA. Using the saved time to run System~2 more often gains at most 5\% at the rates the models were trained for.
+
+\begin{center}
+\begin{tikzpicture}[font=\small, x=0.077cm, y=0.42cm]
+  \foreach \y/\n/\g/\s/\t/\e in {
+    0/{SmolVLA, System 2}/{0.5 s}/46/42/44,
+    -1/{GR00T, System 2}/{0.27 s}/66/41/42,
+    -2/{$\pi_{0.5}$, System 2}/{0.5 s}/66/51/52,
+    -3/{RoboDual, System 2}/{0.4 s}/71/11/16,
+    -4/{TIC-VLA, System 2}/{2 s}/40/6/7,
+    -5/{TIC-VLA, System 1}/{0.1 s}/91/84/85,
+    -6/{RoboDual, System 1}/{0.05 s}/96/8/36} {
+    \node[anchor=east] at (-15,\y) {\n};
+    \node[anchor=east] at (-1.5,\y) {\g};
+    \fill[gray!35] (0,\y-0.36) rectangle (\s,\y+0.36);
+    \fill[cblue] (0,\y+0.01) rectangle (\t,\y+0.25);
+    \fill[corange] (0,\y-0.25) rectangle (\e,\y-0.01);}
+  \draw[gray] (0,-6.6)--(100,-6.6);
+  \foreach \x in {0,25,50,75,100} {\draw[gray] (\x,-6.6)--(\x,-6.75); \node[anchor=north, font=\footnotesize] at (\x,-6.7) {\x};}
+  \node[anchor=north] at (50,-7.35) {share of the tokens, time or energy (\%)};
+  \node[anchor=east, font=\footnotesize] at (-1.5,1) {interval};
+  \begin{scope}[font=\footnotesize]
+  \fill[gray!35] (0,0.82) rectangle +(2.5,0.36); \node[anchor=west] at (3,1) {tokens reused};
+  \fill[cblue] (31,0.82) rectangle +(2.5,0.36); \node[anchor=west] at (34,1) {time saved};
+  \fill[corange] (58,0.82) rectangle +(2.5,0.36); \node[anchor=west] at (61,1) {energy saved};
+  \end{scope}
+\end{tikzpicture}
+\captionof{figure}{Estimated saving in each place where a model reads images, as a share of the time and energy of that system. The saving is small where the images are only a small part of the work.}
+\end{center}
+
+\section{How far to trust it}
+Both ideas passed the rule set before the tests, but the tests prove less than they seem to. For the flips:
+\begin{itemize}
+  \item We never flipped the activations, the values that pass from one layer to the next. They are about 48\% of the bits in use on the chip, and 55\% in System~2 (est.). ``Only the KV cache path is dangerous'' holds for the places in Figure~1 and not for the whole chip.
+  \item The KV cache was the only place stored in bf16. We cannot tell if it is dangerous because of its role or because of the format. An int8 cache has no exponent to flip, and we did not test one.
+  \item System~2 came out 28 times more vulnerable per bit than System~1, but with one critical flip in System~1 the true factor can be anywhere from 0.14 to 832. Our rule looked only at the 28, or at having 80\% of harmless flips, and every place had at least 97\%. So passing says little.
+  \item We assumed that the DRAM corrects its own errors. Otherwise the KV cache in DRAM would carry several hundred times the risk of the whole chip, if bits flip equally often in both (est.).
+\end{itemize}
+For the reuse:
+\begin{itemize}
+  \item The recomputed tokens came from a full run on the new frame, so they had seen the whole new image. In a real chip they would be computed next to old results, and the error would probably be larger.
+  \item We did not test the case where every token is old. If that also passed, the success would come from a tolerant task and not from choosing the right tokens.
+  \item Six successes out of six at each interval still allow a failure rate of up to 39\%. With a limit of 5\% of the range on every action, only one case of seven passes, but two correct runs already differ by 22\%.
+  \item The effect on the actions was measured only on SmolVLA and assumed equal for the other four models. RoboDual was computed at 20~Hz, since corrected to 15~Hz.
+\end{itemize}
+The logic of the tile is correct in the configurations we used, but its synthesis is an estimate for an imitated process. Only the $4\times4$ array went through the whole flow. At $32\times32$, synthesised for area only, the parts around the cells add 13\% of area that our designs leave out. The energy of int8 covers the whole array and the one we use for bf16 only the arithmetic, so the two cannot be compared. Figure~3 and the last column of Table~2 use the designs of parts 2 and 3 from before the December review, and we did not repeat them.
+
+The tests stop at the actions, so we do not know when a changed action makes the robot fail. They did show one thing that matters for part 3: int8 with one fixed scale per layer moves SmolVLA's actions too much in at least 12 of 20 situations, while one scale per token, with bf16 attention, is fine in all 20. So the main version of part 3 leaves fixed scales out.
+
+\section{What comes next}
+We now start from an existing small VLA and an existing open accelerator, and change them together for one task on the KV260 board, as the KV260 brief explains. Our tile stays as a reference: at $32\times32$ it would already take 1,216 of the 1,248 multipliers of that chip, without a softmax unit.
+
+The two ideas do not transfer directly. MicroVLA, the model we propose there, computes all the actions in one pass and keeps no KV cache, so the dangerous bits would have to be searched again. Reuse could still apply to its vision encoder. The first tests to run would be flips in the activations, a KV cache in int8, and reuse with every token old.
+
+\section{Where to find it}
+The tile, its tests and its synthesis files are in \texttt{hw/}, the scripts around it in \texttt{src/p4\_rtl}, and its results in \texttt{results/p4\_rtl}. The code of the two tests is in \texttt{src/p4\_ideas} and their results in \texttt{results/p4\_ideas}, where the \texttt{raw} folders marked \texttt{unnormalized} and \texttt{contaminated} hold wrong first runs.
+
+\end{document}
