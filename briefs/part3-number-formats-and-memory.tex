@@ -20,7 +20,7 @@
 % Fig. 3: smaller of the one- and two-engine area per model, point, k. TIC-VLA: both variants (130 and 200 tokens) have no design.
 % RoboDual k = 8 (22.5 mm2, 204.8 GB/s) and TIC-VLA k = 20 (409.6; short variant 204.8 GB/s): results/p3_mem_unbounded.
 % pi0.5, 100 ms, k = 32: designs_supported.csv (9.83 and 16.39 mm2, 2,930 ms); 64x64 one engine: S1 84.96 ms, S2 535 ms, space.csv.
-% 1.15 and 1.6 (sharing): s1_ms / s1_ms_alone of the two-engine rows. 9,200 reads per s: results/p3_mem/breakeven.json.
+% 1.14 (1.1448) and 1.6 (sharing): s1_ms / s1_ms_alone of the two-engine rows. 9,200 reads per s: results/p3_mem/breakeven.json.
 % Least power (17 %, 64 %, 34 of 79, any format): results/p3_mem/objective.csv, level checked.
 % Fig. 4: areas of GR00T, s = 3 (10 Hz), k = 1 in results/p2_dse/designs.csv, results/p3_quant/designs.csv,
 %   results/p3_mem_unbounded and results/p3_mem, split with src/p3_quant/hw_cost.py npu_area and energy.json.
@@ -160,11 +160,11 @@ System~1 gains the most from 4-bit weights, because it reads its weights again a
   \foreach \y/\n in {0/{SmolVLA, 500 ms}, -1/{GR00T, 267 ms}, -2/{$\pi_{0.5}$, 500 ms}, -3.3/{SmolVLA, 100 ms}, -4.3/{GR00T, 100 ms}, -5.3/{$\pi_{0.5}$, 100 ms}, -6.6/{RoboDual, 67 ms}, -7.6/{TIC-VLA, 100 ms}}
     \node[anchor=east] at (-0.65,\y) {\n};
   \foreach \x/\y/\v in {0/0/4.8,1/0/2.5,2/0/2.0,3/0/1.9,4/0/1.9,5/0/1.9,6/0/1.9,
-    0/-1/6.2,2/-1/5.0,3/-1/5.0,4/-1/3.8,5/-1/3.8,6/-1/3.8,
-    0/-2/16.1,1/-2/6.2,2/-2/6.0,3/-2/3.7,4/-2/2.6,5/-2/2.6,6/-2/2.6,
-    0/-3.3/44.4,2/-3.3/8.4,3/-3.3/6.2,4/-3.3/6.2,5/-3.3/6.1,6/-3.3/6.1,
-    0/-4.3/44.8,3/-4.3/8.6,4/-4.3/8.6,5/-4.3/8.6,6/-4.3/8.6,
-    4/-6.6/16.4,6/-6.6/6.2}
+    0/-1/6.1,2/-1/4.9,3/-1/4.9,4/-1/3.8,5/-1/3.8,6/-1/3.8,
+    0/-2/16.1,1/-2/6.1,2/-2/6.0,3/-2/3.7,4/-2/2.6,5/-2/2.6,6/-2/2.6,
+    0/-3.3/44.4,2/-3.3/8.4,3/-3.3/6.1,4/-3.3/6.1,5/-3.3/6.1,6/-3.3/6.1,
+    0/-4.3/44.8,3/-4.3/8.5,4/-4.3/8.5,5/-4.3/8.5,6/-4.3/8.5,
+    4/-6.6/16.4,6/-6.6/6.1}
     \node[fill=cblue!18, minimum width=1.27cm, minimum height=0.5cm] at (\x,\y) {\v};
   \foreach \x/\y/\v in {1/-1/5.0,1/-3.3/9.8,1/-4.3/12.3,2/-4.3/9.8,3/-5.3/26.4,4/-5.3/12.3,5/-5.3/9.9,6/-5.3/9.8,5/-6.6/7.5}
     \node[fill=corange!35, minimum width=1.27cm, minimum height=0.5cm] at (\x,\y) {\v};
@@ -181,12 +181,12 @@ System~1 gains the most from 4-bit weights, because it reads its weights again a
 \captionof{figure}{Area of the smallest chip (mm$^2$) with at most 102.4~GB/s. Each row is a model with the time limit of System~1. The first three rows use the usual limits, the next three a common limit of 100~ms. Black frame: the $k$ that RoboDual was trained with.}
 \end{center}
 
-Of the 121 cases, 79 have a chip that is fast enough. Without the limits on bandwidth and L2 there would be 106, and with 51.2~GB/s only 59. Going from $k=1$ to $k=8$ saves a lot of area: GR00T at 100~ms goes from 44.8 to 8.6~mm$^2$. After that, System~1 decides the size, and a larger $k$ often changes nothing.
+Of the 121 cases, 79 have a chip that is fast enough. Without the limits on bandwidth and L2 there would be 106, and with 51.2~GB/s only 59. Going from $k=1$ to $k=8$ saves a lot of area: GR00T at 100~ms goes from 44.8 to 8.5~mm$^2$. After that, System~1 decides the size, and a larger $k$ often changes nothing.
 
 Only RoboDual and TIC-VLA were trained to use an old System~2 result, and neither fits with the $k$ of its training. RoboDual at $k=8$ needs 204.8~GB/s, on a chip of 22.5~mm$^2$. TIC-VLA at $k=20$ needs 409.6~GB/s, because its System~2 writes a long reasoning text and reads all its weights again for every token. Even a version with 130 tokens instead of 200 needs 204.8~GB/s.
 
 \section{One engine is usually smaller, and an L2 rarely pays}
-Where both kinds of chip work, one engine is smaller in 28 of 37 cases, and the chip with two is a median 1.15 times as large. The second engine adds an array and a scratchpad, while a single engine can use for System~2 the time that System~1 leaves free. Sharing the DRAM also makes a run of System~1 slower, by a median 1.15 times and at most 1.6 times.
+Where both kinds of chip work, one engine is smaller in 28 of 37 cases, and the chip with two is a median 1.15 times as large. The second engine adds an array and a scratchpad, while a single engine can use for System~2 the time that System~1 leaves free. Sharing the DRAM also makes a run of System~1 slower, by a median 1.14 times and at most 1.6 times.
 
 Two engines are smaller mostly when the time limit is short. For $\pi_{0.5}$ at 100~ms and $k=32$, System~1 takes 85~ms on a $64\times64$ engine, and leaves 15~ms in each period. System~2 needs 17. A single engine must then grow to $128\times128$, for a chip of 16.4~mm$^2$. Adding a $32\times32$ engine for System~2 gives 9.8~mm$^2$.
 

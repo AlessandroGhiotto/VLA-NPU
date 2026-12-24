@@ -150,7 +150,7 @@ The other models show that the number of tokens matters more than the name of th
 
 Among the number formats with evidence that the robot still acts correctly, the search picks 16-bit numbers and 4-bit weights. The NPU is then about 1.3~times as large as with 8-bit numbers whose conversions cost nothing.
 
-Running System~2 less often makes the NPU smaller. At the usual pace of each model, and with at most 102.4~GB/s, the smallest NPU goes from 4.8 to 1.9~mm$^2$ for SmolVLA, from 6.2 to 5.0 for GR00T and from 16.1 to 3.7 for $\pi_{0.5}$ when $k$ goes from 1 to 8. In exchange the robot acts on older images, and these three models would need new training. RoboDual fits only with $k=16$ or more, twice the value it was trained for, and TIC-VLA does not fit at all.
+Running System~2 less often makes the NPU smaller. At the usual pace of each model, and with at most 102.4~GB/s, the smallest NPU goes from 4.8 to 1.9~mm$^2$ for SmolVLA, from 6.1 to 4.9 for GR00T and from 16.1 to 3.7 for $\pi_{0.5}$ when $k$ goes from 1 to 8. In exchange the robot acts on older images, and these three models would need new training. RoboDual fits only with $k=16$ or more, twice the value it was trained for, and TIC-VLA does not fit at all.
 
 Even so, one NPU for the whole model is usually better than one for each part. When we compare the two solutions on a single chip, the first is smaller in 28 of the 37~cases where both are possible, because System~2 can use the time that System~1 leaves free. A second level of on-chip memory pays for its area in only 2 of 79~cases.
 

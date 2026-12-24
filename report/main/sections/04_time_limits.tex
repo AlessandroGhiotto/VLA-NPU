@@ -1,12 +1,187 @@
 % !TEX root = ../main.tex
+% SOURCES (paths from the repo root; recomputed on 2026-12-24)
+% Real-Time Chunking: papers/6.1: d <= H - s, d <= s <= H - d; 76 -> 97 ms on an RTX 4090, 5 steps (Table 1).
+% Limits: results/p2_realtime/budgets.csv, src/p2_dse/realtime.py (MODELS): SmolVLA 30 fps, H 50, s 15; GR00T 30 fps, H 40, s 8 and the
+%   100 ms (10 Hz) advice of Isaac-GR00T; pi0.5 50 Hz, H 50, s 25 (papers/6.1); RoboDual 15 Hz; TIC-VLA 10 Hz.
+% Share of the period on the small NPU: (S1 + S2 / k) / period with the times of results/p2_dse/bounds.csv (part-1 edge NPU, int8,
+%   min-traffic): 236.3/500; 268.2/266.7 and /100; 859.1/500; (24.9 + 1863.8/8)/66.7; (180.9 + 5082.6/20)/100.
+% Jetson Orin 149 ms: Isaac-GR00T, scripts/deployment/README.md (TensorRT, two cameras).
+% Old inputs: papers/9.3 (SR-VLA), Table I: 97.8 against 45.2 % on LIBERO-Spatial, inputs 5 control steps old, 30 Hz.
+% TIC-VLA: arXiv 2602.02459: delays of 0 to 10 s in training; 3,431 and 4,832 ms per System 2 run on the robot (Table 3).
+% RoboDual code waits for System 2 at the first of every 8 steps: released evaluation code. Helix: figure.ai/news/helix.
+% Data passed: budgets.csv, interface_mb_bf16: 0.26 (RoboDual) to 17.84 MB (pi0.5).
+% Age of the images: up to 2k - 1 periods.
+
+% Fig. three NPUs: cost model with cost_params.json, int8, min_traffic, 64 KB per lane, 1 GHz (realtime.NPUS): (T1 + T2 / k) / limit.
+
 \section{How fast the NPU must be}
 \label{sec:limits}
-\begin{plan}
-\textbf{Plan, about 3 pages.} Question 3: which time limit does the robot set, and what does a larger $k$ change?
-\begin{itemize}
-  \item From the actions of a chunk to a time limit, with Real-Time Chunking. The paragraph on it, which is not in the separate background, goes here in a shorter form.
-  \item The limit of each model, and the common limit of 100~ms that we add to see what a faster reaction costs.
-  \item System~2 once every $k$ runs, on one NPU or on two, and how old the images get.
-\end{itemize}
-\textbf{Figures:} the timelines for $k=1$ and $k=4$; table of the limits.
-\end{plan}
+
+This section answers the third question. It turns the pace of a robot into a time limit for the NPU, and shows how the limit changes when System~2 runs less often than System~1.
+
+\subsection{From a list of actions to a time limit}
+
+A robot that waits for its next actions has to stop. Real-Time Chunking~\cite{black2025rtc} avoids this by computing the next chunk while the robot executes the current one (\cref{fig:limit-chunk}). The model looks at the scene, and the robot keeps moving with the actions it already has. When the new chunk is ready, its first actions are already in the past. The method therefore fixes them to the ones that the robot really executed, and generates the rest so that the movement continues smoothly.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small, >={Stealth[length=2mm]}, x=0.78cm, y=0.62cm]
+  % current chunk
+  \node[anchor=east] at (-0.2,0) {current chunk};
+  \foreach \i in {0,...,9} \draw[gray, densely dotted] (\i,-0.35) rectangle +(1,0.7);
+  \foreach \i in {0,...,6} \draw[fill=gray!25] (\i,-0.35) rectangle +(1,0.7);
+  % next chunk
+  \node[anchor=east] at (-0.2,-2.4) {next chunk};
+  \foreach \i in {4,...,6} \draw[fill=gray!25] (\i,-2.75) rectangle +(1,0.7);
+  \foreach \i in {7,...,10} \draw[fill=cblue!35] (\i,-2.75) rectangle +(1,0.7);
+  \foreach \i in {11,...,13} \draw[gray, densely dotted] (\i,-2.75) rectangle +(1,0.7);
+  % inference
+  \node[anchor=east] at (-0.2,-1.2) {NPU};
+  \fill[corange] (4,-1.5) rectangle (6.8,-0.9); \node[white, font=\footnotesize] at (5.4,-1.2) {computes};
+  \fill[corange!35] (8,-1.5) rectangle (10.8,-0.9); \fill[corange!35] (0,-1.5) rectangle (2.8,-0.9);
+  \draw[->] (4,1.0)--(4,0.42) node[above, yshift=5pt, font=\footnotesize] {new images};
+  \draw[->] (8,1.0)--(8,0.42) node[above, yshift=5pt, font=\footnotesize] {new images};
+  \draw[<->] (4,-3.15)--(7,-3.15) node[midway, below, font=\footnotesize, align=center] {already\\executed};
+  \draw[<->] (7,-3.15)--(11,-3.15) node[midway, below, font=\footnotesize, align=center] {executed from\\this chunk};
+  \draw[<->] (11,-3.15)--(14,-3.15) node[midway, below, font=\footnotesize] {never used};
+  \draw[->, gray] (0,-4.75)--(14.2,-4.75) node[midway, below, font=\footnotesize, black] {time, one square for each action};
+\end{tikzpicture}
+\caption{Real-Time Chunking, with a chunk of 10 actions and a new inference every 4. The NPU must finish before the robot has executed 4 more actions, when the next inference starts. The grey squares of the next chunk are fixed to the actions of the current one.}
+\label{fig:limit-chunk}
+\end{figure}
+
+Two conditions set the limit. The inference must end before the next one starts, and before the actions of the current chunk are finished. If a chunk has $H$ actions, a new inference starts every $s$ actions, and each action lasts $\Delta t$, the limit is
+\begin{equation}
+  T_\text{limit} = \min(s,\ H-s)\cdot \Delta t .
+  \label{eq:limit}
+\end{equation}
+SmolVLA has $H=50$ and $s=15$, with 30 actions per second. The first condition is the stricter one, and gives $15/30 = 0.5$~s. A smaller $s$ means that the robot looks at the scene more often, but the NPU has less time.
+
+\subsection{The limit of each model}
+
+\Cref{tab:limits} lists the limits. For SmolVLA, GR00T and $\pi_{0.5}$ they come from \cref{eq:limit}, with the $s$ used by their authors or by the paper on Real-Time Chunking. RoboDual and TIC-VLA do not work in chunks: their System~1 returns an action at a fixed rate, and the limit is the time between two actions.
+
+\begin{table}[tb]
+\centering
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Model & Actions per & New inference & Time & Common & Trained & Time needed by the\\
+& second & every & limit & limit & $k$ & small NPU of \cref{fig:wl-five}\\
+\midrule
+SmolVLA & 30 & 15 actions & 500 ms & 100 ms & 1 & 47\% of the limit\\
+GR00T N1.7 & 30 & 8 actions & 267 ms & 100 ms & 1 & 101\%\\
+$\pi_{0.5}$ & 50 & 25 actions & 500 ms & 100 ms & 1 & 172\%\\
+RoboDual & 15 & 1 action & 67 ms & & 8 & 387\%\\
+TIC-VLA & 10 & 1 action & 100 ms & & 20 & 435\%\\
+\bottomrule
+\end{tabular}
+\caption{The time limits. The last column compares them with the times of the $64\times64$ NPU in 8-bit from \cref{fig:wl-five}, when each model runs with the $k$ it was trained for. The NPU is fast enough below 100\%.}
+\label{tab:limits}
+\end{table}
+
+The usual limits are very different, so part of the difference between models would only be a difference in pace. We therefore added a common limit of 100~ms for the first three models, which means ten inferences per second. For GR00T it is also NVIDIA's advice for a robot that has to react quickly. It is a hard target: on a Jetson Orin, NVIDIA measures 149~ms for GR00T.
+
+The last column shows why the search is needed. The small NPU of \cref{sec:workloads} has time to spare with SmolVLA, just misses the limit of GR00T and is far too slow for RoboDual and TIC-VLA.
+
+A larger NPU is faster, but not always enough (\cref{fig:limit-npus}). With four times the multipliers and twice the bandwidth, SmolVLA, GR00T and $\pi_{0.5}$ are well inside their limits. RoboDual and TIC-VLA stay just outside even on the largest one, because most of their time depends on the bandwidth, which grows more slowly than the array.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small]
+\begin{axis}[width=11.6cm, height=5.4cm, xmode=log, xmin=8, xmax=600, ymin=0.4, ymax=5.6, axis x line=bottom, axis y line=none, axis line style={gray}, clip=false,
+  xtick={10,30,100,300}, xticklabels={10,30,100,300}, minor tick style={draw=none}, tick label style={font=\footnotesize}, label style={font=\small}, xlabel={time needed, as a percentage of the limit},
+  legend style={draw=none, font=\footnotesize, at={(0.5,1.12)}, anchor=south, legend columns=3, /tikz/every even column/.append style={column sep=8pt}}]
+  \fill[cblue!8] (axis cs:8,0.4) rectangle (axis cs:100,5.6);
+  \draw[black, densely dashed] (axis cs:100,0.4)--(axis cs:100,5.6);
+  \draw[gray!45] (axis cs:8,5)--(axis cs:600,5); \node[anchor=east] at (axis cs:7.6,5) {SmolVLA, $k=1$};
+  \draw[gray!45] (axis cs:8,4)--(axis cs:600,4); \node[anchor=east] at (axis cs:7.6,4) {GR00T N1.7, $k=1$};
+  \draw[gray!45] (axis cs:8,3)--(axis cs:600,3); \node[anchor=east] at (axis cs:7.6,3) {$\pi_{0.5}$, $k=1$};
+  \draw[gray!45] (axis cs:8,2)--(axis cs:600,2); \node[anchor=east] at (axis cs:7.6,2) {RoboDual, $k=8$};
+  \draw[gray!45] (axis cs:8,1)--(axis cs:600,1); \node[anchor=east] at (axis cs:7.6,1) {TIC-VLA, $k=20$};
+  \addplot[only marks, mark=*, mark size=3pt, corange] coordinates {(47.3,5)(100.6,4)(171.8,3)(386.8,2)(435.0,1)};
+  \addplot[only marks, mark=square*, mark size=2.8pt, cblue!50] coordinates {(20.2,5)(45.4,4)(56.9,3)(180.8,2)(195.5,1)};
+  \addplot[only marks, mark=triangle*, mark size=3.6pt, cblue] coordinates {(11.0,5)(25.7,4)(23.3,3)(102.2,2)(100.4,1)};
+  \legend{{$64\times64$, 51 GB/s},{$128\times128$, 102 GB/s},{$256\times256$, 205 GB/s}}
+  \node[anchor=south, font=\footnotesize] at (axis cs:28,5.6) {fast enough}; \node[anchor=south, font=\footnotesize] at (axis cs:245,5.6) {too slow};
+\end{axis}
+\end{tikzpicture}
+\caption{Time that each model needs on three NPUs, compared with its usual limit (\emph{est.}, 8-bit, our rule for the blocks). The NPUs have 4, 8 and 16~MB of scratchpad. RoboDual and TIC-VLA run with the $k$ of their training.}
+\label{fig:limit-npus}
+\end{figure}
+
+\subsection{Running System~2 less often}
+
+We call \emph{period} the time between two runs of System~1. In all our cases it is equal to the time limit. If both systems run every time ($k=1$), they must share one period. If System~2 runs once every $k$ periods, only System~1 must finish in each period, and System~2 has $k$ of them (\cref{fig:limit-k}).
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small, x=1.28cm, y=0.62cm, >={Stealth[length=2mm]}]
+  \foreach \p in {0,1,...,8} {\draw[gray!70, densely dashed] (\p*1.2,0.6)--(\p*1.2,-5.55);}
+  % k = 1
+  \node[anchor=east] at (-0.1,0) {one NPU, $k=1$};
+  \foreach \i in {0,...,7} {\fill[cblue] (1.2*\i,-0.35) rectangle +(0.75,0.7); \fill[corange] (1.2*\i+0.75,-0.35) rectangle +(0.35,0.7);}
+  % one NPU k = 4
+  \node[anchor=east] at (-0.1,-1.4) {one NPU, $k=4$};
+  \foreach \i in {0,...,3} {\fill[corange] (1.2*\i,-1.75) rectangle +(0.45,0.7); \fill[corange] (1.2*\i+4.8,-1.75) rectangle +(0.45,0.7);
+     \fill[cblue] (1.2*\i+0.45,-1.75) rectangle +(0.75,0.7); \fill[cblue!45] (1.2*\i+5.25,-1.75) rectangle +(0.75,0.7);}
+  % two NPUs
+  \node[anchor=east] at (-0.1,-2.8) {two NPUs, $k=4$: first};
+  \fill[cblue] (0,-3.15) rectangle (4.7,-2.45); \fill[cblue!45] (4.8,-3.15) rectangle (9.5,-2.45);
+  \node[anchor=east] at (-0.1,-3.75) {second};
+  \foreach \i in {0,...,7} \fill[corange] (1.2*\i,-4.1) rectangle +(0.85,0.7);
+  % age
+  \draw[->] (0,1.15)--(0,0.7); \node[font=\footnotesize, anchor=south] at (0.05,1.1) {images taken};
+  \draw[cblue, thick, decorate, decoration={brace, mirror, amplitude=4pt}] (4.8,-4.4)--(9.55,-4.4) node[midway, below, yshift=-4pt, font=\footnotesize, text=black, fill=white] {System 1 uses the result of the dark blue run};
+  \draw[<->] (0,-5.95)--(8.4,-5.95) node[midway, below, font=\footnotesize] {age of the images when the last of these runs starts: $2k-1 = 7$ periods};
+  \draw[<->] (8.4,1.0)--(9.6,1.0) node[midway, above, font=\footnotesize] {one period};
+  \begin{scope}[font=\footnotesize]
+  \fill[cblue] (2.0,1.2) rectangle +(0.2,0.36); \node[anchor=west] at (2.22,1.38) {System 2};
+  \fill[corange] (3.6,1.2) rectangle +(0.2,0.36); \node[anchor=west] at (3.82,1.38) {System 1};
+  \end{scope}
+\end{tikzpicture}
+\caption{The three ways to run a model, not to scale. With $k=4$, System~2 works for four periods, and its result is then used for the next four. On one NPU, System~1 goes first in each period and System~2 uses the time that is left.}
+\label{fig:limit-k}
+\end{figure}
+
+On one NPU, the hardware is fast enough if
+\begin{equation}
+  T_1 \le T_\text{limit} \qquad\text{and}\qquad T_1 + \frac{T_2}{k} \le T_\text{limit},
+  \label{eq:one}
+\end{equation}
+where $T_1$ and $T_2$ are the times of one run of each system. For $k=1$ the second condition is just the sum of the two. With one NPU for each system, System~1 must satisfy $T_1 \le T_\text{limit}$ and System~2 $T_2 \le k\,T_\text{limit}$. The two NPUs exchange little data: at most 18~MB for each run of System~2, in $\pi_{0.5}$.
+
+For example, on the small NPU RoboDual needs 1,864~ms for System~2 and 25 for System~1. With $k=8$, each period must hold $25 + 1{,}864/8 = 258$~ms of work, almost four times the 67~ms available. With $k=32$ it would be 83~ms, still too much but much closer.
+
+\subsection{The price is old information}
+
+A larger $k$ makes the work lighter, but the robot acts on older images. System~2 starts from the images of one moment, computes for up to $k$ periods, and its result is used for another $k$. The last of these runs of System~1 uses images that are $2k-1$ periods old (\cref{fig:limit-k}). \Cref{tab:age} gives this age in seconds.
+
+\begin{table}[tb]
+\centering
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Time limit & $k=1$ & $k=2$ & $k=4$ & $k=8$ & $k=20$\\
+\midrule
+500 ms (SmolVLA, $\pi_{0.5}$) & 0.5 & 1.5 & 3.5 & 7.5 & 19.5\\
+267 ms (GR00T) & 0.3 & 0.8 & 1.9 & 4.0 & 10.4\\
+100 ms (common limit, TIC-VLA) & 0.1 & 0.3 & 0.7 & 1.5 & \textbf{3.9}\\
+67 ms (RoboDual) & 0.1 & 0.2 & 0.5 & \textbf{1.0} & 2.6\\
+\bottomrule
+\end{tabular}
+\caption{Age of the images (in seconds) when the last run of System~1 that uses them starts. For $k=1$ the images are one period old when the new actions begin. Bold: the values that RoboDual and TIC-VLA were trained for.}
+\label{tab:age}
+\end{table}
+
+How much this harms the robot depends on the model. In RoboDual and TIC-VLA, System~1 sees the current images by itself, and both were trained with a delayed System~2. TIC-VLA saw delays of up to 10~s during training. Helix~\cite{helix2025}, HiRT~\cite{zhang2024hirt} and DuoCore-FS~\cite{zou2025duocore} also run System~2 in the background in this way.
+
+SmolVLA, GR00T and $\pi_{0.5}$ were trained with $k=1$, and their System~1 never sees an image. In GR00T it receives the current position of the robot, while in $\pi_{0.5}$ even the position comes from System~2 and becomes old. There is evidence that this is a problem. In a test of SR-VLA~\cite{zhang2026srvla}, $\pi_{0.5}$ completed 98\% of the simulated tasks with current inputs, and 45\% when it received inputs that were only 5~actions old, about 0.2~s.
+
+Our results for these three models with $k>1$ therefore say what the hardware would gain, and not that the released models work this way. They would need new training. At their usual pace, $k=2$ is more realistic than $k=8$, which means images that are up to 7.5~s old. With the common limit of 100~ms, $k=8$ gives 1.5~s.
+
+\subsection{How far to trust it}
+
+We assume that System~1 can interrupt System~2 between two operations, and we do not count the time it waits for the current one to end. Joining the new chunk to the old one also has a cost that we left out. On a desktop GPU it brings an inference of $\pi_{0.5}$ from 76 to 97~ms~\cite{black2025rtc}. Models trained for this from the start do not pay it.
+
+The two trained values of $k$ are those of simulation (TIC-VLA) and of the released code (RoboDual). On the real robot, one run of TIC-VLA's System~2 took 3.4 to 4.8~s, that is 34 to 48 periods. The code of RoboDual waits for System~2 at the first of every 8~runs, so its images are at most 7~periods old. In our background version they are up to 15.

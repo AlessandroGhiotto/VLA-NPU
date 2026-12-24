@@ -1,12 +1,259 @@
 % !TEX root = ../main.tex
+% SOURCES (paths from the repo root; recomputed on 2026-12-24)
+% Conversions: src/p3_quant/quantize.py, formats.py. "Formats with evidence" = SUPPORTED: fp32, bf16, W8A8 dynamic with bf16 attention,
+%   W8A16, W4A16 (one bf16 scale for 128 weights, as in AWQ).
+% Evidence: OpenVLA Table 2 (papers/3.3: 71.3 bf16, 71.9 int4); VLAQuantBench Table 1 (arXiv 2609.25376, pi0.5 on LIBERO, 8-bit dynamic,
+%   attention not converted: 98.5 / 99.0 / 97.0 / 93.5 against 99.0 / 99.0 / 94.0 / 95.0; OpenVLA-OFT 36.0 / 2.5 / 13.0 / 64.0 against
+%   100.0 / 97.5 / 96.0 / 92.5, fixed by one projection at full precision; 4-bit weights with 8-bit activations on pi0.5: 99.0 / 100.0 /
+%   96.5 / 96.5).
+% Our check: results/p4_ideas/accuracy_gate.csv, dist_to_fp32 / floor: 8, 6 and 20 of 20 below 1. The floor is the median distance
+%   between the actions of pairs of random starts (results/p4_ideas/noise_floor.csv).
+% Fig. architecture: the array takes data from the registers as in the PyTorchSim core; expand = dequantizer, rescale = rescale unit of
+%   src/p3_quant/hw_cost.py (N lanes each, 0.0025 mm2 per lane). Without the rescale unit the int32 sums go to DRAM (rescale-vector).
+% Fig. layer: stage_kernels_q("pi05", ...)["denoise"]: 39 kernels per layer in W8A8 dynamic attn-bf16 rescale-array, 34 in W4A16.
+% Fig. seven formats: results/p3_quant/bounds.csv, "part-1 edge NPU", pi0.5, S1, ms x percentage; array = array_pct + weight_wait_pct;
+%   W8A8 rows with the rescale unit at the array. Multiplier area: 4,096 x pe_mm2 (configs/p2/energy.json). Chip column:
+%   results/p3_quant/by_scheme.csv, median area over "int8 (part 2)" on the 88 cases where every format has a design.
+% Table of times: same bounds.csv; 8-bit = W8A8 dynamic attn-bf16 rescale-array. Conversions 1.1 to 24.7 %: conversion_pct of both
+%   W8A8 dynamic attn-bf16 rows, all models.
+% 1.32 and 0.73: results/p3_quant/designs.csv, "supported schemes, mixing" over results/p2_dse/designs.csv "int8 allowed" (81 common cases)
+%   and over "bf16 at least" (76). Vector unit: vec_mult = 1 in 91 of 107.
+% Formats of the final chips (41 / 38, 58 / 21 of 79): results/p3_mem/designs_supported.csv, level checked.
+% 3 of 42, 3 %: one-engine search redone with the W8A8 dynamic engine at the area of a bf16 one (brief 3).
+% Checks in PyTorchSim: results/p3_quant/spot_conversions.csv: whole layers 1.07-1.08 (pi0.5 expert), 0.78-0.79 (Gemma), 0.76 (RoboDual);
+%   conversion overhead of the Gemma layer 2.3-3.1 against 8.4-8.6 million cycles.
+
 \section{Which number format to use}
 \label{sec:formats}
-\begin{plan}
-\textbf{Plan, about 5 pages.} Question 4, first half: what do smaller numbers really cost?
-\begin{itemize}
-  \item What an 8-bit NPU must do beyond multiplying: 32-bit sums, rescaling, and 16-bit softmax and normalisations.
-  \item Which formats have evidence that the robot still acts correctly, from papers and from our check on SmolVLA.
-  \item Time and area of each format, and which one suits each part of the model.
-\end{itemize}
-\textbf{Figures:} the conversions along the data path; the same work in seven formats.
-\end{plan}
+
+\Cref{sec:workloads} used 8-bit numbers as if they were free: one byte for each number and a small multiplier. This section answers the first half of the fourth question. It counts the extra work that a small format needs, and keeps only the formats for which there is evidence that the robot still acts correctly.
+
+\subsection{An 8-bit NPU also has to convert}
+
+An 8-bit integer can only represent the numbers from $-128$ to 127. To store real numbers in it, we divide them by a \emph{scale}, for example the largest value divided by 127, and round. The scale must be kept to go back to the real value.
+
+This adds work around every matrix product. The product of two 8-bit numbers needs 16~bits, and a sum of a thousand of them needs more, so the array adds in 32~bits. The sum is then \emph{rescaled}: it is multiplied by the scales and rounded to a smaller format. Softmax, normalisations and activation functions do not work well in 8~bits. They run in bf16, a 16-bit floating point format with the same range as the 32-bit one but fewer digits. Before the next matrix product, their results must be converted to 8~bits again.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small, x=0.97cm, >={Stealth[length=2mm]},
+  m/.style={draw=gray, thick, fill=gray!15, align=center},
+  u/.style={draw=cblue, thick, fill=cblue!12, align=center},
+  r/.style={draw=black!70, thick, fill=white, align=center},
+  c/.style={draw=black, thick, fill=black!78, text=white, align=center, rounded corners=1pt}]
+  \node[m, rounded corners=2pt, minimum width=1.7cm, minimum height=5.6cm] (d) at (0,0) {DRAM\\[3pt]\footnotesize weights in\\\footnotesize 4, 8 or\\\footnotesize 16 bits,\\\footnotesize the rest in\\\footnotesize 8 bits\\\footnotesize or bf16};
+  \draw[gray, rounded corners=3pt] (1.45,-3.1) rectangle (15.6,3.35);
+  \node[gray, anchor=north east] at (15.5,3.3) {NPU};
+  \node[m, minimum width=4.6cm, minimum height=0.6cm] (dma) at (4.15,-2.55) {DRAM interface};
+  \draw[<->, corange, very thick] (d.east |- dma)--(dma.west);
+  \node[m, minimum width=4.6cm, minimum height=1.1cm] (sp) at (4.15,-1.05) {scratchpad\\\footnotesize same formats as in DRAM};
+  \node[r, minimum width=4.6cm, minimum height=0.9cm] (g) at (4.15,0.65) {registers of the lanes};
+  \node[u, minimum width=4.9cm, minimum height=1.5cm] (f) at (4.15,2.35) {arithmetic of the lanes, in bf16\\\footnotesize softmax, normalisation, \dots\\\footnotesize also: find the scale, convert to 8 bits};
+  \draw[<->, corange, very thick] (dma)--(sp); \draw[<->] (sp)--(g); \draw[<->] (g)--(f);
+  % array with the units
+  \foreach \i in {0,...,5} \foreach \j in {0,...,5} \draw[cblue, fill=cblue!15] (12.35+0.46*\i,-0.72+0.44*\j) rectangle +(0.37,0.36);
+  \draw[cblue, thick, rounded corners=2pt] (12.2,-0.87) rectangle (15.2,1.93);
+  \node[anchor=south] at (13.7,1.98) {\textbf{array}};
+  \node[anchor=north, font=\footnotesize, align=center] at (13.7,-0.92) {multiplies in bf16\\or 8 bits,\\adds in bf16 or 32 bits};
+  \node[c, minimum width=1.7cm, minimum height=0.8cm] (e) at (9.4,1.45) {expand};
+  \node[c, minimum width=1.7cm, minimum height=0.8cm] (q) at (9.4,-0.6) {rescale};
+  \draw[thick] (6.55,0.65)--(6.95,0.65); \draw[thick] (6.95,-0.6)--(6.95,1.45);
+  \draw[->, thick] (6.95,1.45)--(e.west) node[midway, above, font=\footnotesize] {4 or 8 bits};
+  \draw[->, thick] (e.east)--(12.15,1.45) node[midway, above, font=\footnotesize] {bf16};
+  \draw[->, thick] (6.95,0.5)--(12.15,0.5) node[midway, above, font=\footnotesize] {inputs: bf16 or 8 bits};
+  \draw[->, thick] (12.15,-0.6)--(q.east) node[midway, above, font=\footnotesize] {32 bits};
+  \draw[->, thick] (q.west)--(6.95,-0.6) node[midway, above, font=\footnotesize] {bf16};
+  \node[anchor=south, font=\footnotesize] at (9.4,1.9) {weights}; \node[anchor=north, font=\footnotesize] at (9.4,-1.05) {results};
+\end{tikzpicture}
+\caption{The NPU of \cref{fig:method-npu} with the two units that change the number format (black). Each has one small converter per lane. A chip has only the unit that its formats need: ``expand'' when the weights have 4 or 8~bits and the rest is in bf16, ``rescale'' when weights and inputs have 8~bits. In bf16 neither is needed.}
+\label{fig:fmt-arch}
+\end{figure}
+
+The scales can be chosen in two ways. \emph{Static} scales are measured once on some examples and then fixed. \emph{Dynamic} scales are computed again at each run from the largest value of each token, which costs one more pass over the data.
+
+A lighter solution reduces only the weights. They are stored in 8 or 4~bits and expanded to bf16 when they enter the array. For 4~bits we use one scale for every 128 weights, as in AWQ~\cite{lin2024awq}. The array still multiplies in bf16, so it does not become smaller, but the weights take half or a quarter of the bytes of bf16.
+
+PyTorchSim has no hardware for these conversions, so we designed it ourselves (\cref{fig:fmt-arch}). The array still takes its data from the registers and returns its results there. We added two optional units on that path. The first expands the weights just before they enter the array, so they occupy only 4 or 8~bits in DRAM and in the scratchpad. The second rescales the 32-bit sums as soon as they leave the array.
+
+The rescaling can also run on the lanes, without the second unit. The 32-bit sums then go to DRAM like any other result, and the next operation reads them back and rescales them. This needs less area but moves twice the bytes of bf16. The search tries both. All the other conversions run on the lanes.
+
+\begin{table}[tb]
+\centering
+\small
+\begin{tabular}{@{}lllllll@{}}
+\toprule
+Format & Weights & Inputs & Attention & Sums in & Extra unit & Extra work on the lanes\\
+& in DRAM & & & the array & &\\
+\midrule
+32-bit & 32 & 32 & 32 & 32 & none & none\\
+bf16 & bf16 & bf16 & bf16 & bf16 & none & none\\
+8-bit weights & 8 & bf16 & bf16 & bf16 & expand & none\\
+4-bit weights & 4 & bf16 & bf16 & bf16 & expand & none\\
+8-bit, dynamic & 8 & 8 & bf16 & 32 & rescale (optional) & scales, conversions to 8 bits\\\addlinespace[3pt]
+\emph{8-bit, static} & 8 & 8 & 8 or bf16 & 32 & rescale (optional) & conversions to 8 bits\\
+\bottomrule
+\end{tabular}
+\caption{The formats that we compared. Numbers are bits, and bf16 has 16. The attention multiplies two results by each other, so it has no weights to store. The last format is a reference: we do not use it, for the reason given in \cref{sec:evidence}.}
+\label{tab:fmt-list}
+\end{table}
+
+\Cref{fig:fmt-layer} follows one layer of the action expert of $\pi_{0.5}$ in dynamic 8-bit. A layer has 39 operations, and 34 with 4-bit weights. The five more are four searches for the largest value and one conversion. The other conversions are added to operations that already run on the lanes.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\footnotesize, x=1cm, >={Stealth[length=1.6mm]},
+  b/.style={rounded corners=2pt, thick, align=center, text width=1.62cm, minimum height=1.3cm, inner sep=2pt},
+  aq/.style={b, draw=cblue, fill=cblue!80, text=white}, ab/.style={b, draw=cblue, fill=cblue!22},
+  l/.style={b, draw=gray, fill=gray!12}, lc/.style={b, draw=black, fill=black!78, text=white}]
+  \node[aq] (a1) at (0.0,0) {step product\\[1pt]\scriptsize 8 bits};
+  \node[lc] (a2) at (2.13,0) {scale, shift\\[1pt]\scriptsize find scale, to 8 bits};
+  \node[aq] (a3) at (4.26,0) {Q, K, V\\[1pt]\scriptsize 8 bits};
+  \node[l] (a4) at (6.39,0) {position,\\old K, V\\[1pt]\scriptsize bf16};
+  \node[ab] (a5) at (8.52,0) {Q $\times$ K\\[1pt]\scriptsize bf16};
+  \node[l] (a6) at (10.65,0) {softmax\\[1pt]\scriptsize bf16};
+  \node[ab] (a7) at (12.78,0) {$\times$ V\\[1pt]\scriptsize bf16};
+  \node[lc] (b1) at (0.0,-2.0) {joined heads\\[1pt]\scriptsize find scale, to 8 bits};
+  \node[aq] (b2) at (2.13,-2.0) {output\\[1pt]\scriptsize 8 bits};
+  \node[l] (b3) at (4.26,-2.0) {add, normalise\\[1pt]\scriptsize bf16};
+  \node[lc] (b4) at (6.39,-2.0) {scale, shift\\[1pt]\scriptsize find scale, to 8 bits};
+  \node[aq] (b5) at (8.52,-2.0) {MLP: gate, up\\[1pt]\scriptsize 8 bits};
+  \node[lc] (b6) at (10.65,-2.0) {GELU, multiply\\[1pt]\scriptsize find scale, to 8 bits};
+  \node[aq] (b7) at (12.78,-2.0) {MLP: down\\[1pt]\scriptsize 8 bits};
+  \draw[->] (a1)--(a2);
+  \draw[->] (a2)--(a3);
+  \draw[->] (a3)--(a4);
+  \draw[->] (a4)--(a5);
+  \draw[->] (a5)--(a6);
+  \draw[->] (a6)--(a7);
+  \draw[->] (b1)--(b2);
+  \draw[->] (b2)--(b3);
+  \draw[->] (b3)--(b4);
+  \draw[->] (b4)--(b5);
+  \draw[->] (b5)--(b6);
+  \draw[->] (b6)--(b7);
+  \draw[->] (a7.south)--++(0,-0.35)-|(b1.north);
+  \draw[->] (b7.east)--++(0.45,0) node[right, align=left] {add,\\norm.};
+  \begin{scope}[yshift=-3.35cm]
+  \foreach \x/\st/\t in {0/aq/{array, 8 bits}, 3.1/ab/{array, bf16}, 5.9/l/{lanes, bf16}, 8.6/lc/{lanes, with a conversion to 8 bits}} {
+    \node[\st, text width=0.25cm, minimum height=0.25cm, inner sep=0pt] at (\x,0) {}; \node[anchor=west] at (\x+0.2,0) {\t};}
+  \end{scope}
+\end{tikzpicture}
+\caption{One layer of the action expert of $\pi_{0.5}$ in dynamic 8-bit with attention in bf16. ``Old K, V'' are the values that System~2 stored for System~1. ``Step product'' is a small product that adapts the layer to the refinement step. The products in dark blue return bf16 through the rescale unit. Each black box reads its data once to find the scale and once to convert.}
+\label{fig:fmt-layer}
+\end{figure}
+
+We gave every tensor of the five models a format, and inserted the conversions that each format needs. The cost model counts their time, their traffic and the area of the extra units.
+
+\subsection{The formats with evidence}
+\label{sec:evidence}
+
+A smaller number is useful only if the robot still completes its tasks. We did not run a robot, so we rely on published results and on one check of our own.
+
+For 4-bit weights, OpenVLA completes 72\% of its tasks on a real robot, and 71\% in bf16~\cite{pmlr-v270-kim25c}. For 8-bit weights and inputs, VLAQuantBench~\cite{xu2026vlaquantbench} tested several models in simulation, with dynamic scales and with the attention left in floating point. $\pi_{0.5}$ stays within 3~points of the original on four groups of tasks. The result does not hold for every model. OpenVLA-OFT, a variant of OpenVLA, fell from more than 90\% to between 3\% and 64\%, until the authors kept one small layer at full precision.
+
+Our check is on SmolVLA, and it asks a simpler question: does the format change the actions more than chance does? SmolVLA starts from random numbers, so two runs on the same images give slightly different actions. We took 20~observations from recordings of a real robot. For each of them we measured the typical distance between the actions of two random starts, and the distance between the original model and the model in 8-bit from the same start (\cref{fig:fmt-check}).
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=10.4cm, height=4.3cm, xmode=log, xmin=0.02, xmax=4, ymin=0.4, ymax=3.6, axis x line=bottom, axis y line=none, axis line style={gray}, clip=false,
+  xtick={0.03,0.1,0.3,1,3}, xticklabels={0.03,0.1,0.3,1,3}, minor tick style={draw=none}, tick label style={font=\footnotesize}, label style={font=\small},
+  xlabel={change of the actions, compared with a different random start}]
+  \fill[cblue!8] (axis cs:0.02,0.4) rectangle (axis cs:1,3.6);
+  \draw[gray, densely dashed] (axis cs:1,0.4)--(axis cs:1,3.6);
+  \node[anchor=south, font=\footnotesize] at (axis cs:0.14,3.6) {smaller than chance};
+  \node[anchor=south, font=\footnotesize] at (axis cs:2,3.6) {larger};
+  \node[anchor=east, align=right, font=\small] at (axis cs:0.018,3) {static scales, all in 8-bit};
+  \node[anchor=east, align=right, font=\small] at (axis cs:0.018,2) {static scales, attention in bf16};
+  \node[anchor=east, align=right, font=\small] at (axis cs:0.018,1) {dynamic scales, attention in bf16};
+  \addplot[only marks, mark=*, corange, mark size=2pt, fill opacity=0.7, draw opacity=0] coordinates {(0.504,3)(0.610,3)(0.669,3)(0.788,3)(0.794,3)(0.823,3)(0.931,3)(0.936,3)(1.028,3)(1.040,3)(1.405,3)(1.434,3)(1.445,3)(1.489,3)(1.561,3)(1.569,3)(1.579,3)(2.096,3)(2.170,3)(3.431,3)};
+  \addplot[only marks, mark=*, corange, mark size=2pt, fill opacity=0.7, draw opacity=0] coordinates {(0.518,2)(0.550,2)(0.770,2)(0.773,2)(0.841,2)(0.971,2)(1.008,2)(1.022,2)(1.103,2)(1.118,2)(1.120,2)(1.125,2)(1.135,2)(1.141,2)(1.277,2)(1.391,2)(1.536,2)(1.547,2)(1.584,2)(1.735,2)};
+  \addplot[only marks, mark=*, cblue, mark size=2pt, fill opacity=0.7, draw opacity=0] coordinates {(0.060,1)(0.063,1)(0.069,1)(0.090,1)(0.112,1)(0.115,1)(0.115,1)(0.132,1)(0.146,1)(0.147,1)(0.159,1)(0.163,1)(0.164,1)(0.184,1)(0.191,1)(0.198,1)(0.200,1)(0.207,1)(0.239,1)(0.478,1)};
+  \node[anchor=west, font=\footnotesize] at (axis cs:4.3,3) {8 of 20 pass};
+  \node[anchor=west, font=\footnotesize] at (axis cs:4.3,2) {6 of 20};
+  \node[anchor=west, font=\footnotesize] at (axis cs:4.3,1) {20 of 20};
+\end{axis}
+\end{tikzpicture}
+\caption{How much three 8-bit formats change the actions of SmolVLA. Each dot is one observation. Left of the dashed line, the format changes the actions less than starting from different random numbers.}
+\label{fig:fmt-check}
+\end{figure}
+
+Dynamic scales pass on all 20~observations, and static scales on 8 or 6. We therefore do not use static scales. We keep five formats: 32-bit, bf16, 8-bit weights with the rest in bf16, 4-bit weights with the rest in bf16, and 8-bit with dynamic scales and the attention in bf16.
+
+\subsection{The same work in seven formats}
+
+\Cref{fig:fmt-seven} compares the formats on one run of the action expert of $\pi_{0.5}$, on the $64\times64$ NPU. The last two rows are references that we do not use: 8-bit with static scales, and the free 8-bit of \cref{sec:workloads}.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small, x=0.0128cm, y=0.5cm]
+  \foreach \y/\n/\a/\v/\c/\d/\o/\t/\p/\r in {
+    0/{32-bit}/39.9/17.7/0/365.7/7.2/430/6.1/3.6,
+    -1/{\textbf{bf16}}/39.9/17.7/0/154.2/7.2/219/2.0/1.8,
+    -2/{8-bit weights, rest bf16}/39.9/17.7/0/102.0/7.2/167/2.0/1.4,
+    -3/{\textbf{4-bit weights, rest bf16}}/39.9/17.7/0/78.3/7.2/143/2.0/1.4,
+    -4/{8-bit, dynamic scales, bf16 attention}/39.9/18.2/2.9/100.6/8.3/170/2.5/1.6,
+    -5.5/{8-bit everywhere, static scales}/39.9/17.7/16.1/50.4/7.2/131/0.5/1.0,
+    -6.5/{8-bit without conversions}/39.9/17.7/0/49.7/7.2/115/0.5/1.0} {
+    \node[anchor=east] at (-8,\y) {\n};
+    \fill[cblue] (0,\y-0.35) rectangle (\a,\y+0.35);
+    \fill[cblue!35] (\a,\y-0.35) rectangle (\a+\v,\y+0.35);
+    \fill[black!75] (\a+\v,\y-0.35) rectangle (\a+\v+\c,\y+0.35);
+    \fill[corange] (\a+\v+\c,\y-0.35) rectangle (\a+\v+\c+\d,\y+0.35);
+    \fill[gray!50] (\a+\v+\c+\d,\y-0.35) rectangle (\a+\v+\c+\d+\o,\y+0.35);
+    \node[anchor=west] at (\a+\v+\c+\d+\o+3,\y) {\t};
+    \node at (590,\y) {\p}; \node at (712,\y) {\r};}
+  \draw[gray] (0,-7.1)--(450,-7.1);
+  \foreach \x in {0,100,200,300,400} {\draw[gray] (\x,-7.1)--(\x,-7.25); \node[anchor=north, font=\footnotesize] at (\x,-7.2) {\x};}
+  \node[anchor=north] at (225,-7.85) {time of one run of the $\pi_{0.5}$ action expert (ms)};
+  \node[align=center, font=\footnotesize] at (590,1.35) {multipliers\\(mm$^2$)};
+  \node[align=center, font=\footnotesize] at (712,1.35) {whole chip\\(ratio)};
+  \draw[gray, densely dotted] (-430,-4.75)--(760,-4.75);
+  \begin{scope}[font=\footnotesize]
+  \foreach \x/\c/\t in {-430/cblue/array working, -254/cblue!35/only vector unit, -42/black!75/conversions, 113/corange/only waiting for DRAM, 396/gray!50/start-up} {
+    \fill[\c] (\x,1.15) rectangle +(16,0.38); \node[anchor=west] at (\x+16,1.34) {\t};}
+  \end{scope}
+\end{tikzpicture}
+\caption{The same work in seven formats, on a $64\times64$ NPU with 51.2~GB/s and 4~MB. Bold: the formats that the search picks. Below the dotted line: the formats we do not use. ``Whole chip'' is the area of the smallest chip that meets the time limit, relative to the last row: the median over 88~cases of model, limit and $k$.}
+\label{fig:fmt-seven}
+\end{figure}
+
+The array and the vector unit take the same time in all rows. What changes is the time spent waiting for the DRAM, because this action expert mostly reads weights. With 4-bit weights a run takes 143~ms, and 219 in bf16.
+
+Dynamic 8-bit is slower and larger than 4-bit weights. Its weights take one byte instead of half, its attention still runs in bf16, and its array must multiply both formats. We give this double array the area of the two multipliers together, which is an upper limit. The choice does not depend on it: even if the double array were as small as a bf16 one, dynamic 8-bit would make only 3 of the 42 final chips with one engine smaller, by 3\% at most (\emph{est.}).
+
+The conversions take 1\% to 25\% of the time in dynamic 8-bit, depending on the model and on the unit that does the rescaling. A wider vector unit would do them faster, but it costs area. A vector unit as wide as the array gives the smallest chip in 91 of 107~cases.
+
+\subsection{Each system gains from a different format}
+
+\begin{table}[tb]
+\centering
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+& \multicolumn{3}{c}{System 2 (ms)} & \multicolumn{3}{c}{System 1 (ms)}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Model & bf16 & 4-bit weights & 8-bit & bf16 & 4-bit weights & 8-bit\\
+\midrule
+SmolVLA & 199 & 196 & 229 & 100 & 64 & 83\\
+GR00T N1.7 & 166 & 149 & 169 & 250 & 107 & 159\\
+$\pi_{0.5}$ & 833 & 828 & 890 & 219 & 143 & 170\\
+RoboDual & 3,178 & 1,561 & 2,008 & 32 & 27 & 36\\
+TIC-VLA & 8,785 & 5,510 & 6,702 & 277 & 276 & 303\\
+\bottomrule
+\end{tabular}
+\caption{Time of one run on the $64\times64$ NPU with 51.2~GB/s and 4~MB, in three formats. The 8-bit format has dynamic scales, the attention in bf16 and a dedicated unit for the rescaling.}
+\label{tab:fmt-times}
+\end{table}
+
+\Cref{tab:fmt-times} repeats the comparison for all the models. Four-bit weights help the parts that read many weights for few tokens. The action expert of GR00T becomes 2.3 times faster than in bf16, and System~2 of RoboDual, which writes text, twice as fast. System~2 of SmolVLA and $\pi_{0.5}$ gains 1\%, because the array is its limit.
+
+The final search confirms this (\cref{sec:smallest}). It gives 4-bit weights to System~1 in 58 of 79~chips, and bf16 in the other 21. System~2 uses bf16 in 41 chips and 4-bit weights in 38. No chip uses 8-bit numbers.
+
+We can now measure the cost of the free 8-bit assumption. With the formats that have evidence, the smallest chip is a median 1.32 times as large as with free 8-bit numbers. Compared with a chip that can use only 32-bit and bf16, it is 0.73 times as large.
+
+\subsection{How far to trust it}
+
+PyTorchSim runs only in 32-bit, so we could not simulate the small formats directly. We wrote the conversions as ordinary 32-bit operations around three layers and compared the time with the cost model. The whole layers have the same error as without conversions: at most 8\% too slow for the action expert of $\pi_{0.5}$, and 21\% to 24\% too fast for a language layer of $\pi_{0.5}$ and one of RoboDual. In the language layer of $\pi_{0.5}$ the conversions alone take about three times longer than we predict. This error favours 8-bit, which is not chosen anyway.
+
+The evidence for the formats is indirect. Our check covers one model, 20~observations and 8-bit formats only, and it compares actions, not completed tasks. The result for 4-bit weights comes from other models. If static 8-bit turned out to be accurate enough after a better calibration, the chips would become smaller. \Cref{sec:sensitivity} shows by how much.

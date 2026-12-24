@@ -1,14 +1,280 @@
 % !TEX root = ../main.tex
+% SOURCES (paths from the repo root; recomputed on 2026-12-24)
+% "Case" = one row of results/p3_mem/designs_supported.csv (level checked, no options): model, limit, k, one or two engines.
+%   121 cases (they include a TIC-VLA variant with 130 tokens), 79 feasible, 42 with one engine and 37 with two.
+% Areas are rounded from the exact sum of the pieces: 3.748 + 1.2 = 4.948 -> 4.9, 3.748 + 2.4 = 6.148 -> 6.1, 3.748 + 4.8 = 8.548 -> 8.5.
+% Search size: 5 arrays x 4 scratchpads x 3 formats x 3 block rules x 4 bandwidths x 5 L2 sizes x 4 clocks = 14,400 for each system.
+% Fig. knobs: results/p2_dse/knobs.csv, base 128x128, bf16, 8 MB, 102.4 GB/s; array 2x = twice the side; scratchpad 4x.
+% Without limits: results/p3_mem_unbounded: 106 feasible; RoboDual k = 8 22.5 mm2, 204.8 GB/s; TIC-VLA k = 20 41.7 mm2, 409.6 GB/s,
+%   variant 24.9 mm2, 204.8 GB/s. 51.2 GB/s: results/p3_mem_bw50_l2_8: 59 feasible, 43 with the same area.
+% One against two: 28 of 37, median 1.15 (two over one). pi0.5, 100 ms, k = 32: 64x64 one engine S1 84.96 ms, S2 535 ms (space.csv), 535/32 = 17.
+% Fig. steps: GR00T, s = 3 (10 Hz), k = 1 in results/p2_dse/designs.csv, results/p3_quant/designs.csv, results/p3_mem_unbounded, results/p3_mem.
+%   97 ms: p3_quant/designs.csv; 108.6 and 98.6 ms: 128x128, W4A16, 102.4 GB/s, 1.5 GHz in space.csv (levels checked and all).
+% Times +10 %: designs_supported_margin10.csv: 51 same, 25 larger, 3 lost (GR00T 100 ms k = 1; pi0.5 100 ms k = 8, one and two engines).
+% Any format: median 1.28 (designs_supported.csv over designs.csv). Least power: results/p3_mem/objective.csv, level checked, all formats:
+%   0.83 of the power, 1.64 of the area, 34 of 79 with an L2.
+% 0.75 GHz and larger DRAM interface: one-engine search redone on space.csv (it gives 41 of the 42 areas again): 39 of 42, median 1.36;
+%   interface 1.35 mm2 per 12.8 GB/s: median 1.49, 36 of 42 with the same hardware, still 2 with an L2.
+% Geens et al., arXiv 2611.24234: 8.02 ms, 136.5 GB/s, core 4.6 mm2, interface 14.4 mm2 (from a photo of the Apple M2), 76 % of 19 mm2.
+%   14.4 / 136.5 = 0.105 mm2 per GB/s; ours 0.6 / 12.8 = 0.047. Our action expert: s1_ms = 78.4 (GR00T, 100 ms, k = 8).
+% 39 %: median phy_mm2 / area_mm2 of the 79. 49 of 79 with a 32x32 engine, 63 of 79 above 0.8 GHz. 0.85 GHz: results/p4_rtl/synth.csv.
+
+% Fig. split: rows of tab. chips in designs_supported.csv: array N^2 x 0.0005, lanes N x 0.01 (+ 0.0025 with the expand unit), 0.45 per MB, phy_mm2, l2_area_mm2.
+
 \section{The smallest NPU for each model}
 \label{sec:smallest}
-\begin{plan}
-\textbf{Plan, about 7 pages.} Question 5 and the final results: how large is the smallest NPU, and is one better than two?
-\begin{itemize}
-  \item What the search tries and what it minimises, with at most 102.4~GB/s and 8~MB of second-level memory.
-  \item What helps each part: a larger array, more bandwidth, more on-chip memory or better blocks.
-  \item The smallest NPU of each model as $k$ grows, and one NPU against two.
-  \item Why a small delay can make the chip much larger, with the example of GR00T at 100~ms.
-  \item What changes with other limits, with times 10\% longer, with least power, or if any number format were accurate enough. Comparison with the accelerator of Geens et al.
-\end{itemize}
-\textbf{Figures:} map of the final areas; table of the chosen NPUs; GR00T's area, one change at a time.
-\end{plan}
+
+This section answers the last question. It puts together the time limits of \cref{sec:limits}, the number formats of \cref{sec:formats} and the memory costs of \cref{sec:memory}, and searches for the smallest chip that runs each model in time.
+
+\subsection{What the search tries}
+
+\begin{table}[tb]
+\centering
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Choice & Values\\
+\midrule
+Array & $32\times32$, $64\times64$, $128\times128$, $256\times256$, $512\times512$\\
+Scratchpad & 32, 64, 128 or 256~KB for each lane (1 to 8~MB with 32 lanes)\\
+Number format & bf16, 4-bit weights with bf16, dynamic 8-bit with bf16 attention\\
+Rule for the blocks & the default one, or least traffic with two copies or one copy of each block\\
+DRAM bandwidth & 12.8, 25.6, 51.2 or 102.4~GB/s\\
+L2 & none, 1, 2, 4 or 8~MB\\
+Clock & 0.5, 0.75, 1 or 1.5~GHz, separately for each system\\
+Engines & one for the whole model, or one for each system\\
+\bottomrule
+\end{tabular}
+\caption{The options of the final search. The vector unit is always as wide as the array.}
+\label{tab:sm-space}
+\end{table}
+
+\Cref{tab:sm-space} lists the options: about 14,000 combinations for each system. With two engines, the search also tries the pairs. For each model, time limit and $k$ we keep the chip with the smallest area, and between two equal areas the one with less power.
+
+We allow at most 102.4~GB/s and 8~MB of L2, which seem realistic for a small chip on a robot. For comparison, a Jetson AGX Orin has 204.8~GB/s, but its module can use up to 60~W.
+
+\subsection{What helps each part}
+
+Before looking at the results, \cref{fig:sm-knobs} shows why different parts ask for different hardware. We start from a medium NPU, improve one thing at a time, and measure how much faster each part becomes.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small, x=2.05cm, y=0.52cm]
+  \foreach \x/\t in {0/{array with\\twice the side}, 1/{scratchpad\\4 times larger}, 2/{our rule for\\the blocks}, 3/{twice the\\bandwidth}}
+    \node[align=center, font=\footnotesize] at (\x,1.35) {\t};
+  \foreach \y/\n in {0/{SmolVLA, vision encoder}, -1/{GR00T, language model}, -2/{$\pi_{0.5}$, language model}, -3/{RoboDual, language model, reading},
+     -4.4/{RoboDual, language model, writing}, -5.4/{TIC-VLA, language model, writing}, -6.8/{SmolVLA, action expert}, -7.8/{GR00T, action expert}, -8.8/{$\pi_{0.5}$, action expert}}
+    \node[anchor=east] at (-0.6,\y) {\n};
+  \foreach \x/\y/\v/\c in {
+    0/0/1.61/61, 1/0/1.22/22, 2/0/1.21/21, 3/0/1.33/33,
+    0/-1/1.46/46, 1/-1/1.49/49, 2/-1/1.49/49, 3/-1/1.93/93,
+    0/-2/1.26/26, 1/-2/1.02/2, 2/-2/1.06/6, 3/-2/1.30/30,
+    0/-3/1.65/65, 1/-3/2.10/100, 2/-3/1.64/64, 3/-3/1.86/86,
+    0/-4.4/1.00/0, 1/-4.4/1.00/0, 2/-4.4/1.00/0, 3/-4.4/1.94/94,
+    0/-5.4/1.00/0, 1/-5.4/1.00/0, 2/-5.4/1.00/0, 3/-5.4/1.78/78,
+    0/-6.8/0.99/0, 1/-6.8/1.00/0, 2/-6.8/1.00/0, 3/-6.8/1.62/62,
+    0/-7.8/1.08/8, 1/-7.8/1.11/11, 2/-7.8/1.11/11, 3/-7.8/1.84/84,
+    0/-8.8/1.01/1, 1/-8.8/1.01/1, 2/-8.8/1.01/1, 3/-8.8/1.86/86} {
+    \pgfmathtruncatemacro{\s}{0.6*\c+4}
+    \node[fill=cblue!\s, minimum width=1.95cm, minimum height=0.47cm] at (\x,\y) {\v};}
+\end{tikzpicture}
+\caption{How many times faster each part becomes when one thing improves. A darker cell is a larger gain, and 1.00 means no gain. The starting NPU has a $128\times128$ array in bf16, 8~MB, 102.4~GB/s and the default rule for the blocks.}
+\label{fig:sm-knobs}
+\end{figure}
+
+The action experts and the models that write text gain almost only from more bandwidth. A larger array would just wait longer. The vision encoder of SmolVLA gains most from a larger array. The language models that read many tokens gain from almost everything, and better blocks give GR00T the same gain as a scratchpad four times larger, without any area.
+
+All these numbers are in bf16, where the weights take two bytes. With 4-bit weights the bandwidth matters less, and this is one reason why the search chooses them.
+
+\subsection{The smallest chips}
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small, x=1.4cm, y=0.56cm]
+  \foreach \k [count=\i from 0] in {1,2,4,8,16,24,32} \node at (\i,1) {\k};
+  \node[anchor=east] at (-0.65,1) {$k$ =};
+  \foreach \y/\n in {0/{SmolVLA, 500 ms}, -1/{GR00T, 267 ms}, -2/{$\pi_{0.5}$, 500 ms}, -3.3/{SmolVLA, 100 ms}, -4.3/{GR00T, 100 ms}, -5.3/{$\pi_{0.5}$, 100 ms}, -6.6/{RoboDual, 67 ms}, -7.6/{TIC-VLA, 100 ms}}
+    \node[anchor=east] at (-0.65,\y) {\n};
+  \foreach \x/\y/\v in {0/0/4.8,1/0/2.5,2/0/2.0,3/0/1.9,4/0/1.9,5/0/1.9,6/0/1.9,
+    0/-1/6.1,2/-1/4.9,3/-1/4.9,4/-1/3.8,5/-1/3.8,6/-1/3.8,
+    0/-2/16.1,1/-2/6.1,2/-2/6.0,3/-2/3.7,4/-2/2.6,5/-2/2.6,6/-2/2.6,
+    0/-3.3/44.4,2/-3.3/8.4,3/-3.3/6.1,4/-3.3/6.1,5/-3.3/6.1,6/-3.3/6.1,
+    0/-4.3/44.8,3/-4.3/8.5,4/-4.3/8.5,5/-4.3/8.5,6/-4.3/8.5,
+    4/-6.6/16.4,6/-6.6/6.1}
+    \node[fill=cblue!18, minimum width=1.32cm, minimum height=0.5cm] at (\x,\y) {\v};
+  \foreach \x/\y/\v in {1/-1/5.0,1/-3.3/9.8,1/-4.3/12.3,2/-4.3/9.8,3/-5.3/26.4,4/-5.3/12.3,5/-5.3/9.9,6/-5.3/9.8,5/-6.6/7.5}
+    \node[fill=corange!35, minimum width=1.32cm, minimum height=0.5cm] at (\x,\y) {\v};
+  \foreach \x/\y in {0/-5.3,1/-5.3,2/-5.3,0/-6.6,1/-6.6,2/-6.6,3/-6.6}
+    \node[fill=gray!15, text=gray, minimum width=1.32cm, minimum height=0.5cm] at (\x,\y) {none};
+  \draw[very thick] (3,-6.6) +(-0.66cm,-0.25cm) rectangle +(0.66cm,0.25cm);
+  \node[fill=gray!15, text=gray, minimum width=9.72cm, minimum height=0.5cm] at (3,-7.6) {none, also at its trained $k=20$};
+  \begin{scope}[font=\footnotesize]
+  \fill[cblue!18] (-0.75,-8.75) rectangle +(0.25,0.4); \node[anchor=west] at (-0.5,-8.55) {one engine is smaller};
+  \fill[corange!35] (1.85,-8.75) rectangle +(0.25,0.4); \node[anchor=west] at (2.1,-8.55) {two engines are smaller};
+  \fill[gray!15] (4.5,-8.75) rectangle +(0.25,0.4); \node[anchor=west] at (4.75,-8.55) {no chip is fast enough};
+  \end{scope}
+\end{tikzpicture}
+\caption{Area of the smallest chip (mm$^2$, 7~nm) with at most 102.4~GB/s. Each row is a model with its time limit. The first three rows use the usual limits, the next three the common limit of 100~ms. Black frame: the $k$ that RoboDual was trained with.}
+\label{fig:sm-map}
+\end{figure}
+
+\Cref{fig:sm-map} is the main result of this work, and \cref{tab:sm-chips} describes some of its chips. At their usual pace and with $k=1$, SmolVLA needs 4.8~mm$^2$, GR00T 6.1 and $\pi_{0.5}$ 16.1. With $k=8$ or more, all three need less than 5~mm$^2$.
+
+The common limit of 100~ms is much harder. With $k=1$, SmolVLA and GR00T need a $256\times256$ array and more than 44~mm$^2$, and $\pi_{0.5}$ has no chip that is fast enough. Here a larger $k$ helps most: already with $k=2$, SmolVLA goes from 44.4 to 9.8~mm$^2$.
+
+\begin{table}[tb]
+\centering
+\small
+\setlength\tabcolsep{5pt}
+\begin{tabular}{@{}lrrllrrr@{}}
+\toprule
+Model & Limit & $k$ & Array and scratchpad & Format & Bandwidth & Area & Power\\
+& (ms) & & & & (GB/s) & (mm$^2$) & (W)\\
+\midrule
+SmolVLA & 500 & 1 & $64\times64$, 2 MB & bf16 & 25.6 & 4.8 & 1.0\\
+& & 8 & $32\times32$, 1 MB & bf16 & 12.8 & 1.9 & 0.4\\
+GR00T N1.7 & 267 & 1 & $64\times64$, 2 MB & 4-bit weights & 51.2 & 6.1 & 1.8\\
+& & 8 & $64\times64$, 2 MB & 4-bit weights & 25.6 & 4.9 & 0.8\\
+$\pi_{0.5}$ & 500 & 1 & $128\times128$, 4 MB & bf16 & 102.4 & 16.1 & 3.5\\
+& & 8 & $32\times32$, 1 MB & bf16 & 51.2 & 3.7 & 1.3\\
+\midrule
+SmolVLA & 100 & 1 & $256\times256$, 8 MB & 4-bit weights & 102.4 & 44.4 & 3.9\\
+& & 8 & $64\times64$, 2 MB & 4-bit weights & 51.2 & 6.1 & 1.4\\
+GR00T N1.7 & 100 & 1 & $256\times256$, 8 MB + 1 MB L2 & 4-bit weights & 102.4 & 44.8 & 5.3\\
+& & 8 & $64\times64$, 2 MB & 4-bit weights & 102.4 & 8.5 & 2.5\\
+$\pi_{0.5}$ & 100 & 8 & $64\times64$, 16 MB (System 2) & 4-bit weights & 102.4 & 26.4 & 4.4\\
+& & & $128\times128$, 4 MB (System 1) & & & &\\
+\midrule
+RoboDual & 67 & 16 & $128\times128$, 4 MB & 4-bit weights & 102.4 & 16.4 & 2.6\\
+\bottomrule
+\end{tabular}
+\caption{Some of the chips of \cref{fig:sm-map}. The power includes the DRAM.}
+\label{tab:sm-chips}
+\end{table}
+
+The area goes to different pieces in small and large chips (\cref{fig:sm-split}). Between 32 and 256 rows the array grows 64 times, while the DRAM interface can grow only 8 times, up to the limit of 102.4~GB/s. For GR00T at 100~ms with $k=8$, more than half of the chip is DRAM interface.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small, x=0.085cm, y=0.43cm]
+  \foreach \y/\n/\a/\l/\m/\d/\c/\t in {
+    0.0/{SmolVLA, 500 ms, $k=1$}/42.8/13.4/18.8/25.1/0.0/4.8,
+    -1.0/{$k=8$}/27.2/17.0/23.9/31.9/0.0/1.9,
+    -2.4/{GR00T, 267 ms, $k=1$}/33.3/13.0/14.6/39.0/0.0/6.1,
+    -3.4/{$k=8$}/41.4/16.2/18.2/24.3/0.0/4.9,
+    -4.7/{$\pi_{0.5}$, 500 ms, $k=1$}/51.0/8.0/11.2/29.9/0.0/16.1,
+    -5.7/{$k=8$}/13.9/8.7/12.2/65.2/0.0/3.7,
+    -7.0/{SmolVLA, 100 ms, $k=1$}/73.9/7.2/8.1/10.8/0.0/44.4,
+    -8.0/{$k=8$}/33.3/13.0/14.6/39.0/0.0/6.1,
+    -9.4/{GR00T, 100 ms, $k=1$}/73.1/7.1/8.0/10.7/1.0/44.8,
+    -10.4/{$k=8$}/24.0/9.4/10.5/56.2/0.0/8.5,
+    -11.7/{$\pi_{0.5}$, 100 ms, $k=8$}/38.7/9.1/34.0/18.2/0.0/26.4,
+    -13.1/{RoboDual, 67 ms, $k=16$}/50.0/9.8/11.0/29.3/0.0/16.4} {
+    \node[anchor=east] at (-1.5,\y) {\n};
+    \fill[cblue] (0,\y-0.36) rectangle (\a,\y+0.36);
+    \fill[cblue!35] (\a,\y-0.36) rectangle (\a+\l,\y+0.36);
+    \fill[gray!50] (\a+\l,\y-0.36) rectangle (\a+\l+\m,\y+0.36);
+    \fill[corange] (\a+\l+\m,\y-0.36) rectangle (\a+\l+\m+\d,\y+0.36);
+    \fill[black!78] (\a+\l+\m+\d,\y-0.36) rectangle (\a+\l+\m+\d+\c,\y+0.36);
+    \node[anchor=east] at (113,\y) {\t};}
+  \draw[gray] (0,-13.7)--(100,-13.7);
+  \foreach \x in {0,25,50,75,100} {\draw[gray] (\x,-13.7)--(\x,-13.90); \node[anchor=north, font=\footnotesize] at (\x,-13.8) {\x};}
+  \node[anchor=north] at (50,-14.60) {share of the chip area (\%)};
+  \begin{scope}[font=\footnotesize]
+  \foreach \x/\c/\t in {-17/cblue/array, -4/cblue!35/{lanes and converters}, 35/gray!50/scratchpad, 59/corange/DRAM interface, 92/black!78/L2} {
+    \fill[\c] (\x,0.95) rectangle +(2.5,0.4); \node[anchor=west] at (\x+2.5,1.15) {\t};}
+  \node[anchor=east] at (113,1.15) {mm$^2$};
+  \end{scope}
+\end{tikzpicture}
+\caption{Where the area goes in the chips of \cref{tab:sm-chips}. In the small chips the DRAM interface takes up to two thirds of the area, and in the $256\times256$ ones the array takes almost three quarters.}
+\label{fig:sm-split}
+\end{figure}
+
+The saving stops when System~1 decides the size. For GR00T at 100~ms, one run of System~1 takes 78~ms on the chip of $k=8$. A larger $k$ frees more time for System~2, but the engine and the bandwidth cannot shrink, and the area stays at 8.5~mm$^2$ up to $k=32$.
+
+RoboDual and TIC-VLA are the only two models trained to use an old result of System~2, and neither fits with the $k$ of its training. RoboDual would fit with $k=8$ if we allowed 204.8~GB/s, on a chip of 22.5~mm$^2$. TIC-VLA would need 409.6~GB/s with $k=20$, because it writes 200~tokens and reads all its weights again for each of them. Even with 130~tokens it would need 204.8~GB/s.
+
+\subsection{One engine or two}
+
+The project started from the idea that two different workloads may need two different NPUs. In most cases they do not. One engine is smaller in 28 of the 37~cases where both solutions exist, and the chip with two engines is a median 1.15 times as large. The second engine adds an array and a scratchpad, while a single engine can use for System~2 the time that System~1 leaves free.
+
+Two engines are smaller mostly with the short limits. An example is $\pi_{0.5}$ at 100~ms with $k=32$. On a $64\times64$ engine System~1 takes 85~ms, and leaves 15~ms free in each period. System~2 needs 17. A single engine must then grow to $128\times128$, for a chip of 16.4~mm$^2$. Adding a $32\times32$ engine only for System~2 gives 9.8~mm$^2$.
+
+\subsection{Why a small delay can make the chip much larger}
+
+The area does not grow smoothly with the work. \Cref{fig:sm-steps} shows it for the hardest case of GR00T, 100~ms with $k=1$. It adds the assumptions of the previous sections one at a time.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small, x=0.183cm, y=0.62cm]
+  \foreach \y/\n/\a/\s/\d/\l/\t in {
+    0/{free 8-bit numbers}/3.25/1.8/9.6/0/14.6,
+    -1/{+ formats with evidence}/9.79/1.8/4.8/0/16.4,
+    -2/{+ memory costs of \cref{sec:memory}}/9.79/1.8/9.6/0/21.2,
+    -3/{+ limit of 102.4 GB/s}/35.97/3.6/4.8/0.45/44.8} {
+    \node[anchor=east] at (-0.6,\y) {\n};
+    \fill[cblue] (0,\y-0.33) rectangle (\a,\y+0.33);
+    \fill[cblue!35] (\a,\y-0.33) rectangle (\a+\s,\y+0.33);
+    \fill[corange] (\a+\s,\y-0.33) rectangle (\a+\s+\d,\y+0.33);
+    \fill[black!75] (\a+\s+\d,\y-0.33) rectangle (\a+\s+\d+\l,\y+0.33);
+    \node[anchor=west] at (\a+\s+\d+\l+0.3,\y) {\t};}
+  \draw[gray] (0,-3.55)--(46,-3.55);
+  \foreach \x in {0,10,20,30,40} {\draw[gray] (\x,-3.55)--(\x,-3.67); \node[anchor=north, font=\footnotesize] at (\x,-3.65) {\x};}
+  \node[anchor=north] at (23,-4.2) {chip area (mm$^2$)};
+  \begin{scope}[font=\footnotesize]
+  \foreach \x/\y/\c/\t in {27/0.15/cblue/array and vector unit, 27/-0.4/cblue!35/scratchpad, 27/-0.95/corange/DRAM interface, 27/-1.5/black!75/{L2, 1 MB}} {
+    \fill[\c] (\x,\y-0.15) rectangle +(1.1,0.3); \node[anchor=west] at (\x+1.2,\y) {\t};}
+  \end{scope}
+\end{tikzpicture}
+\caption{Smallest chip for GR00T at 100~ms and $k=1$, adding one change at a time. The first three rows have no limit on the bandwidth and use a $128\times128$ array. The last one needs $256\times256$.}
+\label{fig:sm-steps}
+\end{figure}
+
+The number formats cost little here. The array becomes three times larger, but 4-bit weights need half the bandwidth. The memory costs then add 12~ms: a $128\times128$ array with 102.4~GB/s takes 109~ms instead of 97, and is 9\% too slow.
+
+The search has no chip that is only slightly larger. The next bandwidth is twice as high, and the next array has four times the multipliers. Without a limit it doubles the bandwidth, and with the limit it must take the larger array. If the NPU could load the first block of the next operation in advance, the time would be 98.6~ms and 16.4~mm$^2$ would be enough. In a real project, improving the compiler would be worth more than quadrupling the array.
+
+\subsection{What would change the result}
+\label{sec:sensitivity}
+
+\begin{table}[tb]
+\centering
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+If & Chips that still exist & Effect on the area\\
+\midrule
+no limit on bandwidth and L2 & 79, and 27 new ones & the same in 69, smaller in 10\\
+at most 51.2 GB/s & 59 of 79 & the same in 43, larger in 16\\
+all times 10\% longer & 76 of 79 & the same in 51, larger in 25\\
+any number format is accurate enough & 79 of 79 & 0.78 times\\
+\midrule
+clock of at most 0.75 GHz (\emph{est.}) & 39 of 42 with one engine & 1.36 times\\
+DRAM interface 2.2 times larger (\emph{est.}) & 42 of 42 with one engine & 1.49 times\\
+\bottomrule
+\end{tabular}
+\caption{How the 79 chips change when one assumption changes. The factors in the last column are medians. For the last two rows we repeated only the search with one engine.}
+\label{tab:sm-sens}
+\end{table}
+
+\Cref{tab:sm-sens} repeats the search with other assumptions. If all times were 10\% longer, 51 of the 79 chips would stay the same and 3 would be lost. The lost ones all have the limit of 100~ms: GR00T with $k=1$, and $\pi_{0.5}$ with $k=8$.
+
+The search minimises the area. If it minimised the power, the chips would use a median 17\% less power and take 64\% more area. A larger array can run at a lower clock, and an L2 replaces some of the reads from DRAM, which cost much more energy. For this reason 34 of these 79 chips have an L2. This last search used all the number formats, including static 8-bit.
+
+\subsection{A comparison with a dedicated accelerator}
+
+The closest work we know is the accelerator of Geens et al.~\cite{geens2026rising}. It is built for the action expert of GR00T~N1.6 and stores its weights in 2 to 4~bits, with more bits in the last steps. With 136.5~GB/s it computes a chunk in 8~ms, at the same success rate in simulation. On our smallest chip for GR00T at 100~ms with $k=8$, the action expert of N1.7 takes 78~ms.
+
+The two results answer different questions. They look for a fast action expert, able to follow 50~actions per second one by one. We look for the smallest chip that runs the whole model ten times per second. Their weights are also smaller than any format we tried.
+
+Their area shows a weak point of ours. In both works the DRAM interface takes a large part of the chip: 76\% in theirs, a median 39\% in ours. They estimated it from a photo of a commercial chip and obtained 14.4~mm$^2$ for 136.5~GB/s, which is 2.2 times what we assume for the same bandwidth. With their value our chips would be about one and a half times as large, but 36 of the 42 chips with one engine would keep the same array, memory and bandwidth.
+
+\subsection{How far to trust it}
+
+The comparisons between chips are more reliable than the single areas. The areas come from published constants, and \cref{tab:sm-sens} shows that one of them alone can change the total by half.
+
+The clock is another uncertain value. The search goes up to 1.5~GHz, and 63 of the 79 chips use more than 0.8~GHz for at least one system. A small array that we synthesised ourselves reaches about 0.8.
+
+The smallest chips are also the ones where the cost model is least accurate. On a $32\times32$ array it is 15\% too fast for SmolVLA, and 49 of the 79 chips have an array of this size. On single language layers of $\pi_{0.5}$ and RoboDual it is 21\% to 24\% too fast. We did not repeat the final chips in PyTorchSim, because it does not run the number formats they use.
+
+Finally, a chip is counted as good when it is fast enough. We did not test whether the robot still completes its tasks when SmolVLA, GR00T or $\pi_{0.5}$ run with $k$ above 1.

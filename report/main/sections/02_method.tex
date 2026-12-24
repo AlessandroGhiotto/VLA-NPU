@@ -1,13 +1,288 @@
 % !TEX root = ../main.tex
+% SOURCES (paths from the repo root; recomputed on 2026-12-24)
+% Simulated NPU, mapping, rewritten stages: PyTorchSim (container), src/p1_profiling, internal/p1_profiling.md. Error below 1e-5
+%   and 0.2 %: internal/progress.md 6, 7; results/<config>/torchsim_e2e/e2e_summary.csv against results/sweep_summary.csv.
+% Core: PyTorchSim paper, figure of the NPU core (figures/papers/6.2-pytorchsim-npu-core.jpg): lanes = VFU + VRF + spad, array fed from the VRF.
+% Fig. SCALE-Sim: gemm_alignment.csv, untiled_over_total (whole operation) and dbws_over_array_busy (array only).
+% 128 of 1,024 tokens, eight reads: src/common/mapping.py heuristic_tile(1024,3072,768,64,64KB).
+% 3.8 / 1.16 / less than 1 % / 1.24: results/p2_alignment/gemm_alignment.csv (untiled_over_total, dbws_over_array_busy).
+% Cycles per fold, 64x64: serial 2R + C + M - 2 = 240 (M = 50) and 1,214 (M = 1,024); overlapped max(M, R) = 64 and 1,024.
+% Other dataflows: results/p2_alignment/dataflow_systems.csv, five models x 3 NPUs x 2 systems (TIC-VLA variant left out):
+%   ws_serial_ms_vs_ws max 1.28; os_db_ms / is_db_ms max 1.011; os_ms max 1.574; is_ms max 1.121.
+% Cost model: src/p2_dse/cost_model.py; configs/p2/cost_params.json (eta 0.80, eta_vec 0.66, lat 2,312 cycles).
+% Fig. validation: results/p2_alignment/spot_layers.csv (class = total, 80 runs: median 8.3 %, 72 within 20 %) and
+%   chunk_validation.csv (chunk_ms_model / chunk_ms_sim; +4.3 -4.1 -3.9 +1.9 -15.8 % on the five runs not fitted).
+%   Stage errors: stage_validation.csv, mean 9 %, max 35 % (connector). RoboDual writing 0.754; pi0.7 expert 0.674 = the run with
+%   an element-by-element store (progress.md 13); robodual_dit 1.424 (0.2 M cycles).
+% SmolVLA's NPU of the first search simulated: 558 against 499 ms: results/p2_alignment/validate_all.csv, p2d_smolvla_s1/s2.
+% Area and energy constants: configs/p2/energy.json. Example: 1,024 x 0.0005 + 32 x 0.01 + 0.45 + 0.6 = 1.88 mm2 (SmolVLA, k = 8).
+% Area constants x2 and /2: search repeated on 2026-12-24 (part 2 formats), brief 2: SmolVLA 2.1-3.5 instead of 2.6; one or two NPUs
+%   changes at most at 4 of 34 points.
+
 \section{How we simulate an NPU and search for the smallest one}
 \label{sec:method}
-\begin{plan}
-\textbf{Plan, about 4.5 pages.} What do we simulate, and why can we trust it?
-\begin{itemize}
-  \item The simulated NPU: array, vector unit, scratchpad and DRAM, and how a large matrix is cut into blocks.
-  \item What each tool covers: PyTorchSim, SCALE-Sim and our cost model. Why SCALE-Sim needed up to 3.8 times the cycles of PyTorchSim, and how we made them agree.
-  \item Why the weights stay in the array, compared with keeping the inputs or the outputs there.
-  \item The cost model: time, area and power, and its errors against PyTorchSim.
-\end{itemize}
-\textbf{Figures:} the NPU with its data paths; estimated against simulated time.
-\end{plan}
+
+We use three tools. PyTorchSim simulates a whole model on an NPU, SCALE-Sim checks the array, and our cost model makes the search possible. This section describes the NPU, what each tool covers and how far their results agree.
+
+\subsection{The simulated NPU}
+
+All the NPUs of this report have the structure of \cref{fig:method-npu}. The array computes matrix products: it has $N\times N$ multipliers, and each one keeps a weight while the tokens pass through. The vector unit computes everything else, for example softmax, normalisations and activation functions. It has $N$ lanes. Each lane has an arithmetic unit that does one operation per cycle on one number, a few registers, and a slice of the \emph{scratchpad}, the on-chip memory. In PyTorchSim the three grow together: a $64\times64$ array comes with 64 lanes and 64 slices.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small, x=0.97cm, >={Stealth[length=2mm]},
+  m/.style={draw=gray, thick, fill=gray!15, align=center},
+  u/.style={draw=cblue, thick, fill=cblue!12, align=center},
+  r/.style={draw=black!70, thick, fill=white, align=center}]
+  % DRAM
+  \node[m, rounded corners=2pt, minimum width=1.9cm, minimum height=4.6cm] (d) at (0,0) {DRAM\\[3pt]\footnotesize weights,\\\footnotesize inputs and\\\footnotesize results of\\\footnotesize every\\\footnotesize operation};
+  \draw[gray, rounded corners=3pt] (1.65,-2.65) rectangle (15.3,2.95);
+  \node[gray, anchor=north east] at (15.2,2.9) {NPU};
+  % lanes
+  \node[m, minimum width=5.9cm, minimum height=0.6cm] (dma) at (5.0,-2.15) {DRAM interface};
+  \draw[<->, corange, very thick] (d.east |- dma)--(dma.west);
+  \node[anchor=south] at (5.0,2.4) {\textbf{vector unit}: $N$ lanes};
+  \foreach \x/\n/\k in {2.95/0/a,4.75/1/b,7.05/$N{-}1$/c} {
+    \draw[gray, densely dashed, rounded corners=2pt] (\x-0.85,-1.6) rectangle (\x+0.85,2.4);
+    \node[font=\footnotesize] at (\x,2.15) {lane \n};
+    \node[u, minimum width=1.45cm, minimum height=0.75cm, font=\footnotesize] (f\k) at (\x,1.5) {arithmetic};
+    \node[r, minimum width=1.45cm, minimum height=0.6cm, font=\footnotesize] (g\k) at (\x,0.4) {registers};
+    \node[m, minimum width=1.45cm, minimum height=0.95cm, font=\footnotesize] (s\k) at (\x,-0.9) {slice of\\scratchpad};
+    \draw[<->] (f\k)--(g\k); \draw[<->] (g\k)--(s\k); \draw[<->, corange, very thick] (s\k)--(s\k |- dma.north);}
+  \node at (5.9,0.4) {\dots}; \node at (5.9,-0.9) {\dots}; \node at (5.9,1.5) {\dots};
+  % array
+  \foreach \i in {0,...,5} \foreach \j in {0,...,5} \draw[cblue, fill=cblue!15] (11.9+0.44*\i,-0.92+0.44*\j) rectangle +(0.36,0.36);
+  \draw[cblue, thick, rounded corners=2pt] (11.75,-1.07) rectangle (14.65,1.73);
+  \node[anchor=south] at (13.2,1.75) {\textbf{array}: $N\times N$ multipliers};
+  \node[anchor=north, font=\footnotesize] at (13.2,-1.1) {matrix products only};
+  \draw[->, thick] (8.0,1.0)--(11.7,1.0) node[midway, above, font=\footnotesize] {weights};
+  \draw[->, thick] (8.0,0.4)--(11.7,0.4) node[midway, above, font=\footnotesize] {inputs};
+  \draw[<-, thick] (8.0,-0.2)--(11.7,-0.2) node[midway, above, font=\footnotesize] {results};
+  \draw[thick] (8.0,-0.45)--(8.0,1.25); \draw[thick] (7.8,0.4)--(8.0,0.4);
+  \node[font=\footnotesize, anchor=north, align=center] at (9.85,-0.45) {to and from the registers\\of all the lanes};
+\end{tikzpicture}
+\caption{The simulated NPU, redrawn from the PyTorchSim paper~\cite{pytorchsim}. The array and the arithmetic units of the lanes are not connected to each other: both take their data from the registers, and the registers from the scratchpad. Everything enters and leaves the chip through the DRAM interface (orange).}
+\label{fig:method-npu}
+\end{figure}
+
+\Cref{fig:method-steps} follows a matrix product and the softmax after it, as in the attention of the action expert. The result of the array goes back to the scratchpad through the registers, and from there to DRAM. The softmax is a separate operation: it loads the same numbers again, computes them on the lanes and stores its own result. Only in the attention of the vision encoder does PyTorchSim join the product and the softmax into one operation. Two copies of each block fit in the scratchpad, so the next block is loaded while the current one is used.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small, x=0.86cm, y=0.72cm, >={Stealth[length=2mm]}]
+  \node[anchor=east] at (-0.2,0) {DRAM interface};
+  \node[anchor=east] at (-0.2,-1) {array};
+  \node[anchor=east] at (-0.2,-2) {arithmetic of the lanes};
+  \foreach \y in {0,-1,-2} \draw[gray!50] (0,\y)--(14.1,\y);
+  % product
+  \foreach \x/\w/\n in {0/1.5/{load 1},1.55/1.5/{load 2},3.1/1.15/{store 1},4.65/1.15/{store 2}} {\fill[corange!65] (\x,-0.34) rectangle +(\w,0.68); \node[font=\footnotesize] at (\x+\w/2,0) {\n};}
+  \foreach \x/\n in {1.55/{block 1},3.1/{block 2}} {\fill[cblue] (\x,-1.34) rectangle +(1.5,0.68); \node[white, font=\footnotesize] at (\x+0.75,-1) {\n};}
+  % softmax
+  \foreach \x/\w/\n in {7.0/1.5/{load 1},8.55/1.5/{load 2},10.1/1.15/{store 1},11.65/1.15/{store 2}} {\fill[corange!65] (\x,-0.34) rectangle +(\w,0.68); \node[font=\footnotesize] at (\x+\w/2,0) {\n};}
+  \foreach \x/\n in {8.55/{block 1},10.1/{block 2}} {\fill[cblue!45] (\x,-2.34) rectangle +(1.5,0.68); \node[font=\footnotesize] at (\x+0.75,-2) {\n};}
+  \draw[decorate, decoration={brace, amplitude=4pt}] (0,0.6)--(5.8,0.6) node[midway, above, yshift=4pt] {operation 1: matrix product};
+  \draw[decorate, decoration={brace, amplitude=4pt}] (7.0,0.6)--(12.8,0.6) node[midway, above, yshift=4pt] {operation 2: softmax};
+  \draw[->, densely dashed, thick] (5.85,-0.1) .. controls (6.1,-0.7) and (6.7,-0.7) .. (6.95,-0.1);
+  \node[font=\footnotesize, align=center, anchor=north, fill=white, inner sep=1pt] at (6.4,-0.72) {same numbers,\\through DRAM};
+  \draw[->, gray] (0,-2.75)--(14.1,-2.75) node[midway, below, font=\footnotesize, black] {time};
+\end{tikzpicture}
+\caption{A matrix product followed by a softmax on the simulated NPU, each cut into two blocks (not to scale). The result of the first operation is written to DRAM and read back by the second.}
+\label{fig:method-steps}
+\end{figure}
+
+A large matrix does not fit in the scratchpad. The compiler therefore cuts each product into \emph{blocks}, which are loaded, used and replaced one after the other. The size of the blocks decides how often the same data is read from DRAM (\cref{fig:method-blocks}). For example, the images of SmolVLA give 1,024 tokens each. On the $64\times64$ NPU, PyTorchSim processes 128 of them at a time in the largest layers of the vision encoder. After each group of 128 tokens the next weights have replaced the first ones, so all the weights are read eight times.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small, >={Stealth[length=2mm]}]
+  % inputs
+  \fill[cblue!35] (0,1.5) rectangle (1.1,2.0);
+  \draw[thick] (0,0) rectangle (1.1,2.0);
+  \foreach \y in {0.5,1.0,1.5} \draw[gray] (0,\y)--(1.1,\y);
+  \node[font=\footnotesize] at (0.55,1.75) {group 1};
+  \node[font=\footnotesize] at (0.55,1.25) {group 2};
+  \node[font=\footnotesize] at (0.55,0.75) {group 3};
+  \node[font=\footnotesize] at (0.55,0.25) {group 4};
+  \node[rotate=90] at (-0.3,1.0) {tokens};
+  \node at (0.55,2.3) {inputs};
+  \node at (1.55,1.0) {$\times$};
+  % weights
+  \fill[corange!30] (2.0,0.45) rectangle (2.7,1.55);
+  \draw[thick] (2.0,0.45) rectangle (4.8,1.55);
+  \foreach \x in {2.7,3.4,4.1} \draw[gray] (\x,0.45)--(\x,1.55);
+  \foreach \x/\n in {2.35/A,3.05/B,3.75/C,4.45/D} \node at (\x,1.0) {\n};
+  \node at (3.4,2.3) {weights};
+  % order
+  \begin{scope}[xshift=6.6cm]
+  \node[anchor=west] at (-0.6,2.3) {what the NPU reads from DRAM, in order};
+  \foreach \g in {1,...,4} {
+    \begin{scope}[xshift=\g*1.95cm-1.95cm]
+    \fill[cblue!35] (0,1.15) rectangle (1.75,1.6); \draw (0,1.15) rectangle (1.75,1.6);
+    \node[font=\footnotesize] at (0.875,1.37) {group \g};
+    \foreach \i/\n in {0/A,1/B,2/C,3/D} {
+      \fill[corange!30] (0.4375*\i,0.55) rectangle +(0.4375,0.45); \draw (0.4375*\i,0.55) rectangle +(0.4375,0.45);
+      \node[font=\footnotesize] at (0.4375*\i+0.219,0.775) {\n};}
+    \end{scope}}
+  \draw[->] (0,0.25)--(7.6,0.25) node[midway, below, font=\footnotesize] {time};
+  \end{scope}
+\end{tikzpicture}
+\caption{A matrix product cut into blocks. The scratchpad holds one group of tokens and one block of weights at a time. With four groups of tokens, each block of weights (A to D) is read four times. Larger groups mean fewer reads, but they leave less space for the weights and the results.}
+\label{fig:method-blocks}
+\end{figure}
+
+We use two rules to choose the blocks. The \emph{default rule} is the one of PyTorchSim, which comes from Gemmini~\cite{genc2021gemmini} and fills the scratchpad as much as possible. \emph{Our rule} tries all the block sizes that fit and takes the one that moves the least data.
+
+\subsection{PyTorchSim: a whole model on one NPU}
+
+PyTorchSim~\cite{pytorchsim} takes a PyTorch model and returns the time of each of its operations on a simulated NPU (\cref{fig:method-flow}). Its compiler joins neighbouring small operations, cuts each operation into blocks and writes the machine code. A detailed processor simulator, gem5, measures once how many cycles the calculation of a block takes. The second part, TOGSim, then runs all the blocks in order: loads, calculations and stores, with their dependencies. The DRAM is simulated request by request by Ramulator~\cite{luo2023ramulator2}. We can also see what each unit of the NPU did in every cycle.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small, >={Stealth[length=2mm]},
+  b/.style={draw=cblue, thick, fill=cblue!10, rounded corners=2pt, align=center, minimum height=1.45cm},
+  g/.style={draw=gray, thick, fill=gray!12, rounded corners=2pt, align=center, minimum height=1.0cm}]
+  \node[align=center] (m) at (0,0) {PyTorch\\model};
+  \node[b, text width=2.9cm] (c) at (3.0,0) {\textbf{compiler}\\\footnotesize cuts into blocks, writes the code};
+  \node[b, text width=3.1cm] (t) at (8.6,0) {\textbf{TOGSim}\\\footnotesize runs loads, calculations and stores};
+  \node[align=center] (o) at (13.3,0) {time and DRAM\\traffic of each\\operation};
+  \node[g, text width=2.8cm] (ge) at (5.8,-2.0) {\textbf{gem5}\\\footnotesize cycles of one block};
+  \node[g, text width=2.8cm] (ra) at (10.0,-2.0) {\textbf{Ramulator}\\\footnotesize each DRAM request};
+  \node[align=center, font=\footnotesize] (cfg) at (5.8,1.45) {array, scratchpad,\\bandwidth, clock};
+  \draw[->] (m)--(c); \draw[->] (c)--(t) node[midway, above, font=\footnotesize] {list of blocks}; \draw[->] (t)--(o);
+  \draw[->] (c.south) |- (ge.west) node[pos=0.25, left, font=\footnotesize] {code};
+  \draw[->] (ge.north) .. controls +(0,0.45) and +(-0.9,-0.5) .. ([xshift=-0.9cm]t.south);
+  \draw[<->] ([xshift=0.6cm]t.south) -- ([xshift=-0.8cm]ra.north);
+  \draw[->, gray] (cfg.west) -| (c.north); \draw[->, gray] (cfg.east) -| (t.north);
+\end{tikzpicture}
+\caption{How PyTorchSim works. Only the DRAM is simulated in every detail. The calculation of a block always takes the same time, so it is measured once and reused.}
+\label{fig:method-flow}
+\end{figure}
+
+The original code of SmolVLA cannot be compiled in one piece, because some of its sizes are only known while it runs. We rewrote each part with fixed sizes and loaded the released weights. The new version gives the same results as the original, with a relative error below $10^{-5}$. We simulated each part alone and added up the times. On three NPUs we also ran a whole inference in one go, and its time matches the sum within 0.2\%.
+
+PyTorchSim has three limits that matter for this report. It works only in 32-bit floating point for our models, because the 16-bit version fails on the layers with a normalisation. It cannot keep a result on chip between two operations: every result is written to DRAM and read back. And one inference on one NPU takes hours to simulate.
+
+\subsection{SCALE-Sim: a check of the array}
+
+SCALE-Sim~\cite{samajdar2020scalesim,scalesimv3} simulates only matrix products on the array. We compared the two tools on six products of SmolVLA, on a $64\times64$ array. On the large products of the vision encoder they agree within 16\%. On those of the action expert, SCALE-Sim needs up to 3.8 times the cycles of PyTorchSim.
+
+The difference comes from how the weights enter the array (\cref{fig:method-overlap}). SCALE-Sim loads 64 rows of weights, then passes the tokens, then waits until the last result is out, and only then loads the next weights. PyTorchSim loads the next weights while the current ones are in use, which needs a second register in each multiplier. With 1,024 tokens the loading is a small part of the time. With the 50 tokens of the action expert it is most of it.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small, x=0.0218cm, y=0.62cm]
+  % serial, 50 tokens: 64 load, 50 tokens, 126 empty
+  \node[anchor=east] at (-8,0) {one after the other};
+  \foreach \s in {0,240} {
+    \fill[corange!60] (\s,-0.35) rectangle (\s+64,0.35);
+    \fill[cblue] (\s+64,-0.35) rectangle (\s+114,0.35);
+    \fill[gray!35] (\s+114,-0.35) rectangle (\s+240,0.35);
+    \draw (\s,-0.35) rectangle (\s+240,0.35);}
+  % overlapped
+  \node[anchor=east] at (-8,-1.75) {next weights loaded};
+  \node[anchor=east] at (-8,-2.3) {during the calculation};
+  \foreach \s in {0,64,128,192,256,320,384} {
+    \fill[corange!60] (\s,-1.95) rectangle (\s+64,-1.4); \draw (\s,-1.95) rectangle (\s+64,-1.4);}
+  \foreach \s in {64,128,192,256,320,384} {
+    \fill[cblue] (\s,-2.6) rectangle (\s+50,-2.05); \fill[gray!35] (\s+50,-2.6) rectangle (\s+64,-2.05); \draw (\s,-2.6) rectangle (\s+64,-2.05);}
+  \draw[->, gray] (0,-3.0)--(490,-3.0);
+  \foreach \x in {0,64,240,480} {\draw[gray] (\x,-3.0)--(\x,-3.12); \node[anchor=north, font=\footnotesize] at (\x,-3.1) {\x};}
+  \node[anchor=north] at (245,-3.65) {cycles of a $64\times64$ array};
+  \begin{scope}[font=\footnotesize]
+  \fill[corange!60] (0,0.85) rectangle +(16,0.35); \node[anchor=west] at (18,1.02) {load 64 rows of weights};
+  \fill[cblue] (190,0.85) rectangle +(16,0.35); \node[anchor=west] at (208,1.02) {50 tokens enter};
+  \fill[gray!35] (330,0.85) rectangle +(16,0.35); \node[anchor=west] at (348,1.02) {no token enters};
+  \end{scope}
+\end{tikzpicture}
+\caption{The first steps of a product with 50 tokens. If loading and calculation alternate, a new set of weights is used every 240 cycles. If they overlap, it is every 64 cycles, 3.8 times as often. With 1,024 tokens the two cases take 1,214 and 1,024 cycles, only 1.2 times.}
+\label{fig:method-overlap}
+\end{figure}
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small]
+\begin{axis}[ybar, width=14.2cm, height=5.0cm, bar width=15pt, ymin=0, ymax=4.3, xmin=0.45, xmax=6.55, axis lines=left, axis line style={gray},
+  xtick={1,...,6}, xticklabels={{attention\\1,024 tokens},{MLP\\1,024 tokens},{MLP\\241 tokens},{MLP, first\\50 tokens},{MLP, second\\50 tokens},{attention\\241 tokens}}, x tick label style={align=center, font=\footnotesize}, xtick style={draw=none},
+  ylabel={SCALE-Sim / PyTorchSim}, ytick={0,1,2,3,4}, tick label style={font=\footnotesize}, label style={font=\small},
+  nodes near coords={\pgfmathprintnumber[fixed,fixed zerofill,precision=2]{\pgfplotspointmeta}}, every node near coord/.append style={font=\scriptsize, black},
+  legend style={draw=none, font=\footnotesize, at={(0.5,1.05)}, anchor=south, legend columns=2, /tikz/every even column/.append style={column sep=12pt}},
+  legend image code/.code={\fill[#1] (0cm,-0.08cm) rectangle (0.25cm,0.12cm);}]
+  \addplot[fill=corange!60, draw=none] coordinates {(1,1.139)(2,1.161)(3,1.586)(4,3.773)(5,2.897)(6,1.280)};
+  \addplot[fill=cblue, draw=none] coordinates {(1,0.996)(2,0.996)(3,0.995)(4,1.243)(5,1.218)(6,1.000)};
+  \legend{SCALE-Sim as released, same blocks and overlapped loading}
+  \draw[gray, densely dashed] (axis cs:0.45,1)--(axis cs:6.55,1);
+\end{axis}
+\end{tikzpicture}
+\caption{Cycles of SCALE-Sim compared with PyTorchSim on six matrix products of SmolVLA, on a $64\times64$ array. The first two come from the vision encoder, the third from the language model, the others from the action expert. After the two corrections the tools agree, except for the products with 50 tokens.}
+\label{fig:method-scalesim}
+\end{figure}
+
+We gave both tools the same blocks and changed SCALE-Sim to load the next weights during the calculation (\cref{fig:method-scalesim}). The cycles of the array now differ by less than 1\% on the four products with 241 tokens or more. With 50 tokens SCALE-Sim still needs up to 1.24 times the cycles of PyTorchSim, and here SCALE-Sim is right: PyTorchSim loads 64 rows of weights in 50 cycles, which a real array cannot do. Our cost model uses the count of SCALE-Sim.
+
+\subsection{Why the weights stay in the array}
+
+An array can also keep the inputs or the partial results in the multipliers, and move the other two. We compared the three options on the five models and three sizes of NPU. When all of them load the next data during the calculation, their times differ by about 1\% at most. The moment in which data is loaded matters more. An array that keeps the weights but loads them between two calculations is up to 28\% slower on one of the two systems of a model. Without the overlap, an array that keeps the results is up to 57\% slower, and one that keeps the inputs up to 12\%. We therefore keep the weights in the array, as in PyTorchSim, with the overlap.
+
+\subsection{Our cost model: time, area and power}
+\label{sec:costmodel}
+
+The search needs the time of millions of combinations of NPU and model, so we estimate it with a formula. We first record every operation of a model from its released code, with its sizes but without the weights. For each operation the cost model then computes two times:
+\begin{equation}
+  T_\text{operation} = \max\left(T_\text{calculation},\ \frac{\text{bytes moved}}{\eta \cdot \text{DRAM bandwidth}}\right) + T_\text{start}.
+  \label{eq:cost}
+\end{equation}
+$T_\text{calculation}$ is the time of the array or of the vector unit. The bytes moved follow from the size of the blocks. The two overlap, so the operation takes the longer one. $\eta$ is the part of the bandwidth that is really used, and $T_\text{start}$ is a fixed time to start each operation. The time of a model is the sum over its operations. \Cref{sec:memory} adds three further costs of the memory.
+
+The formula has six parameters, which we fitted on two PyTorchSim runs of SmolVLA. The most important are $\eta$, which is 80\% for matrix products and 66\% for the vector unit, and $T_\text{start}$, about 2,300 cycles. The other three describe the speed of the vector unit and of the attention.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=14.2cm, height=6.0cm, xmode=log, xmin=0.15, xmax=4500, ymin=0.6, ymax=1.5,
+  axis lines=left, axis line style={gray}, clip=false, xlabel={time in PyTorchSim (million cycles)}, ylabel={our time / PyTorchSim},
+  xtick={0.1,1,10,100,1000}, xticklabels={0.1,1,10,100,{1,000}}, ytick={0.6,0.8,1,1.2,1.4}, label style={font=\small}, tick label style={font=\footnotesize}, minor tick style={draw=none},
+  every node/.style={font=\footnotesize}]
+  \fill[gray!14] (axis cs:0.15,0.8) rectangle (axis cs:4000,1.2);
+  \draw[gray] (axis cs:0.15,1)--(axis cs:4000,1);
+  \addplot[only marks, mark=*, mark size=1.5pt, cblue, fill opacity=0.65, draw opacity=0] coordinates {(8.16,0.997)(4.95,1.126)(4.92,0.971)(4.7,1.023)(41.4,1.047)(103,0.969)(7.51,1.056)(3.47,0.900)(8.89,1.035)(2.72,0.914)(5.76,1.059)(3.02,0.993)(9.77,0.674)(4.73,1.079)(31.2,1.127)(16.8,1.117)(4.41,0.944)(49.3,0.943)(15.6,0.933)(27.9,0.968)(48.7,1.121)(0.205,1.424)(47.4,1.019)(27.5,0.754)(53.5,0.970)(2.16,1.049)(19.2,1.128)(2.87,1.023)(1.23,1.079)(3.21,0.924)(0.463,0.807)(1.49,0.914)(3.3,1.015)(2.06,1.073)(0.768,1.173)(2.82,1.055)(0.837,0.800)(1.22,1.025)(1.2,1.054)(4.68,1.089)(1.22,0.742)(18.7,1.074)(5.75,0.908)(1.78,1.116)(0.628,1.280)(2.03,0.979)(1.14,1.081)(1.2,1.035)(4.7,1.112)(12,0.878)(1.87,1.162)(0.597,1.310)(1.69,1.204)(1.08,1.164)(1.06,1.196)(5.58,1.105)(2.27,0.934)(1.19,1.120)(3.15,0.942)(1.36,0.922)(1.44,0.875)(8.15,1.002)(29.2,0.861)(2.07,1.066)(1.29,1.027)(3.21,0.950)(2.03,0.912)(1.53,0.879)(1.57,0.861)(9.47,1.066)(3.56,0.861)(26.2,0.961)(18.3,0.954)(6.91,1.108)(2.48,1.235)(8.67,1.007)(4.28,1.150)(4.37,1.135)(23,1.161)(87.1,1.125)};
+  \addplot[only marks, mark=square*, mark size=2.4pt, corange] coordinates {(1028,0.842)(517,1.043)(2882,0.959)(2411,0.961)(577,1.019)};
+  \addplot[only marks, mark=square*, mark size=2.4pt, mark options={draw=corange, fill=white, thick}] coordinates {(689,1.016)(262,0.956)};
+  \node[anchor=west] at (axis cs:1150,0.842) {$32\times32$};
+  \node[anchor=west] at (axis cs:31,0.735) {RoboDual, writing one token};
+  \addplot[only marks, mark=*, mark size=1.8pt, cblue] coordinates {(7,1.44)}; \node[anchor=west] at (axis cs:8,1.44) {one layer of another model};
+  \addplot[only marks, mark=square*, mark size=2.4pt, corange] coordinates {(7,1.36)}; \node[anchor=west] at (axis cs:8,1.36) {a whole inference of SmolVLA};
+  \addplot[only marks, mark=square*, mark size=2.4pt, mark options={draw=corange, fill=white, thick}] coordinates {(7,1.28)}; \node[anchor=west] at (axis cs:8,1.28) {the same, used to fit the parameters};
+\end{axis}
+\end{tikzpicture}
+\caption{How far our times are from PyTorchSim. At 1 the two agree, and below 1 our model is too fast. The grey band is an error of up to 20\%.}
+\label{fig:method-validation}
+\end{figure}
+
+\Cref{fig:method-validation} compares the model with simulations that we did not use for the fit. For a whole inference of SmolVLA the error is at most 5\% on four NPUs, and 16\% on the one with a $32\times32$ array. Single parts of SmolVLA are off by 9\% on average, and by up to 35\% for a small layer that takes 1\% of the time. We also simulated 80 single layers of other models, on arrays from $32\times32$ to $256\times256$. Half of them are within 8\%, and 72 are within 20\%.
+
+The area is the sum of four pieces, with constants for a 7~nm chip (\cref{tab:method-area}). For example, the smallest NPU for SmolVLA in \cref{sec:smallest} has a $32\times32$ array in bf16 (16-bit floating point), 1~MB of scratchpad and 12.8~GB/s. Its area is $0.51 + 0.32 + 0.45 + 0.60 = 1.9$~mm$^2$. The power adds up the energy of the multiplications, of the vector operations and of the accesses to the two memories, plus a leakage that grows with the area.
+
+\begin{table}[tb]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}p{4.9cm} >{\raggedright\arraybackslash}X@{}}
+\toprule
+Piece & Area & Energy\\
+\midrule
+Array, per multiplier & 0.0015 mm$^2$ in 32-bit, 0.0005 in bf16, 0.00012 in 8-bit & 1.0, 0.35 and 0.07 pJ per multiplication and addition\\\addlinespace[2pt]
+Vector unit, per lane & 0.01 mm$^2$ & 0.8 pJ in 32-bit, 0.4 pJ in smaller formats, per operation\\\addlinespace[2pt]
+Scratchpad, per MB & 0.45 mm$^2$ & 0.25 pJ per byte\\\addlinespace[2pt]
+DRAM interface, per 12.8 GB/s & 0.6 mm$^2$ & 32 pJ per byte, DRAM chips included\\
+\bottomrule
+\end{tabularx}
+\caption{The constants of the cost model, at 1~GHz. They are orders of magnitude for a 7~nm chip that we scaled from published numbers~\cite{horowitz2014energy,jouppi2017datacenter}. A higher clock raises the voltage and so the energy on the chip.}
+\label{tab:method-area}
+\end{table}
+
+\subsection{How far to trust it}
+
+The model works well for comparisons and less well for exact sizes. The first NPU that we chose for SmolVLA shows this. The model predicted 499~ms, just inside a limit of 500, and PyTorchSim gave 558. For this reason we repeat the final search with all times 10\% longer (\cref{sec:smallest}).
+
+Two layers with a large error have a known cause. In RoboDual, PyTorchSim writes a token 1.3 times slower than we predict, because it reads the weights in an order different from the one in which they are stored. We assume that the weights of a real NPU are stored in the right order, since they never change. The smallest layer of \cref{fig:method-validation} is dominated by the time to start its operations, which we overestimate.
+
+The areas depend directly on the constants of \cref{tab:method-area}, and we did not have a chip to check them. We repeated one search with each area constant doubled and halved. The smallest NPU for SmolVLA went from 2.6~mm$^2$ to between 2.1 and 3.5, while the choice between one and two NPUs changed in at most 4 of 34~cases.

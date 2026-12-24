@@ -1,13 +1,414 @@
 % !TEX root = ../main.tex
+% SOURCES (paths from the repo root; recomputed on 2026-12-24)
+% Table of models: results/p2_workloads/workload_summary.csv: gflop, tokens, per_chunk; weights = weights_mb / 4 (recorded in fp32).
+%   Model facts: papers/3.2, 3.7, 9.1, RoboDual (arXiv 2410.08001), TIC-VLA (arXiv 2602.02459), released code (Isaac-GR00T, openpi).
+%   One GFLOP = 1e9 multiplications or additions.
+% RoboDual: 5 DDIM steps, each run twice = 10 runs; 8 tokens (7 values and a separator). TIC-VLA: 200 tokens is the limit in the code,
+%   about 130 in the training annotations; second pass over 1,621 tokens (kv_forward).
+% NPUs: configs/pytorchsim. Times, shares, traffic of SmolVLA: results/sweep_summary.csv, sweep_stages.csv, attribution_stages.csv
+%   (columns array_ms, vector_ms, exposed_mem_ms x multiplier). Same data as brief 1, whose comment explains each column.
+% Attention of the vision encoder = a third of the 32x32 time: results/attribution_classes.csv, 3 x 113.06 of 1,028 ms.
+% Causes of the traffic (GB): attribution_stages.csv, edge_64x64_lpddr5: compulsory_mb_roofline; rd_ + wr_intermediate;
+%   rd_tiling_external + rd_cross_kernel; rd_tiling_produced + rd_partial_sum + wr_rewrites; the rest.
+% Ideal: max(ideal_compute_ms, ideal_mem_ms, vu_busy_ms) per stage x multiplier. Large NPU: 46 ms, vision 73 %, expert 21 %.
+% Our rule: extmap_64x64_ch1 and _ch4. It reserved two extra output blocks (N_EXTRA = 2): 4,762 -> 3,856 MB per image without them, est.
+% 360 ms: results/scenarios.csv, "fused (est)", 51.2 GB/s. 2 -> 4 MB on the 32x32: 30.8 -> 29.5 GB, 1,028 -> 1,049 ms.
+% Fig. shape: weights_mb / 4 and tokens of workload_summary.csv; layers and widths from the SmolVLA config (record_smolvla.py).
+% Fig. sweeps: attribution_stages.csv, ms x multiplier, sweep_bw_64x64_ch*, edge_64x64_lpddr5, sweep_sa_*_spad4m.
+% Fig. operations: attribution_classes.csv, edge_64x64_lpddr5 x multiplier; attention = fused attention, products and softmax.
+% Roofline of SmolVLA: x = gflop / dram_mb (simulated) or / compulsory_mb_roofline (ideal), y = gflop / ms; peak 2 x 4,096 x 1 GHz.
+% Roofline of the five models: x as below, y = gflop / time of cost_model.stage_cost, 64x64, 4 MB, 51.2 GB/s, int8, min_traffic.
+% Calculations per byte: flop_per_byte of workload_summary.csv x 4 (8-bit). Balance: 2 x 4,096 x 1 GHz / 51.2 GB/s = 160.
+% Time split of the five models: results/p2_dse/bounds.csv, "part-1 edge NPU, int8, min-traffic tiling".
+% Data of one System 2 run in 8-bit: RoboDual 55 GB, TIC-VLA 105 GB (compulsory_mb x per_chunk / 4).
+
 \section{What a VLA asks of the hardware}
 \label{sec:workloads}
-\begin{plan}
-\textbf{Plan, about 7 pages.} Questions 1 and 2: what limits each part, and is it the same for all models?
-\begin{itemize}
-  \item The five models: their parts, sizes, number of tokens and steps. The paragraphs on $\pi_{0.5}$, GR00T, RoboDual and TIC-VLA, which are not in the separate background, go here in a shorter form.
-  \item SmolVLA on nine NPUs: where the time goes, and why the data moves about five times.
-  \item What would happen if every piece of data moved only once.
-  \item The five models on the same small NPU: which parts the array limits and which ones the weights limit.
-\end{itemize}
-\textbf{Figures:} table of the models; time split of SmolVLA; causes of the traffic; time split of the five models.
-\end{plan}
+
+This section answers the first two questions: what limits each part of a VLA on an NPU, and whether the answer is the same for different models. We first look at one model in detail, SmolVLA, and then put five models on the same small NPU.
+
+\subsection{The five models}
+\label{sec:models}
+
+We chose models with released code, so that we could record their real operations. $\pi_{0.7}$~\cite{pi07} is not among them because its code is not public. \Cref{tab:models} lists the parts of each model.
+
+\begin{table}[tb]
+\centering
+\small
+\begin{tabular}{@{}lllrrrr@{}}
+\toprule
+Model & System & Part & Runs & Tokens & GFLOP & Weights read\\
+& & & & per run & per run & per run (million)\\
+\midrule
+SmolVLA & 2 & vision encoder & 3 & 1,024 & 214 & 86\\
+ & 2 & language model & 1 & 241 & 79 & 157\\
+ & 1 & action expert & 10 & 50 & 11 & 100\\\addlinespace[3pt]
+GR00T N1.7 & 2 & vision encoder & 2 & 256 & 175 & 405\\
+ & 2 & language model & 1 & 149 & 243 & 805\\
+ & 2 & adapter & 1 & 149 & 61 & 203\\
+ & 1 & action expert & 4 & 41 & 100 & 1,102\\\addlinespace[3pt]
+$\pi_{0.5}$ & 2 & vision encoder & 3 & 256 & 220 & 415\\
+ & 2 & language model & 1 & 968 & 3,975 & 1,982\\
+ & 1 & action expert & 5 & 50 & 39 & 430\\\addlinespace[3pt]
+RoboDual & 2 & vision encoder & 1 & 256 & 420 & 787\\
+ & 2 & language model, reading & 1 & 281 & 3,681 & 6,608\\
+ & 2 & language model, writing & 7 & 1 & 13 & 6,608\\
+ & 1 & image encoder & 1 & 591 & 34 & 28\\
+ & 1 & action expert & 10 & 8 & 0.8 & 14\\\addlinespace[3pt]
+TIC-VLA & 2 & vision encoder & 4 & 1,025 & 726 & 308\\
+ & 2 & language model, reading & 1 & 1,421 & 1,191 & 494\\
+ & 2 & language model, writing & 199 & 1 & 1.1 & 494\\
+ & 2 & second pass & 1 & 1,621 & 4,730 & 802\\
+ & 1 & vision encoder & 1 & 1,025 & 726 & 308\\
+ & 1 & policy & 1 & 30 & 7 & 10\\
+\bottomrule
+\end{tabular}
+\caption{The parts of the five models, as recorded from their code. A part with several runs reads its weights again at each run. One GFLOP is a billion multiplications or additions. SmolVLA also has a small layer between the vision encoder and the language model, which takes about 1\% of the time and is left out.}
+\label{tab:models}
+\end{table}
+
+SmolVLA~\cite{smolvla2025} was described in \cref{sec:introduction}. It takes three images and returns 50 actions. It is by far the smallest of the five, and its images give the most tokens for their number of weights.
+
+GR00T~N1.7~\cite{gr00tn1,isaacgr00t} is NVIDIA's model for humanoid robots. Its System~2 uses the first 16 of the 28 layers of a language model with 2~billion parameters. NVIDIA found that the output of a middle layer gives better actions than that of the last one, and it takes less time. Its System~1 is large, with 1.1~billion weights, and refines 40 actions in 4 steps. The position of the robot enters only System~1. We use NVIDIA's lightest documented input, two cameras with one image each.
+
+$\pi_{0.5}$~\cite{pi05} has the same structure as $\pi_0$ and was trained on more varied data, so that it can work in homes it has never seen. Its language model reads 968 tokens: 768 come from three images, and 200 are text. The text also contains the position of the robot, written as numbers. System~1 therefore learns the position only through System~2, which will matter when System~2 runs less often. The action expert refines 50 actions in 5 steps, as in the experiments of the Real-Time Chunking paper~\cite{black2025rtc}.
+
+RoboDual~\cite{bu2024robodual} joins a large and a small model. System~2 is OpenVLA, with 7~billion parameters. It reads an image and the instruction, then writes one action as text: seven numbers and a separator, one token at a time. System~1 is more than a hundred times smaller. It has its own encoder for the current images, so it can correct the action while System~2 works on the next one. System~2 runs once every 8 runs of System~1.
+
+TIC-VLA~\cite{huang2026ticvla} drives a mobile robot. System~2 looks at four images and writes a short reasoning text, up to 200 tokens, before its answer. System~1 is a small policy that also encodes the current image, and was trained to use an old answer of System~2. In simulation System~2 runs once every 20 runs of System~1. The released code runs the language model a second time over the whole text, only to recover data that the first pass already had. We kept this second pass, because it is in the code, and we also tried a lighter version without it and with 130 tokens, the usual length of the text.
+
+\subsection{SmolVLA on nine NPUs}
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small, >={Stealth[length=2mm]}]
+  % width = weights read (1 cm = 40 million), height = tokens (1 cm = 256)
+  \draw[cblue, thick, fill=cblue!15] (0,0) rectangle (2.16,4.0);
+  \draw[cblue, thick, fill=cblue!15] (4.9,0) rectangle (8.83,0.94);
+  \draw[corange, thick, fill=corange!18] (11.5,0) rectangle (14.0,0.195);
+  \node[align=center] at (1.08,2.0) {\textbf{vision}\\\textbf{encoder}\\[2pt]\footnotesize 12 layers\\\footnotesize of width 768};
+  \node[align=center] at (6.87,0.47) {\textbf{language model}\\\footnotesize 16 layers of width 960};
+  \node[align=center, anchor=south] at (12.75,0.25) {\textbf{action expert}\\\footnotesize 16 layers of width 720};
+  \draw[<->] (-0.25,0)--(-0.25,4.0) node[midway, above, rotate=90, font=\footnotesize] {1,024 tokens};
+  \draw[<->] (4.65,0)--(4.65,0.94) node[midway, left, font=\footnotesize] {241};
+  \draw[-] (11.35,0)--(11.35,0.195) node[midway, left, font=\footnotesize] {50};
+  \draw[<->] (0,-0.2)--(2.16,-0.2) node[midway, below, font=\footnotesize] {86 million weights};
+  \draw[<->] (4.9,-0.2)--(8.83,-0.2) node[midway, below, font=\footnotesize] {157 million weights};
+  \draw[<->] (11.5,-0.2)--(14.0,-0.2) node[midway, below, font=\footnotesize] {100 million weights};
+  \draw[->, thick] (2.3,0.47)--(4.0,0.47) node[midway, above, align=center, font=\footnotesize] {64 tokens\\per image};
+  \draw[->, thick] (8.95,0.1)--(10.75,0.1) node[midway, above, align=center, font=\footnotesize] {keys and\\values};
+  \node[align=center, anchor=south, font=\footnotesize] at (6.87,1.45) {192 image tokens,\\48 of text, 1 for the robot};
+  \draw[->, gray] (6.87,1.45)--(6.87,1.02);
+  \node[font=\bfseries] at (1.08,-1.05) {3 runs}; \node[font=\bfseries] at (6.87,-1.05) {1 run}; \node[font=\bfseries] at (12.75,-1.05) {10 runs};
+\end{tikzpicture}
+\caption{SmolVLA drawn to scale. The width of a box is the number of weights read in one run, and the height is the number of tokens. Every token is multiplied by every weight, so the area of a box shows how much calculation a run needs.}
+\label{fig:wl-shape}
+\end{figure}
+
+\Cref{fig:wl-shape} shows why its parts differ so much. The vision encoder has few weights and many tokens, so it calculates a lot for each weight that it reads. The action expert is the opposite: it reads more weights, ten times, and uses them on only 50 tokens.
+
+We simulated SmolVLA in PyTorchSim, in 32-bit, on one large and eight small NPUs. The large one resembles Google's TPUv3, with two $128\times128$ arrays, 16~MB of scratchpad and 481~GB/s. The small ones have one array ($32\times32$, $64\times64$ or $128\times128$), 2 or 4~MB, a clock of 1~GHz and 12.8 to 205~GB/s of LPDDR5 memory. \Cref{fig:wl-smolvla} shows six of them.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small, x=0.082cm, y=0.46cm]
+  \foreach \y/\n/\a/\v/\d/\t in {
+    0/{$64\times64$, 12.8 GB/s}/5.2/3.3/91.5/{2,882 ms},
+    -1/{$64\times64$, 51 GB/s}/21.0/10.4/68.5/{689 ms},
+    -2/{$64\times64$, 205 GB/s}/51.8/24.6/23.5/{262 ms},
+    -3.4/{$32\times32$, 51 GB/s}/49.5/23.5/26.7/{1,028 ms},
+    -4.4/{$128\times128$, 51 GB/s}/9.8/6.8/83.4/{517 ms},
+    -5.8/{large NPU, 481 GB/s}/32.4/31.1/36.5/{105 ms}} {
+    \node[anchor=east] at (-1.5,\y) {\n};
+    \fill[cblue] (0,\y-0.36) rectangle (\a,\y+0.36);
+    \fill[cblue!35] (\a,\y-0.36) rectangle (\a+\v,\y+0.36);
+    \fill[corange] (\a+\v,\y-0.36) rectangle (\a+\v+\d,\y+0.36);
+    \node[anchor=east] at (120,\y) {\t};}
+  \draw[gray] (0,-6.4)--(100,-6.4);
+  \foreach \x in {0,25,50,75,100} {\draw[gray] (\x,-6.4)--(\x,-6.55); \node[anchor=north, font=\footnotesize] at (\x,-6.5) {\x};}
+  \node[anchor=north, font=\small] at (50,-7.2) {share of the time of one inference (\%)};
+  \begin{scope}[font=\footnotesize]
+  \fill[cblue] (0,0.95) rectangle +(2.5,0.4); \node[anchor=west] at (3,1.15) {array working};
+  \fill[cblue!35] (31,0.95) rectangle +(2.5,0.4); \node[anchor=west] at (34,1.15) {only vector unit};
+  \fill[corange] (64,0.95) rectangle +(2.5,0.4); \node[anchor=west] at (67,1.15) {only waiting for DRAM};
+  \node[anchor=east] at (120,1.15) {total};
+  \end{scope}
+\end{tikzpicture}
+\caption{What the NPU does during one inference of SmolVLA, with the default rule for the blocks. The orange part grows when the bandwidth falls (first three rows) and when the array grows (compare the three rows at 51~GB/s).}
+\label{fig:wl-smolvla}
+\end{figure}
+
+On the $64\times64$ NPU with 51~GB/s one inference takes 689~ms, and for more than two thirds of it the NPU only waits for the DRAM. The three images take 413~ms, the language model 79 and the ten runs of the action expert 193. The two parts react differently when the hardware changes (\cref{fig:wl-sweeps}). With a $128\times128$ array, four times the multipliers, the images take 267~ms but the action expert still 188. With four times the bandwidth, the action expert goes from 193 to 59~ms.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}
+\begin{axis}[name=l, width=8.6cm, height=5.4cm, xmode=log, ymode=log, ymin=15, ymax=2600, axis lines=left, axis line style={gray}, ytick={30,100,300,1000}, yticklabels={30,100,300,{1,000}}, minor tick style={draw=none}, tick label style={font=\footnotesize}, label style={font=\small}, clip=false, xmin=11, xmax=240, xtick={12.8,25.6,51.2,102.4,204.8}, xticklabels={12.8,25.6,51.2,102.4,204.8}, xlabel={DRAM bandwidth (GB/s), $64\times64$ array}, ylabel={ms per inference}]
+  \addplot[cblue, thick, mark=*] coordinates {(12.8,1733.7)(25.6,798.1)(51.2,412.8)(102.4,246.2)(204.8,178.8)};
+  \addplot[gray, thick, mark=triangle*] coordinates {(12.8,339.4)(25.6,159.4)(51.2,79.4)(102.4,41.6)(204.8,23.4)};
+  \addplot[corange, thick, mark=square*] coordinates {(12.8,784.9)(25.6,373.2)(51.2,193.0)(102.4,101.6)(204.8,59.0)};
+\end{axis}
+\begin{axis}[at={(l.south east)}, xshift=1.2cm, anchor=south west, width=5.6cm, height=5.4cm, xmode=log, ymode=log, ymin=15, ymax=2600, axis lines=left, axis line style={gray}, ytick={30,100,300,1000}, yticklabels={30,100,300,{1,000}}, minor tick style={draw=none}, tick label style={font=\footnotesize}, label style={font=\small}, clip=false, xmin=28, xmax=146, xtick={32,64,128}, xticklabels={$32\times32$,$64\times64$,$128\times128$}, xlabel={array size, 51.2~GB/s}]
+  \addplot[cblue, thick, mark=*] coordinates {(32,716.5)(64,412.8)(128,267.0)};
+  \addplot[gray, thick, mark=triangle*] coordinates {(32,101.9)(64,79.4)(128,58.0)};
+  \addplot[corange, thick, mark=square*] coordinates {(32,224.0)(64,193.0)(128,187.7)};
+  \node[anchor=west, font=\footnotesize, cblue] at (axis cs:134,267) {vision encoder};
+  \node[anchor=west, font=\footnotesize, corange!90!black] at (axis cs:134,188) {action expert};
+  \node[anchor=west, font=\footnotesize, gray!80!black] at (axis cs:134,58) {language model};
+\end{axis}
+\end{tikzpicture}
+\caption{Time of each part of SmolVLA in the simulations, when only the bandwidth changes (left) and when only the array changes (right), with 4~MB of scratchpad and the default rule. The action expert follows the bandwidth and ignores the array. The vision encoder gains from both.}
+\label{fig:wl-sweeps}
+\end{figure}
+
+The waiting is not the same everywhere. When the bandwidth is high for the size of the array, as on the $32\times32$ NPU and on the $64\times64$ NPU with 205~GB/s, the array is the largest part of the time. The vector unit matters too. The $32\times32$ NPU has only 32 lanes, and the attention of the vision encoder takes a third of the whole inference. For half of that third only the vector unit is working, mostly on the softmax.
+
+\Cref{fig:wl-ops} separates the operations on the $64\times64$ NPU. The matrix products with weights take 58\% of the time, and the attention 23\%. The rest, 18\%, is made of small operations such as normalisations, activation functions and copies. They need few calculations, but each one loads its input from DRAM and writes its result back.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small, x=0.032cm, y=0.44cm]
+  \foreach \y/\n/\a/\v/\w/\t in {
+    0.0/{layers with weights}/65.7/0.1/160.6/226,
+    -1.0/{attention}/51.0/34.6/23.0/109,
+    -2.0/{normalisation, others}/0.0/22.2/55.5/78,
+    -3.5/{layers with weights}/10.2/0.1/43.7/54,
+    -4.5/{attention}/0.8/0.9/11.0/13,
+    -5.5/{normalisation, others}/0.0/2.8/10.0/13,
+    -7.0/{layers with weights}/14.6/0.4/105.2/120,
+    -8.0/{attention}/2.1/4.5/30.6/37,
+    -9.0/{normalisation, others}/0.0/6.2/29.6/36} {
+    \node[anchor=east] at (-4,\y) {\n};
+    \fill[cblue] (0,\y-0.35) rectangle (\a,\y+0.35);
+    \fill[cblue!35] (\a,\y-0.35) rectangle (\a+\v,\y+0.35);
+    \fill[corange] (\a+\v,\y-0.35) rectangle (\a+\v+\w,\y+0.35);
+    \node[anchor=west] at (\a+\v+\w+3,\y) {\t};}
+  \node[anchor=east, font=\small\bfseries] at (-130,-1) {vision encoder};
+  \node[anchor=east, font=\small\bfseries] at (-130,-4.5) {language model};
+  \node[anchor=east, font=\small\bfseries] at (-130,-8) {action expert};
+  \draw[gray] (0,-9.7)--(250,-9.7);
+  \foreach \x in {0,50,...,250} {\draw[gray] (\x,-9.7)--(\x,-9.85); \node[anchor=north, font=\footnotesize] at (\x,-9.8) {\x};}
+  \node[anchor=north] at (125,-10.6) {time in one inference (ms)};
+  \begin{scope}[font=\footnotesize]
+  \fill[cblue] (0,0.95) rectangle +(7,0.4); \node[anchor=west] at (7,1.15) {array working};
+  \fill[cblue!35] (77,0.95) rectangle +(7,0.4); \node[anchor=west] at (84,1.15) {only vector unit};
+  \fill[corange] (159,0.95) rectangle +(7,0.4); \node[anchor=west] at (166,1.15) {only waiting for DRAM};
+  \end{scope}
+\end{tikzpicture}
+\caption{Time of SmolVLA by type of operation, on the $64\times64$ NPU with 51~GB/s and the default rule. Attention includes the softmax. The layers with weights take most of the time in every part, and they mostly wait for the DRAM.}
+\label{fig:wl-ops}
+\end{figure}
+
+On every NPU the vision encoder takes most of the time, from 52\% to 70\%. We will see that this depends on how the data is moved.
+
+\subsection{Why the NPU moves five times the data it needs}
+
+The model needs 5.9~GB per inference, if every weight, input and result moves once. On the $64\times64$ NPU it moves 29~GB (\cref{fig:wl-traffic}).
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small, x=0.6cm, y=0.68cm]
+  \foreach \y/\n/\a/\b/\c/\d/\e/\t in {
+    0/vision encoder/1.05/5.09/4.92/5.55/0.56/17.2,
+    -1/language model/0.64/1.21/1.57/0.13/0.07/3.6,
+    -2/action expert/4.10/3.06/0.26/0.29/0.51/8.2} {
+    \node[anchor=east] at (-0.2,\y) {\n};
+    \fill[cblue] (0,\y-0.33) rectangle (\a,\y+0.33);
+    \fill[corange] (\a,\y-0.33) rectangle (\a+\b,\y+0.33);
+    \fill[corange!62] (\a+\b,\y-0.33) rectangle (\a+\b+\c,\y+0.33);
+    \fill[corange!30] (\a+\b+\c,\y-0.33) rectangle (\a+\b+\c+\d,\y+0.33);
+    \fill[gray!55] (\a+\b+\c+\d,\y-0.33) rectangle (\a+\b+\c+\d+\e,\y+0.33);
+    \node[anchor=west] at (\a+\b+\c+\d+\e+0.1,\y) {\t~GB};}
+  \draw[gray] (0,-2.6)--(18,-2.6);
+  \foreach \x in {0,3,...,18} {\draw[gray] (\x,-2.6)--(\x,-2.7); \node[anchor=north, font=\footnotesize] at (\x,-2.68) {\x};}
+  \node[anchor=north] at (9,-3.2) {data moved to and from DRAM in one inference (GB)};
+  \begin{scope}[font=\footnotesize]
+  \fill[cblue] (10.4,-0.75) rectangle +(0.35,0.24); \node[anchor=west] at (10.8,-0.63) {needed};
+  \fill[corange] (10.4,-1.15) rectangle +(0.35,0.24); \node[anchor=west] at (10.8,-1.03) {results passed through DRAM to the next operation};
+  \fill[corange!62] (10.4,-1.55) rectangle +(0.35,0.24); \node[anchor=west] at (10.8,-1.43) {weights and inputs read again};
+  \fill[corange!30] (10.4,-1.95) rectangle +(0.35,0.24); \node[anchor=west] at (10.8,-1.83) {intermediate results read again};
+  \fill[gray!55] (10.4,-2.35) rectangle +(0.35,0.24); \node[anchor=west] at (10.8,-2.23) {padding and simulator overhead};
+  \end{scope}
+\end{tikzpicture}
+\caption{Why data moves more than once, on the $64\times64$ NPU with 51~GB/s and the default rule. Blue is what the model needs, and the other colours are extra. Most of the extra data is in the vision encoder.}
+\label{fig:wl-traffic}
+\end{figure}
+
+The first cause is the cutting into blocks, which adds 13~GB. The vision encoder has 1,024 tokens per image, and the default rule takes 128 at a time in its largest layers, so their weights are read eight times. Its attention compares every token with every other token, and reads two of its input matrices 16 times.
+
+The second cause adds 9~GB. The simulated NPU keeps nothing on chip between two operations, so every result goes to DRAM and is read back by the next operation. This is a limit of the simulator, and a real NPU could avoid part of it. For the action expert it is the main cause: it moves twice the data it needs, and three quarters of the extra are results that pass through DRAM.
+
+A larger scratchpad does not help by itself. On the $32\times32$ NPU we went from 2 to 4~MB. The traffic fell by 4\% and the time rose by 2\%. The default rule chooses the blocks that fill the scratchpad best without looking at the traffic, so the vision encoder moved less data and the language model moved more.
+
+Better blocks do help. With our rule, which looks for the least traffic, the $64\times64$ NPU goes from 689 to 577~ms. This gain is a lower limit, because in this simulation our rule kept part of the scratchpad free for no reason. With all the space, the vision encoder would move about 0.9~GB less per image, out of 4.8 (\emph{est.}). In the search of \cref{sec:smallest} the rule uses all the space.
+
+\subsection{If every piece of data moved only once}
+
+The simulated shares depend on the compiler of PyTorchSim. To see what depends only on the model, we computed an \emph{ideal time} for each part. It is the longest of three times: the array at full speed, the vector unit at full speed, and the DRAM at full speed moving the needed data once.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small, x=0.09cm, y=0.45cm]
+  \foreach \y/\n/\a/\b/\c/\t in {
+    0/{default rule}/60.2/12.6/27.2/{2,882 ms},
+    -1/{our rule}/55.7/10.0/34.3/{2,411 ms},
+    -2/{ideal (est.)}/17.6/13.4/69.0/{464 ms},
+    -3.6/{default rule}/59.9/12.1/28.0/{689 ms},
+    -4.6/{our rule}/58.8/9.4/31.8/{577 ms},
+    -5.6/{ideal (est.)}/46.0/8.8/45.2/{177 ms},
+    -7.2/{default rule}/68.2/9.3/22.5/{262 ms},
+    -8.2/{ideal (est.)}/72.8/9.3/17.9/{112 ms}} {
+    \node[anchor=east] at (-1.5,\y) {\n};
+    \fill[cblue] (0,\y-0.36) rectangle (\a,\y+0.36);
+    \fill[gray!40] (\a,\y-0.36) rectangle (\a+\b,\y+0.36);
+    \fill[corange] (\a+\b,\y-0.36) rectangle (100,\y+0.36);
+    \node[text=white, font=\footnotesize\bfseries] at (\a/2,\y) {\pgfmathprintnumber[fixed,precision=0]{\a}};
+    \node[text=white, font=\footnotesize\bfseries] at (100-\c/2,\y) {\pgfmathprintnumber[fixed,precision=0]{\c}};
+    \node[anchor=east] at (117,\y) {\t};}
+  \node[anchor=east, font=\small\bfseries] at (-26,-1) {12.8 GB/s};
+  \node[anchor=east, font=\small\bfseries] at (-26,-4.6) {51 GB/s};
+  \node[anchor=east, font=\small\bfseries] at (-26,-7.7) {205 GB/s};
+  \begin{scope}[font=\footnotesize]
+  \fill[cblue] (0,0.95) rectangle +(2.5,0.4); \node[anchor=west] at (3,1.15) {vision encoder};
+  \fill[gray!40] (32,0.95) rectangle +(2.5,0.4); \node[anchor=west] at (35,1.15) {language model};
+  \fill[corange] (68,0.95) rectangle +(2.5,0.4); \node[anchor=west] at (71,1.15) {action expert};
+  \node[anchor=east] at (117,1.15) {total};
+  \end{scope}
+\end{tikzpicture}
+\caption{Share of the time of each part of SmolVLA (\%) on the $64\times64$ NPU, for three bandwidths. In the simulations blue stays the largest. In the ideal case orange grows as the bandwidth falls.}
+\label{fig:wl-ideal}
+\end{figure}
+
+The picture changes with the bandwidth (\cref{fig:wl-ideal}). At 12.8~GB/s the action expert would take 69\% of the ideal time, because it reads its 100~million weights, 400~MB in 32-bit, ten times. At 205~GB/s the vision encoder would take 73\%. A good compiler would fall between the simulated and the ideal rows. If PyTorchSim could keep results on chip, for example, we estimate about 360~ms instead of 577 at 51~GB/s.
+
+A \emph{roofline}~\cite{10.1145/1498765.1498785} shows the simulated and the ideal case together (\cref{fig:wl-roof-smolvla}). The horizontal axis is the number of calculations that the NPU does for each byte moved, and the vertical axis is its speed. A $64\times64$ array does 8,192 calculations per cycle, one multiplication and one addition for each multiplier, and 51.2~GB/s bring 51.2~bytes per cycle. The two take the same time at 160~calculations per byte, the \emph{balance point} of this NPU. Below this value the DRAM is the limit, above it the array.
+
+In the simulations all three parts are on the slope, at 81\% to 89\% of the speed that the DRAM allows for the data they move. They already use most of the bandwidth, so the way to make them faster is to move less data. Without the extra data the vision encoder would move 16 times less and would be limited by the array. The action expert would move half and stay on the slope.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=13.4cm, height=7.4cm, xmode=log, ymode=log, axis lines=left, axis line style={gray}, minor tick style={draw=none}, tick label style={font=\footnotesize}, label style={font=\small}, clip=false, xmin=4, xmax=1500, ymin=0.1, ymax=16, xtick={10,100,1000}, xticklabels={10,100,{1,000}}, ytick={0.1,1,8.192}, yticklabels={0.1,1,8.2}, xlabel={calculations per byte moved (FLOP/byte, 32-bit numbers)}, ylabel={speed (TFLOP/s)}]
+  \addplot[gray, densely dashed, domain=7.9:640.000, samples=2] {x*0.0128};
+  \addplot[black, very thick, domain=4:160.000, samples=2] {x*0.0512};
+  \addplot[gray, densely dashed, domain=4:40.000, samples=2] {x*0.2048};
+  \addplot[black, very thick] coordinates {(160,8.192)(1500,8.192)}; \addplot[gray, densely dashed] coordinates {(40,8.192)(160,8.192)};
+  \node[anchor=south, font=\footnotesize] at (axis cs:700,8.4) {the array at full speed};
+  \node[rotate=39, anchor=south, font=\footnotesize] at (axis cs:7,0.37) {51.2 GB/s};
+  \node[rotate=39, anchor=south, font=\footnotesize, gray] at (axis cs:7,1.48) {204.8 GB/s};
+  \node[rotate=39, anchor=north, font=\footnotesize, gray] at (axis cs:260,3.33) {12.8 GB/s};
+  \addplot[only marks, mark=*, mark size=3pt, cblue] coordinates {(37.36,1.5538)};
+  \addplot[only marks, mark=o, mark size=3pt, thick, cblue] coordinates {(612.8,8.1920)};
+  \draw[->, cblue, shorten <=4pt, shorten >=4pt] (axis cs:37.36,1.5538)--(axis cs:612.8,8.1920);
+  \addplot[only marks, mark=triangle*, mark size=3pt, gray!80!black] coordinates {(21.93,0.9992)};
+  \addplot[only marks, mark=triangle, mark size=3pt, thick, gray!80!black] coordinates {(123.8,6.3378)};
+  \draw[->, gray!80!black, shorten <=4pt, shorten >=4pt] (axis cs:21.93,0.9992)--(axis cs:123.8,6.3378);
+  \addplot[only marks, mark=square*, mark size=3pt, corange] coordinates {(13.89,0.5920)};
+  \addplot[only marks, mark=square, mark size=3pt, thick, corange] coordinates {(27.9,1.4283)};
+  \draw[->, corange, shorten <=4pt, shorten >=4pt] (axis cs:13.89,0.5920)--(axis cs:27.9,1.4283);
+  \node[anchor=north west, font=\footnotesize, cblue] at (axis cs:39,1.6) {vision encoder};
+  \node[anchor=north west, font=\footnotesize, gray!80!black] at (axis cs:23,0.98) {language model};
+  \node[anchor=north, font=\footnotesize, corange!90!black] at (axis cs:14,0.51) {action expert};
+  \draw[gray] (axis cs:160,0.1)--(axis cs:160,0.13); \draw[gray, densely dotted] (axis cs:160,0.1)--(axis cs:160,8.192);
+  \node[anchor=south west, font=\footnotesize] at (axis cs:165,0.105) {balance point: 160};
+  \begin{scope}[font=\footnotesize]
+  \addplot[only marks, mark=*, mark size=3pt, black] coordinates {(300,0.42)}; \node[anchor=west] at (axis cs:330,0.42) {simulated};
+  \addplot[only marks, mark=o, mark size=3pt, thick, black] coordinates {(300,0.26)}; \node[anchor=west] at (axis cs:330,0.26) {ideal, each byte once (\emph{est.})};
+  \end{scope}
+\end{axis}
+\end{tikzpicture}
+\caption{Roofline of the $64\times64$ NPU with 51.2~GB/s (black line), with the three parts of SmolVLA. No point can be above the line: on the slope the DRAM is the limit, on the flat part the array. The filled points are the simulations with the default rule, and the arrows show where each part would be if it moved only the data it needs.}
+\label{fig:wl-roof-smolvla}
+\end{figure}
+
+\subsection{The number of tokens decides what limits a part}
+
+A weight that is read from DRAM is multiplied by every token of the run. More tokens therefore mean more work for the array for each byte read. A part with many tokens is on the right of the roofline, and one with few tokens on the left.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=14.6cm, height=8.0cm, xmode=log, ymode=log, axis lines=left, axis line style={gray}, minor tick style={draw=none}, tick label style={font=\footnotesize}, label style={font=\small}, clip=false, xmin=1, xmax=8000, ymin=0.04, ymax=16, xtick={1,10,100,1000}, xticklabels={1,10,100,{1,000}}, ytick={0.1,1,8.192}, yticklabels={0.1,1,8.2}, xlabel={calculations per byte needed (FLOP/byte, 8-bit numbers)}, ylabel={speed (TFLOP/s, \emph{est.})}]
+  \addplot[black, very thick] coordinates {(1,0.0512)(160,8.192)(8000,8.192)};
+  \addplot[gray, densely dashed] coordinates {(3.125,0.04)(640,8.192)}; \addplot[gray, densely dashed] coordinates {(1,0.2048)(40,8.192)};
+  \node[rotate=39, anchor=south, font=\footnotesize] at (axis cs:12,0.62) {51.2 GB/s};
+  \node[rotate=39, anchor=south, font=\footnotesize, gray] at (axis cs:5,1.03) {204.8 GB/s};
+  \node[rotate=39, anchor=north, font=\footnotesize, gray] at (axis cs:14,0.175) {12.8 GB/s};
+  \node[anchor=south, font=\footnotesize] at (axis cs:1100,8.4) {the array at full speed};
+  \addplot[only marks, mark=*, mark size=2.8pt, cblue] coordinates {(2429.5,3.978)(430.6,4.960)(529.9,5.543)(532.9,5.215)(1158.1,3.077)(2346.6,4.050)};
+  \addplot[only marks, mark=triangle*, mark size=3.4pt, cblue!45] coordinates {(495.1,4.430)(301.0,5.050)(298.0,5.311)(1991.3,6.356)(550.9,6.363)(2352.8,3.638)(4446.1,4.136)};
+  \addplot[only marks, mark=diamond*, mark size=3.8pt, black] coordinates {(2.0,0.078)(2.2,0.077)};
+  \addplot[only marks, mark=square*, mark size=2.6pt, corange] coordinates {(111.6,2.036)(90.7,2.894)(88.6,1.698)(53.6,0.559)(672.7,4.371)};
+  \node[anchor=west, font=\footnotesize, inner sep=5pt] at (axis cs:111.6,2.036) {SmolVLA};
+  \node[anchor=west, font=\footnotesize, inner sep=5pt] at (axis cs:90.7,2.894) {GR00T};
+  \node[anchor=north east, font=\footnotesize, inner sep=5pt] at (axis cs:88.6,1.698) {$\pi_{0.5}$};
+  \node[anchor=west, font=\footnotesize, inner sep=5pt] at (axis cs:53.6,0.559) {RoboDual};
+  \node[anchor=north, font=\footnotesize, inner sep=5pt] at (axis cs:672.7,4.371) {TIC-VLA};
+  \node[anchor=north west, font=\footnotesize, inner sep=5pt] at (axis cs:2.0,0.078) {RoboDual, TIC-VLA};
+  \draw[gray, densely dotted] (axis cs:160,0.04)--(axis cs:160,8.192);
+  \begin{scope}[font=\footnotesize]
+  \addplot[only marks, mark=*, mark size=2.8pt, cblue] coordinates {(290,0.42)}; \node[anchor=west] at (axis cs:330,0.42) {vision encoder};
+  \addplot[only marks, mark=triangle*, mark size=3.4pt, cblue!45] coordinates {(290,0.26)}; \node[anchor=west] at (axis cs:330,0.26) {language model, reading};
+  \addplot[only marks, mark=diamond*, mark size=3.8pt, black] coordinates {(290,0.16)}; \node[anchor=west] at (axis cs:330,0.16) {language model, writing};
+  \addplot[only marks, mark=square*, mark size=2.6pt, corange] coordinates {(290,0.1)}; \node[anchor=west] at (axis cs:330,0.1) {action expert or policy};
+  \end{scope}
+\end{axis}
+\end{tikzpicture}
+\caption{The parts of the five models on the roofline of the same NPU, with 8-bit numbers and our rule for the blocks. The horizontal position depends only on the model. The distance from the line is what is lost by moving data more than once, by the vector unit and by the start of each operation.}
+\label{fig:wl-roof-five}
+\end{figure}
+
+\Cref{fig:wl-roof-five} places the parts of \cref{tab:models} on the roofline, with 8-bit numbers. The action experts are on the slope, because they use each weight for 8 to 50 tokens. The only exception is TIC-VLA. The parts that write text are far to the left, with one token for each read of all the weights. The vision encoders and the language models that read are under the flat part. System~1 of RoboDual and TIC-VLA also has a vision encoder there, since it looks at the current images by itself.
+
+The number format moves all the points together. In 32-bit every point is four times further left, and several parts of System~2 move to the slope, such as the language models of SmolVLA and GR00T. This explains why the NPUs of \cref{fig:wl-smolvla} waited so much.
+
+\subsection{The five models on the same small NPU}
+
+We then estimated the five models with the cost model, on the $64\times64$ NPU with 4~MB and 51~GB/s, in 8-bit and with our rule for the blocks. \Cref{fig:wl-five} shows where the time goes. The conversions between number formats are not included here, and are the subject of \cref{sec:formats}.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small, x=0.082cm, y=0.44cm]
+  \foreach \y/\n/\a/\v/\w/\d/\s/\t in {
+    0/{SmolVLA, System 2}/72.9/22.1/0/3.9/1.1/{180 ms},
+    -1/{System 1}/28.6/16.1/6.8/31.7/16.8/{56 ms},
+    -2.3/{GR00T, System 2}/73.7/13.6/0/10.2/2.5/{130 ms},
+    -3.3/{System 1}/39.9/6.1/20.8/29.3/3.9/{138 ms},
+    -4.6/{$\pi_{0.5}$, System 2}/81.7/11.8/0/6.0/0.5/{745 ms},
+    -5.6/{System 1}/21.1/15.5/13.7/43.4/6.3/{115 ms},
+    -6.9/{RoboDual, System 2}/33.2/2.9/38.3/24.9/0.7/{1,864 ms},
+    -7.9/{System 1}/32.0/16.9/7.3/9.4/34.4/{25 ms},
+    -9.2/{TIC-VLA, System 2}/25.1/16.8/29.7/23.6/4.8/{5,083 ms},
+    -10.2/{System 1}/53.0/38.9/0.1/7.5/0.5/{181 ms}} {
+    \node[anchor=east] at (-1.5,\y) {\n};
+    \fill[cblue] (0,\y-0.37) rectangle (\a,\y+0.37);
+    \fill[cblue!35] (\a,\y-0.37) rectangle (\a+\v,\y+0.37);
+    \fill[corange!50] (\a+\v,\y-0.37) rectangle (\a+\v+\w,\y+0.37);
+    \fill[corange] (\a+\v+\w,\y-0.37) rectangle (\a+\v+\w+\d,\y+0.37);
+    \fill[gray!55] (\a+\v+\w+\d,\y-0.37) rectangle (\a+\v+\w+\d+\s,\y+0.37);
+    \node[anchor=east] at (120,\y) {\t};}
+  \draw[gray] (0,-10.8)--(100,-10.8);
+  \foreach \x in {0,25,50,75,100} {\draw[gray] (\x,-10.8)--(\x,-10.95); \node[anchor=north, font=\footnotesize] at (\x,-10.9) {\x};}
+  \node[anchor=north] at (50,-11.7) {share of the time of one run (\%)};
+  \begin{scope}[font=\footnotesize]
+  \fill[cblue] (0,1.75) rectangle +(2.5,0.42); \node[anchor=west] at (3,1.96) {array working};
+  \fill[cblue!35] (31,1.75) rectangle +(2.5,0.42); \node[anchor=west] at (34,1.96) {only vector unit};
+  \fill[gray!55] (64,1.75) rectangle +(2.5,0.42); \node[anchor=west] at (67,1.96) {starting operations};
+  \fill[corange!50] (0,0.85) rectangle +(2.5,0.42); \node[anchor=west] at (3,1.06) {array waiting for its next weights};
+  \fill[corange] (64,0.85) rectangle +(2.5,0.42); \node[anchor=west] at (67,1.06) {only waiting for DRAM};
+  \node[anchor=east] at (120,1.96) {one run};
+  \end{scope}
+\end{tikzpicture}
+\caption{What the same small NPU does during one run of each system. The two orange colours are time spent moving data, mostly weights: from DRAM (dark), or from the scratchpad into the array when there are fewer tokens than rows (light). They are small in System~2 of the first three models, and large in their System~1 and in System~2 of the last two.}
+\label{fig:wl-five}
+\end{figure}
+
+In SmolVLA, GR00T and $\pi_{0.5}$ the two systems are clearly different. The array works for 73\% to 82\% of the time in System~2, and for 21\% to 40\% in System~1. Here System~2 needs a larger array, and System~1 needs bandwidth or fewer bytes.
+
+RoboDual and TIC-VLA are different, because their System~2 writes text. For each new token it reads all the weights of the language model. RoboDual reads 6.6~billion weights to write one token, and repeats this seven times, so one run of System~2 needs 55~GB in 8-bit. For $\pi_{0.5}$ it is 3.2~GB. TIC-VLA has a small language model but writes up to 200 tokens, which brings one run to 105~GB. In these two models System~2 spends 63\% and 53\% of its time moving data.
+
+\subsection{Answer to the first two questions}
+
+What limits a part is the number of tokens that share a weight. With many tokens, as in the vision encoders and in the language models that read, the limit is the array, provided that the blocks are chosen well and the numbers are small. With few tokens, as in the action experts, the limit is the bandwidth. The on-chip memory matters mainly for the parts with many tokens, where it avoids repeated reads.
+
+The answer is not the same for all VLAs. When System~2 only reads, it needs calculations and System~1 needs bandwidth. When System~2 writes text, it becomes the part that needs the most bandwidth.

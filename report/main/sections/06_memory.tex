@@ -1,11 +1,208 @@
 % !TEX root = ../main.tex
+% SOURCES (paths from the repo root; recomputed on 2026-12-24)
+% Model: src/p3_mem/hierarchy.py, contention.py; parameters configs/p3/cost_params_fill.json (eta 0.83, start 1,921, 153 cycles per block).
+% Fig. blocks: results/p3_mem/check_tiles.csv, ticvla_decode_up (1 token, 896 x 4,864 weights), columns torchsim, model_old, model_new.
+%   Block sizes tile_n x tile_k: 64x64, 64x448, 128x896, 4864x64. Median error of the 16 runs 11.9 -> 7.0 %, worst 23.6 %.
+% Whole inferences: results/p3_mem/refit_fill.csv, err_fill_ctile: at most 6.1 %, 32x32 -15.2 %.
+% Sharing: results/p3_mem/check_two_core.csv: measured 1.72 (S1) and 2.33 (S2), model about 1.97 (+15 / -15 %); System 2 active 37.5 % of the
+%   time: measured 1.26, model 1.36, fixed halves 1.98.
+% Example pi0.5, 100 ms, k = 32, two engines: 85.0 -> 96.0 ms, results/p3_mem/designs_supported.csv. Median 1.14 (1.1448), max 1.60 of the 37.
+% L2: 0.45 mm2 per MB = 9.6 GB/s of interface; 9.6e9 / 2^20 = 9,155 reads per s (results/p3_mem/breakeven.json).
+%   Bars: reads in one run / time of one run of System 1 on the smallest one-engine chip: SmolVLA 100 ms, k = 24, 10 / 77.7 ms;
+%   GR00T 100 ms, k = 8, 4 / 78.4 ms; RoboDual k = 24, 10 / 18.8 ms; GR00T, data from System 2: 16 layers x 2 x 4 steps = 128 / 78.4 ms.
+% Fig. checks: check_tiles.csv, model_old and model_new over torchsim. Fig. sharing: check_two_core.csv, params fill, slowdown_measured, _fair, _split.
+% Fig. L2 size: one-engine search redone from space.csv for each l2_mb (formats with evidence, <= 102.4 GB/s).
+% L2 checks: results/p3_mem/check_l2.csv: products with weights in the L2 -1 to +10 %.
+% L2 in 2 of 79 chips, 0 of 106 without limits: designs_supported.csv in p3_mem and p3_mem_unbounded.
+% One copy of some blocks: 73 of 79 ("single-buffered operands" in the column terms).
+% Loading the first block in advance: 20 of 79 smaller, level "all" against "checked".
+
 \section{What the memory costs}
 \label{sec:memory}
-\begin{plan}
-\textbf{Plan, about 4 pages.} Question 4, second half: which costs does a simple memory model leave out?
-\begin{itemize}
-  \item The wait for the first block of each operation, a fixed cost per block, and two engines that share the DRAM, each checked on PyTorchSim.
-  \item When a second level of on-chip memory is worth its area.
-\end{itemize}
-\textbf{Figures:} chips with one and two engines; the time of one operation with and without the new costs.
-\end{plan}
+
+The formula of \cref{sec:costmodel} assumes that loading and calculation overlap perfectly. This section answers the second half of the fourth question. It adds three costs that the formula leaves out, checks them in PyTorchSim, and asks when a second level of on-chip memory is worth its area.
+
+\subsection{The first block and the cost of each block}
+
+While the array uses one block, the next one is loaded. This works from the second block on. The first one has nothing to overlap with, so the array waits for it. In the same way, the last result is written when the calculation is already over (\cref{fig:mem-fill}). Large blocks reduce the traffic, but they make these two waits longer.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small, x=1cm, y=0.62cm, >={Stealth[length=2mm]}]
+  \node[anchor=east] at (-0.2,0) {DRAM};
+  \node[anchor=east] at (-0.2,-1.05) {array};
+  \foreach \i/\n in {0/1,1/2,2/3,3/4} {
+    \fill[corange!70] (1.7*\i+0.0,-0.36) rectangle +(1.45,0.72); \node[font=\footnotesize] at (1.7*\i+0.725,0) {load \n};
+    \fill[cblue] (1.7*\i+1.7,-1.41) rectangle +(1.65,0.72); \node[white, font=\footnotesize] at (1.7*\i+2.52,-1.05) {use \n};}
+  \fill[corange!70] (8.5,-0.36) rectangle +(1.1,0.72); \node[font=\footnotesize] at (9.05,0) {write};
+  \draw[<->] (0,-1.8)--(1.65,-1.8) node[midway, below, font=\footnotesize, align=center] {wait for the\\first block};
+  \draw[<->] (1.7,-1.8)--(8.45,-1.8) node[midway, below, font=\footnotesize] {loading and calculation overlap};
+  \draw[<->] (8.5,-1.8)--(9.6,-1.8) node[midway, below, font=\footnotesize, align=center] {last\\result};
+\end{tikzpicture}
+\caption{One operation with four blocks. The formula of \cref{sec:costmodel} counts only the middle part.}
+\label{fig:mem-fill}
+\end{figure}
+
+The second cost is a fixed time for every block. The NPU has to start each transfer and wait for its end before the block can be used. Many small blocks therefore take longer than a few large ones, even when they move the same data.
+
+We added both costs and fitted the parameters again on the same two simulations of SmolVLA. A block costs about 150~cycles. The starting time of an operation falls from 2,300 to 1,900~cycles and the used bandwidth rises from 80\% to 83\%, because part of these costs was hidden there.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small]
+\begin{axis}[ybar, width=13.6cm, height=5.0cm, bar width=17pt, ymin=0, ymax=0.68, xmin=0.45, xmax=4.55, axis lines=left, axis line style={gray},
+  xtick={1,2,3,4}, xticklabels={{$64\times64$},{$448\times64$},{$896\times128$},{$64\times4{,}864$}}, xlabel={size of a block of weights}, xtick style={draw=none},
+  ylabel={million cycles}, ytick={0,0.2,0.4,0.6}, tick label style={font=\footnotesize}, label style={font=\small},
+  nodes near coords={\pgfmathprintnumber[fixed,fixed zerofill,precision=2]{\pgfplotspointmeta}}, every node near coord/.append style={font=\scriptsize, black},
+  legend style={draw=none, font=\footnotesize, at={(0.5,1.06)}, anchor=south, legend columns=3, /tikz/every even column/.append style={column sep=10pt}},
+  legend image code/.code={\fill[#1] (0cm,-0.08cm) rectangle (0.25cm,0.12cm);}]
+  \addplot[fill=gray!55, draw=none] coordinates {(1,0.5905)(2,0.5802)(3,0.4330)(4,0.4149)};
+  \addplot[fill=corange!45, draw=none] coordinates {(1,0.4341)(2,0.4341)(3,0.4308)(4,0.4276)};
+  \addplot[fill=cblue, draw=none] coordinates {(1,0.5830)(2,0.4433)(3,0.4226)(4,0.4158)};
+  \legend{PyTorchSim, first formula, with the new costs}
+\end{axis}
+\end{tikzpicture}
+\caption{The same matrix product with four sizes of blocks: one token of TIC-VLA against $896\times4{,}864$ weights. All four move almost the same data, so the first formula sees no difference. The new one follows PyTorchSim in three cases out of four.}
+\label{fig:mem-blocks}
+\end{figure}
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=13.4cm, height=5.0cm, xmin=0.2, xmax=19.8, ymin=-32, ymax=22, axis lines=left, axis line style={gray}, xtick=\empty, ytick={-30,-20,-10,0,10,20}, ylabel={error of the time (\%)}, tick label style={font=\footnotesize}, label style={font=\small}, clip=false,
+  legend style={draw=none, font=\footnotesize, at={(0.5,1.02)}, anchor=south, legend columns=2, /tikz/every even column/.append style={column sep=8pt}}]
+  \draw[gray] (axis cs:0.2,0)--(axis cs:19.8,0);
+  \draw[gray!60] (axis cs:1,-21.7)--(axis cs:1,-7.9);
+  \draw[gray!60] (axis cs:2,-20.4)--(axis cs:2,-20.9);
+  \draw[gray!60] (axis cs:3,14.6)--(axis cs:3,12.1);
+  \draw[gray!60] (axis cs:4,6.0)--(axis cs:4,3.1);
+  \draw[gray!60] (axis cs:6,-23.1)--(axis cs:6,-10.6);
+  \draw[gray!60] (axis cs:7,-2.8)--(axis cs:7,-3.8);
+  \draw[gray!60] (axis cs:8,9.2)--(axis cs:8,7.4);
+  \draw[gray!60] (axis cs:9,8.4)--(axis cs:9,5.9);
+  \draw[gray!60] (axis cs:11,-26.5)--(axis cs:11,-1.3);
+  \draw[gray!60] (axis cs:12,-25.2)--(axis cs:12,-23.6);
+  \draw[gray!60] (axis cs:13,-0.5)--(axis cs:13,-2.4);
+  \draw[gray!60] (axis cs:14,3.1)--(axis cs:14,0.2);
+  \draw[gray!60] (axis cs:16,-7.5)--(axis cs:16,6.6);
+  \draw[gray!60] (axis cs:17,15.5)--(axis cs:17,14.0);
+  \draw[gray!60] (axis cs:18,16.3)--(axis cs:18,13.5);
+  \draw[gray!60] (axis cs:19,8.0)--(axis cs:19,5.0);
+  \addplot[only marks, mark=o, thick, mark size=2.4pt, corange] coordinates {(1,-21.7)(2,-20.4)(3,14.6)(4,6.0)(6,-23.1)(7,-2.8)(8,9.2)(9,8.4)(11,-26.5)(12,-25.2)(13,-0.5)(14,3.1)(16,-7.5)(17,15.5)(18,16.3)(19,8.0)};
+  \addplot[only marks, mark=*, mark size=2.4pt, cblue] coordinates {(1,-7.9)(2,-20.9)(3,12.1)(4,3.1)(6,-10.6)(7,-3.8)(8,7.4)(9,5.9)(11,-1.3)(12,-23.6)(13,-2.4)(14,0.2)(16,6.6)(17,14.0)(18,13.5)(19,5.0)};
+  \legend{first formula, with the new costs}
+  \node[anchor=north, align=center, font=\footnotesize] at (axis cs:2.5,-32) {action expert\\of $\pi_{0.5}$};
+  \node[anchor=north, align=center, font=\footnotesize] at (axis cs:7.5,-32) {language model\\of $\pi_{0.5}$};
+  \node[anchor=north, align=center, font=\footnotesize] at (axis cs:12.5,-32) {TIC-VLA\\writing};
+  \node[anchor=north, align=center, font=\footnotesize] at (axis cs:17.5,-32) {vision encoder\\of $\pi_{0.5}$};
+\end{axis}
+\end{tikzpicture}
+\caption{Error of the cost model on four products, each with four sizes of blocks from small (left) to large (right). At zero it agrees with PyTorchSim, and below zero it is too fast. The new costs help most with the smallest blocks.}
+\label{fig:mem-checks}
+\end{figure}
+
+\Cref{fig:mem-blocks} shows the effect on one product. We ran four products with four sizes of blocks each, and did not use them for the fit. The median error goes from 12\% to 7\% (\cref{fig:mem-checks}). The worst case, 24\%, is the second group of \cref{fig:mem-blocks}: PyTorchSim is slow when the block of results is small, and our cost per block does not see it. On whole inferences of SmolVLA the error is at most 6\%, except on the $32\times32$ NPU, where the model is 15\% too fast.
+
+\subsection{Two engines on one chip}
+
+So far, one NPU for each system meant two separate chips, each with its own DRAM. A more realistic solution puts both on one chip (\cref{fig:mem-chips}). We call \emph{engine} an array with its vector unit and its scratchpad. The two engines share the DRAM and its interface, which is a large part of a small chip and is now counted only once.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small, >={Stealth[length=2mm]},
+  b/.style={draw=cblue, thick, fill=cblue!8, rounded corners=2pt, align=center},
+  m/.style={draw=gray, thick, fill=gray!15, rounded corners=2pt, align=center},
+  l/.style={draw=corange, thick, dashed, fill=corange!10, rounded corners=2pt, align=center}]
+  \node[m, minimum width=1.35cm, minimum height=1.5cm] (d) at (0,0) {DRAM\\(off chip)};
+  \draw[gray, rounded corners=3pt] (1.05,-1.2) rectangle (6.95,1.2);
+  \node[m, minimum height=1.5cm, minimum width=1.1cm] (p) at (1.85,0) {DRAM\\inter-\\face};
+  \node[l, minimum height=1.5cm, minimum width=0.95cm] (l) at (3.35,0) {L2};
+  \node[b, minimum height=1.5cm, minimum width=2.2cm] (e) at (5.5,0) {\textbf{one engine}\\System 2\\and System 1};
+  \draw[<->] (d)--(p); \draw[<->] (p)--(l); \draw[<->] (l)--(e);
+  \begin{scope}[xshift=8.25cm]
+  \node[m, minimum width=1.35cm, minimum height=1.5cm] (d) at (0,0) {DRAM\\(off chip)};
+  \draw[gray, rounded corners=3pt] (1.05,-1.2) rectangle (6.95,1.2);
+  \node[m, minimum height=1.5cm, minimum width=1.1cm] (p) at (1.85,0) {DRAM\\inter-\\face};
+  \node[l, minimum height=1.5cm, minimum width=0.95cm] (l) at (3.35,0) {L2};
+  \node[b, minimum height=0.95cm, minimum width=2.2cm] (e2) at (5.5,0.56) {\textbf{engine A}\\System 2};
+  \node[b, minimum height=0.95cm, minimum width=2.2cm] (e1) at (5.5,-0.56) {\textbf{engine B}\\System 1};
+  \draw[<->] (d)--(p); \draw[<->] (p)--(l); \draw[<->] (3.83,0.45)--(4.4,0.45); \draw[<->] (3.83,-0.45)--(4.4,-0.45);
+  \end{scope}
+\end{tikzpicture}
+\caption{The two kinds of chip that the final search compares. The L2 is an optional second level of on-chip memory. It holds some weights, and the data that System~2 passes to System~1.}
+\label{fig:mem-chips}
+\end{figure}
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}
+\begin{axis}[ybar, width=11.6cm, height=4.7cm, bar width=17pt, ymin=0, ymax=2.7, xmin=0.45, xmax=3.55, axis lines=left, axis line style={gray}, xtick={1,2,3}, xtick style={draw=none},
+  xticklabels={{System 1,\\both always active},{System 2,\\both always active},{System 1, System 2\\active 38\% of the time}}, x tick label style={align=center, font=\footnotesize}, ytick={0,1,2}, tick label style={font=\footnotesize}, label style={font=\small}, ylabel={times slower},
+  nodes near coords={\pgfmathprintnumber[fixed,fixed zerofill,precision=2]{\pgfplotspointmeta}}, every node near coord/.append style={font=\scriptsize, black},
+  legend style={draw=none, font=\footnotesize, at={(0.5,1.03)}, anchor=south, legend columns=3, /tikz/every even column/.append style={column sep=8pt}}, legend image code/.code={\fill[#1] (0cm,-0.08cm) rectangle (0.25cm,0.12cm);}]
+  \addplot[fill=gray!55, draw=none] coordinates {(1,1.723)(2,2.326)(3,1.257)};
+  \addplot[fill=cblue, draw=none] coordinates {(1,1.975)(2,1.966)(3,1.360)};
+  \addplot[fill=corange!50, draw=none] coordinates {(1,1.980)(2,1.995)(3,1.980)};
+  \legend{PyTorchSim, our rule, a fixed half each}
+  \draw[gray, densely dashed] (axis cs:0.45,1)--(axis cs:3.55,1);
+\end{axis}
+\end{tikzpicture}
+\caption{How much an engine slows down when it shares the DRAM with an equal engine, for single layers of $\pi_{0.5}$. A fixed half of the bandwidth is far too pessimistic when System~2 is not always active.}
+\label{fig:mem-share}
+\end{figure}
+
+Sharing has a cost: when both engines need the DRAM, each one gets less of it. Our rule adds to the time of System~1 the part of its DRAM time in which System~2 is also using the DRAM. For example, for $\pi_{0.5}$ with $k=32$ and a limit of 100~ms, one run of System~1 takes 85~ms alone and 96 next to System~2. We always assume the bad case, a run of System~1 with System~2 active from start to end. In the chips of \cref{sec:smallest} with two engines, sharing makes System~1 slower by a median 1.14 times, and 1.6 at most.
+
+We checked the rule in PyTorchSim with two equal engines (\cref{fig:mem-share}). When System~2 worked for 38\% of the time, System~1 became 1.26 times slower, and the rule gives 1.36. Giving each engine a fixed half of the bandwidth would have made it almost twice as slow. When both engines worked all the time, the rule was wrong by about 15\% in the two directions: System~1 was faster than expected and System~2 slower.
+
+\subsection{When a second level of memory is worth its area}
+
+A larger on-chip memory could hold some of the data that is read again and again. We tried an L2 of 1 to 8~MB, shared by the two engines. For each NPU the model fills it with the weights, and with the data passed from System~2 to System~1, that save the most traffic.
+
+The L2 competes with the bandwidth. One MB takes 0.45~mm$^2$. The same area of DRAM interface gives 9.6~GB/s more. To save 9.6~GB/s, each byte of the L2 must be read about 9,200~times per second while System~1 runs.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small]
+\begin{axis}[xbar, width=10.2cm, height=4.7cm, bar width=9pt, xmode=log, log origin=infty, xmin=10, xmax=20000, ymin=0.4, ymax=5.6, axis lines=left, axis line style={gray},
+  ytick={1,2,3,4,5}, yticklabels={{needed to be worth the area},{GR00T, data from System 2},{RoboDual, action expert weights},{GR00T, action expert weights},{SmolVLA, action expert weights}},
+  xtick={10,100,1000,10000}, xticklabels={10,100,{1,000},{10,000}}, minor tick style={draw=none}, tick label style={font=\footnotesize}, xlabel={times each byte is read per second, while System 1 runs}, label style={font=\small}, clip=false]
+  \addplot[fill=cblue, draw=none, bar shift=0pt] coordinates {(1633,2)(532,3)(51,4)(129,5)};
+  \addplot[fill=corange, draw=none, bar shift=0pt] coordinates {(9155,1)};
+  \begin{scope}[font=\footnotesize]
+  \node[anchor=west] at (axis cs:135,5) {130}; \node[anchor=west] at (axis cs:53,4) {50}; \node[anchor=west] at (axis cs:560,3) {530};
+  \node[anchor=west] at (axis cs:1700,2) {1,600}; \node[anchor=west] at (axis cs:9600,1) {9,200};
+  \end{scope}
+\end{axis}
+\end{tikzpicture}
+\caption{How often the data that could go in an L2 is read, on the smallest chips with one engine and a limit of 100~ms (67~ms for RoboDual). The scale is logarithmic. Even the data read most often is far below the value that would repay the area.}
+\label{fig:mem-l2}
+\end{figure}
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=10.2cm, height=5.0cm, xmin=-0.3, xmax=8.6, ymin=43.5, ymax=49.2, axis lines=left, axis line style={gray}, xtick={0,1,2,4,8}, ytick={44,45,46,47,48,49}, xlabel={size of the L2 (MB)}, ylabel={smallest chip (mm$^2$)}, tick label style={font=\footnotesize}, label style={font=\small}, clip=false]
+  \addplot[gray, thick, mark=triangle*] coordinates {(0,44.37)(1,44.82)(2,45.27)(4,46.17)(8,47.97)};
+  \addplot[cblue, thick, mark=*] coordinates {(1,44.82)(2,45.27)(4,46.17)(8,47.97)};
+  \addplot[corange, thick, mark=square*] coordinates {(0,47.97)(1,48.42)(2,45.27)(4,46.17)(8,47.97)};
+  \node[anchor=west, font=\footnotesize, corange!90!black] at (axis cs:1.35,48.2) {$\pi_{0.5}$, $k=8$: smallest with 2 MB};
+  \node[anchor=west, font=\footnotesize, cblue] at (axis cs:1.25,44.72) {GR00T, $k=1$: no chip without L2};
+  \node[anchor=north west, font=\footnotesize, gray!80!black] at (axis cs:0.05,44.25) {SmolVLA, $k=1$: smallest with none};
+\end{axis}
+\end{tikzpicture}
+\caption{Area of the smallest chip with one engine when the size of the L2 is fixed, at a limit of 100~ms. From 2~MB on the three lines coincide, because the three chips have the same array and bandwidth. In the other 39 cases with one engine the smallest chip has no L2, as for SmolVLA here.}
+\label{fig:mem-l2size}
+\end{figure}
+
+No data of our models is read so often (\cref{fig:mem-l2}). The weights of an action expert are read at most 10~times per run, which is 50 to 530~times per second. The data that System~2 leaves for GR00T's action expert is read 128~times per run, by 16~layers in 4~steps, and still reaches only 1,600.
+
+An L2 can still help when more bandwidth is not allowed (\cref{fig:mem-l2size}). This happens in 2 of the 79~chips of \cref{sec:smallest}, which already use all the 102.4~GB/s. In the same search without limits, no chip has an L2.
+
+\subsection{How far to trust it}
+
+PyTorchSim always keeps two copies of each block, one in use and one loading. Our search can also keep only one copy of some matrices, which leaves space for larger blocks but stops the overlap. In 73 of the 79 final chips it does so for at least one matrix. We assume that these loads never overlap with the calculation, which is a cautious choice, but we could not check it.
+
+We left out a possible improvement. A better NPU could load the first block of the next operation in advance and hide the first wait. PyTorchSim cannot do this. With it, 20 of the 79 chips would be smaller.
+
+The L2 was checked in PyTorchSim on two products, where the time was right within 10\%. We tried it only for weights and for the data between the two systems. Results that pass from one operation to the next still go through DRAM. An L2, or a compiler, that keeps them on chip could help more than we show, since these results were 9 of the 29~GB moved in \cref{fig:wl-traffic}.

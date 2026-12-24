@@ -1,23 +1,27 @@
 % Main report on parts 1 to 3. Compile in this folder: latexmk -pdf main.tex
 % Main version of the results: only number formats with evidence of accuracy (SUPPORTED in src/p3_quant/formats.py).
-% Target length: 35 to 40 pages. Each section file starts with the source of its numbers.
+% Each section file starts with the source of its numbers.
 \documentclass[10.5pt,a4paper]{article}
 \input{../config/preamble}
 \usetikzlibrary{calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.16}
 \crefname{figure}{Figure}{Figures}
 \crefname{table}{Table}{Tables}
 \crefname{section}{Section}{Sections}
 \definecolor{cblue}{HTML}{2A78D6}   % System 2, array
 \definecolor{corange}{HTML}{EB6834} % System 1, data movement
 
-% Box with the plan of a section that is not written yet
-\newtcolorbox{plan}{colback=gray!6, colframe=gray!45, boxrule=0.5pt, arc=2pt, left=6pt, right=6pt, top=4pt, bottom=4pt, fontupper=\small}
-
 \renewcommand{\title}{Workload-Driven Exploration of Edge NPU Architectures for Vision-Language-Action Models}
 \newcommand{\subtitle}{The smallest NPU that runs a robot model in real time}
 
 \begin{document}
 \input{../config/title_page}
+\begin{abstract}
+\noindent A vision-language-action (VLA) model controls a robot from camera images and an instruction in words. To run on the robot, it needs hardware that is small and fast enough to follow its movements. We ask what limits VLAs on a neural processing unit (NPU), and how small an NPU can be. We simulated SmolVLA in detail with PyTorchSim, fitted a cost model to the simulations, and used it to search for the smallest NPU that runs five VLAs in time.
+
+The vision encoder needs a large array of multipliers, while the action expert and the models that write text need bandwidth. With number formats for which there is evidence that the robot still acts correctly, and with at most 102.4~GB/s, the smallest chip at the usual pace of each model takes 4.8~mm$^2$ for SmolVLA, 6.1 for GR00T~N1.7 and 16.1 for $\pi_{0.5}$ (estimates for 7~nm). Processing the images only once every eight runs of the action expert brings all three below 5~mm$^2$, but the robot then acts on older images and the models would need new training. RoboDual and TIC-VLA, which were trained to work in this way, do not fit with the pace of their training. One NPU for the whole model is smaller than one for each part in 28 of 37~cases. All the times and areas are estimates, and nothing was measured on a real chip.
+\end{abstract}
 \input{sections/01_introduction}
 \input{sections/02_method}
 \input{sections/03_workloads}
