@@ -24,7 +24,7 @@ is not recorded (see configs/p2/models/robodual.json).
 System S1 = specialist (DiT_Tiny_STA with DINO ViT-S and depth ViTs), run every step:
   spec_encode  DINO ViT-S/16 on three RGB images (static current + history, gripper), the shared depth ViT on two
                depth images (static, gripper); run once per replan.
-  spec_denoise one DiT forward x20 (10 DDIM steps x 2 classifier-free-guidance passes, --with_cfg). In the code the
+  spec_denoise one DiT forward x10 (5 DDIM steps, the paper's inference setting, x 2 classifier-free-guidance passes). In the code the
                Perceiver resamplers, MAP blocks, the context adapter (Linear 4096 -> 256 on the generalist hidden
                states), the proprio MLP and the timestep MLP are part of the DiT forward, so they run in every
                pass and are recorded here, not in spec_encode.

@@ -314,16 +314,33 @@ def groot_kv_once(key, stg):
     no kernel of the stage) read only by GEMMs, at least two of them (K and V of each cross-attention layer; for GR00T
     this is the backbone-feature buffer, 16 layers x 2 = 32 GEMMs), is moved with the vector kernel that follows it
     when that kernel reads only the GEMM's int32 output (the dedicated rescale of the int8 schemes) into the
-    pseudo-stage "denoise@kv" with multiplier 1; the stage keeps the rest and reads K / V (or their int32 accumulator
+    pseudo-stage "denoise@kv" with multiplier 1 (with a bf16 interface X is the int8 copy of that input, and the
+    kernels that make the copy move too); the stage keeps the rest and reads K / V (or their int32 accumulator
     when the rescale is fused into a bigger kernel) from DRAM every step."""
     if key != "groot":
         raise ValueError("groot_kv_once applies to the GR00T model only")
     ks, mult = stg["denoise"]
     written = _writes(ks)
+    # int8 copies of a stage input made in the stage (bf16 interface: a `quantize`, after an `amax` with dynamic
+    # scales): {copy: the kernels that only make it}. Fixed over the steps like the input itself. A conversion fused
+    # with per-step work stays in the step, which overestimates its cost a little.
+    made, copies = {}, {}
+    for i, k in enumerate(ks):
+        for o in k.ops:
+            src_in = [n for n, _ in o.ins]
+            if o.base not in ("amax", "quantize") or not all(n in made or (n[0] == "I" and n not in written)
+                                                             for n in src_in):
+                continue
+            only = {i} if {p.base for p in k.ops} <= {"amax", "quantize"} else set()
+            src = only.union(*(made[n] for n in src_in if n in made))
+            for n, _ in o.outs:
+                made[n] = src
+                if o.base == "quantize":
+                    copies[n] = src
     cons = {}
     for i, k in enumerate(ks):
         for n in k.reads:
-            if n[0] == "I" and n not in written:
+            if (n[0] == "I" and n not in written) or n in copies:
                 cons.setdefault(n, []).append(i)
     xin = {n for n, idx in cons.items()
            if len(idx) >= 2 and all(ks[i].kind == "gemm" and CM._gemm_roles(ks[i].ops[0])[0] == n for i in idx)}
@@ -331,6 +348,7 @@ def groot_kv_once(key, stg):
         raise ValueError("no cross-attention K/V input found")
     move = set()
     for n in xin:
+        move |= copies.get(n, set())
         for i in cons[n]:
             move.add(i)
             acc = next(iter(ks[i].writes))
@@ -365,7 +383,8 @@ def pi05_adarms_table(key, stg):
     reads are all in the closure and whose N = 3 K. Each is removed; its output buffer becomes an unwritten input of
     its consumers, read from DRAM as bf16 (the table: the consumer's recorded element count at 2 bytes). The
     time-embedding kernels that then feed nothing (sinusoid, the two time-MLP Linears) are removed too: they also
-    depend on t only and the table holds their result."""
+    depend on t only and the table holds their result. With dynamic scales a time-embedding op can be fused with
+    other work; that kernel and the two Linears it reads then stay (0.5% of the expert's weights)."""
     if key != "pi05":
         raise ValueError("pi05_adarms_table applies to the pi0.5 model only")
     ks, mult = stg["denoise"]
@@ -373,10 +392,13 @@ def pi05_adarms_table(key, stg):
     in_closure = []
     for k in ks:
         nw = [n for n in k.reads if n[0] != "W"]
-        ok = bool(nw) and all(n.split(".")[0] in closure for n in nw)
-        in_closure.append(ok)
-        if ok:
+        in_closure.append(bool(nw) and all(n.split(".")[0] in closure for n in nw))
+        if in_closure[-1]:
             closure |= {n.split(".")[0] for n in k.writes}
+        for o in k.ops:                         # a closure op fused with other work (dynamic scales)
+            src = [n for n, _ in o.ins if n[0] != "W"]
+            if src and all(n.split(".")[0] in closure for n in src):
+                closure |= {n.split(".")[0] for n, _ in o.outs}
     drop = set()
     tab = {}
     for i, k in enumerate(ks):

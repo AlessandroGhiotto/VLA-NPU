@@ -58,8 +58,9 @@ module ws_tile #(
 );
   localparam int RESCALE_LAT = 5;               // must equal rescale.sv's RESCALE_LAT (checked by an assertion)
 
-  if (NOUT_MAX % N != 0) begin : g_check
-    $error("ws_tile: NOUT_MAX must be a multiple of N (one scale bank per lane)");
+  // NOUT_MAX = N would need a 0-bit bank address, and SW'(N) below would truncate to 0
+  if (NOUT_MAX % N != 0 || NOUT_MAX < 2 * N) begin : g_check
+    $error("ws_tile: NOUT_MAX must be a multiple of N and at least 2 N (one scale bank per lane)");
   end
 
   // ------------------------------------------------------------------ per-row scales

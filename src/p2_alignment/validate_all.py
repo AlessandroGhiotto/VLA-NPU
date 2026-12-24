@@ -55,7 +55,8 @@ NAMES = V.NAMES + ["lat_vec", "eta_copy", "serial"]
 
 
 def model_of(layer):
-    return "GR00T" if layer.startswith("groot") else "π0.7" if layer.startswith("pi07") else "SmolVLA"
+    names = {"groot": "GR00T", "pi07": "π0.7", "pi05": "π0.5", "robodual": "RoboDual", "ticvla": "TIC-VLA"}
+    return next((n for p, n in names.items() if layer.startswith(p)), "SmolVLA")
 
 
 DESIGN_CHUNKS = {"p2d_smolvla": {"vision": "p2d_smolvla_s2", "connector": "p2d_smolvla_s2",

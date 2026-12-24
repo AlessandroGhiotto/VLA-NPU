@@ -27,7 +27,7 @@ class Breakeven(unittest.TestCase):
         self.assertAlmostEqual(b["area_reads_per_s_run"], 9.6e9 / 2**20, places=3)
         self.assertLess(abs(b["power_reads_per_s"] - 147.98), 0.1)
         self.assertEqual(b["ridge_macs_per_byte"], 80.0)
-        self.assertEqual(b["l2_max_mb"], 32)
+        self.assertEqual(b["l2_max_mb"], 8)
 
     def test_breakeven_follows_energy_json(self):
         old = dse.EN["leakage_w_per_mm2"]

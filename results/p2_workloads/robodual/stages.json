@@ -8,7 +8,7 @@
   "prompt_text_tokens": 24,
   "prefix_tokens": 281,
   "decode_context": 285,
-  "ddim_steps": 10,
+  "ddim_steps": 5,
   "cfg_passes": 2,
   "source": "external/RoboDual (prismatic/models/policy/*.py, vla-scripts/evaluate_calvin.py), external/openvla-7b/config.json, configs/p2/models/robodual.json"
  },
@@ -174,7 +174,7 @@
   "params": 28090496
  },
  "spec_denoise": {
-  "multiplier": 20,
+  "multiplier": 10,
   "system": "S1",
   "outputs": [
    "B504"

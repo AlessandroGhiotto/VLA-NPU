@@ -1,25 +1,76 @@
 array,rows,N,K,scalesim,closed_form,diff,used_by
+32,1,96,7,158,159,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
 32,1,96,68,350,351,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic
-32,1,96,96,350,351,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic
+32,1,96,96,350,351,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic; groot S2 bf16 min_traffic; groot S2 int8 min_traffic; pi05 S1 bf16 min_traffic; pi05 S1 int8 min_traffic; robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+32,8,7,96,165,166,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+32,8,8,32,101,102,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+32,8,32,8,101,102,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+32,8,32,69,165,166,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+32,8,32,72,165,166,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+32,8,32,77,165,166,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+32,8,69,32,165,166,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+32,8,72,32,165,166,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+32,8,77,32,165,166,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+32,8,96,14,165,166,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+32,8,96,96,357,358,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+32,16,96,96,365,366,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+32,32,72,96,381,382,1,pi05 S2 bf16 min_traffic; pi05 S2 int8 min_traffic
+32,32,96,96,381,382,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
 32,64,32,80,285,286,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
+32,64,32,96,285,286,1,pi05 S1 bf16 min_traffic; pi05 S1 int8 min_traffic
+32,64,48,85,477,478,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
 32,64,64,67,477,478,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
 32,64,64,81,477,478,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
 32,64,67,64,477,478,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
+32,64,68,96,669,670,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
 32,64,80,32,285,286,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
 32,64,80,80,669,670,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
 32,64,80,96,669,670,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
 32,64,81,64,477,478,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
+32,64,85,48,477,478,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
+32,64,90,96,669,670,1,pi05 S1 bf16 min_traffic; pi05 S1 int8 min_traffic
+32,64,96,32,285,286,1,pi05 S1 bf16 min_traffic; pi05 S1 int8 min_traffic
+32,64,96,68,669,670,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
 32,64,96,80,669,670,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
-32,64,96,96,669,670,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic; smolvla S2 bf16 min_traffic; smolvla S2 int8 min_traffic
+32,64,96,90,669,670,1,pi05 S1 bf16 min_traffic; pi05 S1 int8 min_traffic
+32,64,96,96,669,670,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic; groot S2 bf16 min_traffic; groot S2 int8 min_traffic; pi05 S1 bf16 min_traffic; pi05 S1 int8 min_traffic; smolvla S2 bf16 min_traffic; smolvla S2 int8 min_traffic
+32,96,96,96,957,958,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
 32,160,85,96,1533,1534,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic
 32,160,96,85,1533,1534,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic
-32,160,96,96,1533,1534,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic
+32,160,96,96,1533,1534,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic; groot S2 bf16 min_traffic; groot S2 int8 min_traffic
+32,224,64,69,1437,1438,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+32,224,69,64,1437,1438,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+32,224,96,96,2109,2110,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
 32,256,64,81,1629,1630,1,smolvla S2 bf16 min_traffic; smolvla S2 int8 min_traffic
+32,256,80,96,2397,2398,1,pi05 S2 bf16 min_traffic; pi05 S2 int8 min_traffic
 32,256,81,64,1629,1630,1,smolvla S2 bf16 min_traffic; smolvla S2 int8 min_traffic
-32,256,96,96,2397,2398,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic; smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic; smolvla S2 bf16 min_traffic; smolvla S2 int8 min_traffic
+32,256,96,76,2397,2398,1,pi05 S2 bf16 min_traffic; pi05 S2 int8 min_traffic
+32,256,96,80,2397,2398,1,pi05 S2 bf16 min_traffic; pi05 S2 int8 min_traffic
+32,256,96,96,2397,2398,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic; pi05 S2 bf16 min_traffic; pi05 S2 int8 min_traffic; smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic; smolvla S2 bf16 min_traffic; smolvla S2 int8 min_traffic
+32,416,96,96,3837,3838,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
 32,512,96,96,4701,4702,1,smolvla S2 bf16 min_traffic; smolvla S2 int8 min_traffic
+32,608,96,96,5565,5566,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+32,992,72,96,9021,9022,1,pi05 S2 int8 min_traffic
+32,992,96,72,9021,9022,1,pi05 S2 bf16 min_traffic; pi05 S2 int8 min_traffic
+32,992,96,96,9021,9022,1,pi05 S2 bf16 min_traffic; pi05 S2 int8 min_traffic
+64,1,128,192,510,511,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+64,1,186,192,702,703,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+64,1,192,7,318,319,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
 64,1,192,132,702,703,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic
-64,1,192,192,702,703,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic; groot S2 bf16 min_traffic; groot S2 int8 min_traffic; pi07 S1 bf16 min_traffic; pi07 S1 int8 min_traffic; pi07_min S1 bf16 min_traffic; pi07_min S1 int8 min_traffic
+64,1,192,192,702,703,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic; groot S2 bf16 min_traffic; groot S2 int8 min_traffic; pi05 S1 bf16 min_traffic; pi05 S1 int8 min_traffic; robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic; robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic; ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+64,8,7,192,325,326,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+64,8,8,32,197,198,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+64,8,32,8,197,198,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+64,8,32,72,261,262,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+64,8,32,133,325,326,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+64,8,32,141,325,326,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+64,8,72,32,261,262,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+64,8,133,32,325,326,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+64,8,141,32,325,326,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+64,8,192,14,325,326,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+64,8,192,192,709,710,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+64,16,192,192,717,718,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+64,32,192,192,733,734,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
 64,40,192,132,741,742,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
 64,40,192,192,741,742,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
 64,41,48,149,358,359,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
@@ -27,7 +78,7 @@ array,rows,N,K,scalesim,closed_form,diff,used_by
 64,41,149,48,358,359,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
 64,41,192,192,742,743,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
 64,50,32,144,367,368,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
-64,50,32,192,367,368,1,pi07 S1 bf16 min_traffic; pi07 S1 int8 min_traffic; pi07_min S1 bf16 min_traffic; pi07_min S1 int8 min_traffic
+64,50,32,192,367,368,1,pi05 S1 bf16 min_traffic; pi05 S1 int8 min_traffic
 64,50,64,163,367,368,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
 64,50,64,177,367,368,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
 64,50,144,32,367,368,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
@@ -35,61 +86,228 @@ array,rows,N,K,scalesim,closed_form,diff,used_by
 64,50,144,192,751,752,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
 64,50,163,64,367,368,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
 64,50,177,64,367,368,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
-64,50,192,32,367,368,1,pi07 S1 bf16 min_traffic; pi07 S1 int8 min_traffic; pi07_min S1 bf16 min_traffic; pi07_min S1 int8 min_traffic
+64,50,186,192,751,752,1,pi05 S1 bf16 min_traffic; pi05 S1 int8 min_traffic
+64,50,192,32,367,368,1,pi05 S1 bf16 min_traffic; pi05 S1 int8 min_traffic
 64,50,192,144,751,752,1,smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic
-64,50,192,192,751,752,1,pi07 S1 bf16 min_traffic; pi07 S1 int8 min_traffic; pi07_min S1 bf16 min_traffic; pi07_min S1 int8 min_traffic
+64,50,192,186,751,752,1,pi05 S1 bf16 min_traffic; pi05 S1 int8 min_traffic
+64,50,192,192,751,752,1,pi05 S1 bf16 min_traffic; pi05 S1 int8 min_traffic
+64,64,129,64,381,382,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+64,64,141,64,381,382,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
 64,64,192,192,765,766,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic; smolvla S2 bf16 min_traffic; smolvla S2 int8 min_traffic
+64,128,149,64,573,574,1,ticvla S2 bf16 min_traffic
+64,128,192,192,1341,1342,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
 64,192,128,149,1341,1342,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic
 64,192,149,128,1341,1342,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic
 64,192,192,192,1917,1918,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic; groot S2 bf16 min_traffic; groot S2 int8 min_traffic
+64,256,64,133,957,958,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
 64,256,64,177,957,958,1,smolvla S2 bf16 min_traffic; smolvla S2 int8 min_traffic
+64,256,133,64,957,958,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+64,256,144,192,2493,2494,1,pi05 S2 bf16 min_traffic; pi05 S2 int8 min_traffic; robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic
 64,256,177,64,957,958,1,smolvla S2 bf16 min_traffic; smolvla S2 int8 min_traffic
-64,256,192,192,2493,2494,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic; smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic; smolvla S2 bf16 min_traffic; smolvla S2 int8 min_traffic
-64,1024,192,192,9405,9406,1,smolvla S2 bf16 min_traffic; smolvla S2 int8 min_traffic
-128,1,384,32,638,639,1,pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
+64,256,192,140,2493,2494,1,pi05 S2 bf16 min_traffic; pi05 S2 int8 min_traffic; robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic
+64,256,192,144,2493,2494,1,pi05 S2 bf16 min_traffic; pi05 S2 int8 min_traffic; robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic
+64,256,192,192,2493,2494,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic; pi05 S2 bf16 min_traffic; pi05 S2 int8 min_traffic; robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic; robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic; smolvla S1 bf16 min_traffic; smolvla S1 int8 min_traffic; smolvla S2 bf16 min_traffic; smolvla S2 int8 min_traffic; ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+64,320,128,153,2109,2110,1,robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic
+64,320,153,128,2109,2110,1,robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic
+64,320,192,192,3069,3070,1,robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic
+64,448,192,192,4221,4222,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+64,512,136,192,4797,4798,1,pi05 S2 bf16 min_traffic; pi05 S2 int8 min_traffic
+64,512,192,140,4797,4798,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+64,512,192,192,4797,4798,1,pi05 S2 bf16 min_traffic; ticvla S2 bf16 min_traffic
+64,640,192,192,5949,5950,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+64,832,149,64,2685,2686,1,ticvla S2 int8 min_traffic
+64,832,186,192,7677,7678,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+64,832,192,192,7677,7678,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+64,1024,192,136,9405,9406,1,pi05 S2 bf16 min_traffic; pi05 S2 int8 min_traffic
+64,1024,192,192,9405,9406,1,pi05 S2 bf16 min_traffic; pi05 S2 int8 min_traffic; smolvla S2 bf16 min_traffic; smolvla S2 int8 min_traffic; ticvla S2 int8 min_traffic
+64,1088,64,129,3453,3454,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+64,1088,192,192,9981,9982,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+64,1472,64,141,4605,4606,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+64,1472,128,192,9021,9022,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+64,1472,192,192,13437,13438,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+64,1664,64,149,5181,5182,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+64,1664,128,192,10173,10174,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+64,1664,192,192,15165,15166,1,ticvla S2 int8 min_traffic
+128,1,128,384,638,639,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+128,1,256,7,510,511,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+128,1,256,256,766,767,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+128,1,320,384,1406,1407,1,robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic
+128,1,378,384,1406,1407,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
 128,1,384,132,1022,1023,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic
-128,1,384,256,1022,1023,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
-128,1,384,384,1406,1407,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic; groot S2 bf16 min_traffic; groot S2 int8 min_traffic; pi07_min S1 bf16 min_traffic; pi07_min S1 int8 min_traffic
+128,1,384,256,1022,1023,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic; robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+128,1,384,384,1406,1407,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic; groot S2 bf16 min_traffic; groot S2 int8 min_traffic; pi05 S1 bf16 min_traffic; pi05 S1 int8 min_traffic; robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic; ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+128,6,256,1,515,516,1,ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic
+128,6,384,256,1027,1028,1,ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic
+128,8,7,256,517,518,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+128,8,8,32,389,390,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+128,8,32,8,389,390,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+128,8,32,72,389,390,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+128,8,32,197,517,518,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+128,8,32,205,517,518,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+128,8,72,32,389,390,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+128,8,197,32,517,518,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+128,8,205,32,517,518,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+128,8,256,14,517,518,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+128,8,256,256,773,774,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+128,8,256,384,1029,1030,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+128,8,384,256,1029,1030,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+128,16,256,256,781,782,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+128,16,256,384,1037,1038,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+128,16,384,256,1037,1038,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+128,30,2,256,539,540,1,ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic
+128,30,64,347,667,668,1,ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic
+128,30,256,384,1051,1052,1,ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic
+128,30,347,64,667,668,1,ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic
+128,30,384,384,1435,1436,1,ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic
+128,32,256,384,1053,1054,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
 128,40,384,132,1061,1062,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
 128,40,384,384,1445,1446,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
 128,41,48,149,550,551,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
 128,41,132,384,1062,1063,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
 128,41,149,48,550,551,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
 128,41,384,384,1446,1447,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic
-128,50,32,384,687,688,1,pi07_min S1 bf16 min_traffic; pi07_min S1 int8 min_traffic
-128,50,384,32,687,688,1,pi07_min S1 bf16 min_traffic; pi07_min S1 int8 min_traffic
-128,50,384,384,1455,1456,1,pi07_min S1 bf16 min_traffic; pi07_min S1 int8 min_traffic
+128,50,32,384,687,688,1,pi05 S1 bf16 min_traffic; pi05 S1 int8 min_traffic
+128,50,256,378,1071,1072,1,pi05 S1 bf16 min_traffic; pi05 S1 int8 min_traffic
+128,50,256,384,1071,1072,1,pi05 S1 bf16 min_traffic; pi05 S1 int8 min_traffic
+128,50,378,256,1071,1072,1,pi05 S1 bf16 min_traffic; pi05 S1 int8 min_traffic
+128,50,384,32,687,688,1,pi05 S1 bf16 min_traffic; pi05 S1 int8 min_traffic
+128,50,384,384,1455,1456,1,pi05 S1 bf16 min_traffic; pi05 S1 int8 min_traffic
 128,64,384,384,1469,1470,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic
+128,72,256,256,837,838,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+128,128,341,64,765,766,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+128,256,64,197,893,894,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
 128,256,128,149,893,894,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic
 128,256,149,128,893,894,1,groot S2 bf16 min_traffic; groot S2 int8 min_traffic
-128,256,336,384,2685,2686,1,pi07_min S2 bf16 min_traffic
-128,256,384,384,2685,2686,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic; groot S2 bf16 min_traffic; groot S2 int8 min_traffic; pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
-128,512,336,384,4989,4990,1,pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
-128,512,384,332,4989,4990,1,pi07_min S2 bf16 min_traffic
-128,512,384,336,4989,4990,1,pi07_min S2 bf16 min_traffic
-128,512,384,384,4989,4990,1,pi07_min S2 bf16 min_traffic
-128,896,256,321,5757,5758,1,pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
-128,896,321,256,5757,5758,1,pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
-128,896,384,384,8445,8446,1,pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
-128,1024,384,332,9597,9598,1,pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
-128,1024,384,336,9597,9598,1,pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
-128,1024,384,384,9597,9598,1,pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
-256,1,768,32,1278,1279,1,pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
-256,1,768,768,2814,2815,1,pi07 S1 bf16 min_traffic; pi07 S1 int8 min_traffic; pi07_min S1 bf16 min_traffic; pi07_min S1 int8 min_traffic
-256,6,768,32,1283,1284,1,pi07 S2 bf16 min_traffic; pi07 S2 int8 min_traffic
-256,50,32,768,1327,1328,1,pi07 S1 bf16 min_traffic; pi07 S1 int8 min_traffic; pi07_min S1 bf16 min_traffic; pi07_min S1 int8 min_traffic
-256,50,768,32,1327,1328,1,pi07 S1 bf16 min_traffic; pi07 S1 int8 min_traffic; pi07_min S1 bf16 min_traffic; pi07_min S1 int8 min_traffic
-256,50,768,768,2863,2864,1,pi07 S1 bf16 min_traffic; pi07 S1 int8 min_traffic; pi07_min S1 bf16 min_traffic; pi07_min S1 int8 min_traffic
-256,256,582,256,1533,1534,1,pi07 S2 bf16 min_traffic
-256,256,768,640,3069,3070,1,pi07 S2 bf16 min_traffic; pi07 S2 int8 min_traffic; pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
-256,512,720,640,5373,5374,1,pi07 S2 bf16 min_traffic; pi07 S2 int8 min_traffic; pi07_min S2 int8 min_traffic
-256,1024,256,577,3837,3838,1,pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
-256,1024,577,256,3837,3838,1,pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
-256,1024,640,588,9981,9982,1,pi07 S2 bf16 min_traffic; pi07 S2 int8 min_traffic; pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
-256,1024,640,640,9981,9982,1,pi07 S2 bf16 min_traffic; pi07 S2 int8 min_traffic; pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
-256,1024,640,720,9981,9982,1,pi07 S2 bf16 min_traffic; pi07 S2 int8 min_traffic; pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
-256,1024,720,640,9981,9982,1,pi07 S2 bf16 min_traffic; pi07_min S2 bf16 min_traffic
-256,1024,768,768,9981,9982,1,pi07_min S2 bf16 min_traffic; pi07_min S2 int8 min_traffic
-256,1792,256,582,6141,6142,1,pi07 S2 bf16 min_traffic; pi07 S2 int8 min_traffic
-256,1792,582,256,6141,6142,1,pi07 S2 bf16 min_traffic; pi07 S2 int8 min_traffic
-256,1792,768,768,16893,16894,1,pi07 S2 bf16 min_traffic; pi07 S2 int8 min_traffic
+128,256,197,64,893,894,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+128,256,256,256,1405,1406,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+128,256,256,384,1917,1918,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+128,256,336,384,2685,2686,1,pi05 S2 bf16 min_traffic; pi05 S2 int8 min_traffic; robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic
+128,256,384,256,1917,1918,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+128,256,384,332,2685,2686,1,pi05 S2 bf16 min_traffic; pi05 S2 int8 min_traffic; robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic
+128,256,384,336,2685,2686,1,pi05 S2 bf16 min_traffic; pi05 S2 int8 min_traffic; robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic
+128,256,384,384,2685,2686,1,groot S1 bf16 min_traffic; groot S1 int8 min_traffic; groot S2 bf16 min_traffic; groot S2 int8 min_traffic; pi05 S2 bf16 min_traffic; pi05 S2 int8 min_traffic; robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic; ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic; ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+128,384,128,281,1533,1534,1,robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic
+128,384,257,64,1533,1534,1,ticvla S1 bf16 min_traffic; ticvla S2 bf16 min_traffic
+128,384,281,128,1533,1534,1,robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic
+128,384,384,384,3837,3838,1,robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic
+128,512,256,256,2429,2430,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+128,512,256,384,3453,3454,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+128,512,269,64,1917,1918,1,ticvla S2 bf16 min_traffic
+128,512,328,256,3453,3454,1,pi05 S2 bf16 min_traffic
+128,512,384,256,3453,3454,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+128,512,384,332,4989,4990,1,ticvla S1 bf16 min_traffic; ticvla S2 bf16 min_traffic
+128,512,384,384,4989,4990,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+128,640,384,384,6141,6142,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic; ticvla S1 bf16 min_traffic
+128,768,269,64,2685,2686,1,ticvla S2 int8 min_traffic
+128,768,384,384,7293,7294,1,ticvla S2 bf16 min_traffic
+128,1024,256,328,6525,6526,1,pi05 S2 bf16 min_traffic; pi05 S2 int8 min_traffic
+128,1024,256,384,6525,6526,1,pi05 S2 bf16 min_traffic; pi05 S2 int8 min_traffic
+128,1024,328,256,6525,6526,1,pi05 S2 int8 min_traffic
+128,1024,384,332,9597,9598,1,ticvla S1 int8 min_traffic; ticvla S2 int8 min_traffic
+128,1024,384,384,9597,9598,1,pi05 S2 bf16 min_traffic; pi05 S2 int8 min_traffic; ticvla S2 int8 min_traffic
+128,1152,64,257,3837,3838,1,ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic; ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+128,1152,257,64,3837,3838,1,ticvla S1 int8 min_traffic; ticvla S2 int8 min_traffic
+128,1152,384,384,10749,10750,1,ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic; ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+128,1408,384,384,13053,13054,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+128,1536,64,269,4989,4990,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+128,1536,128,384,4989,4990,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+128,1536,384,384,14205,14206,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+128,1664,64,341,5373,5374,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+128,1664,128,384,5373,5374,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+128,1664,378,384,15357,15358,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+128,1664,384,128,5373,5374,1,ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic
+128,1664,384,384,15357,15358,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+128,1920,384,384,17661,17662,1,ticvla S1 int8 min_traffic
+256,1,128,640,1278,1279,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+256,1,256,7,766,767,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,1,256,256,766,767,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,1,512,256,1022,1023,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,1,576,768,2814,2815,1,robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic
+256,1,634,640,2814,2815,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+256,1,640,640,2814,2815,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+256,1,640,768,2814,2815,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+256,1,768,256,1278,1279,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,1,768,640,2814,2815,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+256,1,768,768,2814,2815,1,robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic
+256,6,256,1,771,772,1,ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic
+256,6,512,256,1027,1028,1,ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic
+256,8,7,256,773,774,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,8,8,32,773,774,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,8,32,8,773,774,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,8,32,72,773,774,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,8,32,197,773,774,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,8,32,205,773,774,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,8,72,32,773,774,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,8,197,32,773,774,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,8,205,32,773,774,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,8,256,14,773,774,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,8,256,256,773,774,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,8,256,768,1285,1286,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,8,768,256,1285,1286,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,16,256,256,781,782,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,16,256,768,1293,1294,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,16,768,256,1293,1294,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,30,2,256,795,796,1,ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic
+256,30,64,603,1307,1308,1,ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic
+256,30,256,512,1051,1052,1,ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic
+256,30,512,512,1563,1564,1,ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic
+256,30,512,768,2075,2076,1,ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic
+256,30,603,64,1307,1308,1,ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic
+256,30,768,512,2075,2076,1,ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic
+256,32,256,768,1309,1310,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,72,256,256,837,838,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,197,64,197,962,963,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,197,197,64,962,963,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,197,256,256,962,963,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,197,256,384,1218,1219,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,197,512,256,1218,1219,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,205,512,256,1226,1227,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,256,512,640,2301,2302,1,ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic
+256,256,597,64,1533,1534,1,ticvla S2 bf16 min_traffic
+256,256,640,588,3069,3070,1,robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic
+256,256,640,640,3069,3070,1,robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic; ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic; ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+256,256,640,720,3069,3070,1,robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic
+256,256,640,768,3069,3070,1,ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic; ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+256,256,720,640,3069,3070,1,robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic
+256,256,768,588,3069,3070,1,robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic
+256,256,768,640,3069,3070,1,robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic
+256,256,768,768,3069,3070,1,robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic; ticvla S2 bf16 min_traffic
+256,512,128,281,1789,1790,1,robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic
+256,512,256,256,1277,1278,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,512,256,384,1789,1790,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,512,256,512,1789,1790,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,512,256,768,2301,2302,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,512,281,128,1789,1790,1,robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic
+256,512,512,256,1789,1790,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,512,768,256,2301,2302,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,512,768,640,5373,5374,1,ticvla S2 int8 min_traffic
+256,512,768,768,5373,5374,1,robodual S2 bf16 min_traffic; robodual S2 int8 min_traffic
+256,768,384,384,3837,3838,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,768,384,768,5373,5374,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,768,640,640,7677,7678,1,ticvla S2 bf16 min_traffic
+256,768,640,768,7677,7678,1,ticvla S2 bf16 min_traffic
+256,768,653,64,3069,3070,1,ticvla S2 bf16 min_traffic
+256,768,768,384,5373,5374,1,robodual S1 bf16 min_traffic; robodual S1 int8 min_traffic
+256,1024,640,640,9981,9982,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+256,1024,640,768,9981,9982,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+256,1024,768,588,9981,9982,1,ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic; ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+256,1280,64,513,4605,4606,1,ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic; ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+256,1280,513,64,4605,4606,1,ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic; ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+256,1280,768,768,12285,12286,1,ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic; ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+256,1536,64,653,5373,5374,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+256,1536,128,640,5373,5374,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+256,1536,640,640,14589,14590,1,ticvla S2 int8 min_traffic
+256,1536,640,768,14589,14590,1,ticvla S2 int8 min_traffic
+256,1536,653,64,5373,5374,1,ticvla S2 int8 min_traffic
+256,1536,768,640,14589,14590,1,ticvla S2 bf16 min_traffic
+256,1792,64,597,6141,6142,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+256,1792,128,640,6141,6142,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+256,1792,512,128,4349,4350,1,ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic
+256,1792,597,64,6141,6142,1,ticvla S2 int8 min_traffic
+256,1792,634,640,16893,16894,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+256,1792,640,640,16893,16894,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+256,1792,640,768,16893,16894,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+256,1792,768,640,16893,16894,1,ticvla S2 bf16 min_traffic; ticvla S2 int8 min_traffic
+256,2048,512,512,8957,8958,1,ticvla S1 bf16 min_traffic; ticvla S1 int8 min_traffic
+256,2048,768,588,19197,19198,1,ticvla S2 int8 min_traffic
+256,4352,768,768,39933,39934,1,ticvla S2 int8 min_traffic

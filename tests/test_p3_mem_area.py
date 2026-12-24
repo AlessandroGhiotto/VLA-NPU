@@ -12,6 +12,7 @@ import dse_quant as DQ  # noqa: E402
 import hierarchy as HI  # noqa: E402
 import hw_cost as HC  # noqa: E402
 import stages as ST  # noqa: E402
+from dse_mem import MEM_SCHEMES as DM_SCHEMES  # noqa: E402
 
 SCHEME = "W8A8 static attn-int8 rescale-vector"
 ENG = (64, 64 * 64, 1, ("int8", "bf16"), True, False)    # N, spad_kb, vec_mult, mac formats, rescale, dequantizer
@@ -78,6 +79,29 @@ class Options(unittest.TestCase):
         t = lambda o: sum(r["reps"] * r["bytes"] for r in HI.kernel_rows("groot", "S1", "bf16", hw, prm,
                                                                           HI.Memory(), options=o))
         self.assertLess(t(("groot_kv_once",)), t(()))
+
+    def test_pi05_table_every_scheme(self):
+        """The 37 modulation Linears become table reads for every scheme."""
+        for sch in DM_SCHEMES:
+            with self.subTest(scheme=sch):
+                base = ST.stage_kernels_q("pi05", sch)
+                new = HI.apply_options("pi05", base, ("pi05_adarms_table",))
+                mod = lambda stg: sum(k.kind == "gemm" and k.dims["N"] == 3 * k.dims["K"] for k in stg["denoise"][0])
+                self.assertEqual((mod(base), mod(new)), (37, 0))
+                n = sum(k.kind == "gemm" for k in base["denoise"][0]) - sum(k.kind == "gemm" for k in new["denoise"][0])
+                self.assertIn(n, (37, 39))
+
+    def test_groot_kv_once_every_scheme(self):
+        """The 32 K / V projections move out of the step for every scheme, also when the input arrives in bf16 and is
+        quantized inside the stage; no kernel is lost, and the per-step noise input (I0) stays."""
+        for s in DM_SCHEMES:
+            with self.subTest(scheme=s):
+                base = ST.stage_kernels_q("groot", s)
+                new = HI.apply_options("groot", base, ("groot_kv_once",))
+                kv, rest = new["denoise@kv"][0], new["denoise"][0]
+                self.assertEqual(sum(k.kind == "gemm" for k in kv), 32)
+                self.assertEqual(len(kv) + len(rest), len(base["denoise"][0]))
+                self.assertFalse(any(n.startswith("I0") for k in kv for n in k.reads))
 
     def test_groot_kv_items_only_with_option(self):
         off = HI.l2_items("groot", "bf16", "bf16")

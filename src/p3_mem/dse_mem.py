@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Design sweep with the memory hierarchy (part 3b, host).
 
-The part-3a sweep (src/p3_quant/dse_quant.py) on the schemes 3a chose, at vector width 1, with the part-3b terms
-(src/p3_mem/hierarchy.py) switched on level by level (hierarchy.LEVELS):
+The part-3a sweep (src/p3_quant/dse_quant.py) on the schemes 3a chose and the W8A8 scheme with
+accuracy evidence, at vector width 1, with the part-3b terms (src/p3_mem/hierarchy.py) switched on level by level (hierarchy.LEVELS):
   off      = part 3a: cost_params.json, no fill, all operands double-buffered, no L2, separate DRAMs, no boundary
   checked  exposed fill with the refitted lat / c_tile (configs/p3/cost_params_fill.json), per-operand double
            buffering (tiling "min_traffic_any_db"), L2, one shared LPDDR for two engines on one chip (contention),
            the S2 -> S1 boundary conversion when the two systems' interface formats differ
   all      checked + weight prefetch + on-chip int32 ("analytical, not simulator-checked")
 Knobs: dse.ARRAYS, SPAD_KB, BWS, CLOCKS; tiling heuristic / min_traffic (+ min_traffic_any_db at checked / all);
-schemes SCHEMES4; L2_GRID (checked / all; off has no L2).
+schemes MEM_SCHEMES; L2_GRID (checked / all; off has no L2).
 
 Per-kernel arrays: each kernel is costed once per (model, level, system, N, scratchpad, scheme, tiling)
 (hierarchy._row + apply_stage_terms, as kernel_rows; jobs run in parallel, DSE_WORKERS processes). The L2 plan
@@ -38,10 +38,9 @@ area), times rounded to 3 decimals in ms and multiplied by DSE_TIME_MARGIN as in
                  interface formats differ;
                  "two engines, one chip, S2 every k" (CHIP): an S2 engine and an S1 engine with equal bw_gbs and l2_mb
                  on one LPDDR; each engine has its own N, scratchpad, tiling, clock and scheme;
-                 S1 time = contention.s1_time_shared(t1, m1, t2, m2, k, P1) (DEFAULT_RULE, "fair": stretched by S2's
-                 DRAM duty u2 rho2 = min(1, t2 / (k P1)) m2 / t2, u2 from S2's time alone);
-                 S2 time = the same function with the roles swapped, s1_time_shared(t2, m2, t1, m1, 1, P1): S2 is
-                 stretched by S1's DRAM duty min(1, t1 / P1) m1 / t1 (S1 runs once per P1, k times per S2 window);
+                 fair sharing. S1 time = contention.s1_time_worst(t1, m1, t2, m2): the run that S2 overlaps
+                 entirely, because every S1 run has the deadline;
+                 S2 time = contention.s2_time_stretched(t2, m2, m1, P1): S2 loses DRAM time to every S1 run it meets;
                  feasible when S1 (shared) <= D1 and S2 (shared) <= k P1; area = chip_area([S2, S1], bw, L2).
                  The pair search is exact: per (bw, L2, S2 scheme, S1 scheme) group each side keeps only the rows
                  not dominated in (engine area, time, DRAM-busy time, energy) (the constraints and the objective
@@ -57,11 +56,15 @@ L2, clock, with the partner scheme equal to the own scheme (the selection uses e
 
   python3 src/p3_mem/dse_mem.py
   -> results/p3_mem/space.csv, designs.csv, ablation.csv
+     designs_supported.csv (only formats.SUPPORTED), designs_margin10.csv and designs_supported_margin10.csv (every
+     predicted time 10% longer)
+  MEM_BW_MAX=inf MEM_L2_MAX=inf MEM_OUT=p3_mem_unbounded python3 src/p3_mem/dse_mem.py   (without the limits)
 """
 import csv
 import itertools
 import multiprocessing as mp
 import os
+import re
 import sys
 import time
 from functools import lru_cache
@@ -82,17 +85,19 @@ import dse_space as DS  # noqa: E402
 import hw_cost as H  # noqa: E402
 import realtime as RT  # noqa: E402
 import stages as ST  # noqa: E402
-from formats import SCHEMES, interface_format  # noqa: E402
+from formats import SCHEMES, SUPPORTED, interface_format  # noqa: E402
 
-# Optional bounds (part-3 feedback): MEM_BW_MAX (GB/s) and MEM_L2_MAX (MB) cut the grids; MEM_OUT names the results
-# directory (default results/p3_mem, the unbounded sweep).
+# Limits (part-3 feedback): DRAM about 100 GB/s and L2 8 MB by default. MEM_BW_MAX (GB/s) and MEM_L2_MAX (MB) change
+# them ("inf" = the whole grid) and MEM_OUT names the results directory (default results/p3_mem).
 OUT = ROOT.parent / "results" / os.environ.get("MEM_OUT", "p3_mem")
 FILL_PARAMS = ROOT.parent / "configs" / "p3" / "cost_params_fill.json"
-_BW_MAX = float(os.environ.get("MEM_BW_MAX", "inf"))
-_L2_MAX = float(os.environ.get("MEM_L2_MAX", "inf"))
+_BW_MAX = float(os.environ.get("MEM_BW_MAX", 102.4))
+_L2_MAX = float(os.environ.get("MEM_L2_MAX", 8))
 ARRAYS, SPAD_KB, CLOCKS = dse.ARRAYS, dse.SPAD_KB, dse.CLOCKS
 BWS = [b for b in dse.BWS if b <= _BW_MAX]
-SCHEMES4 = ("bf16", "W8A8 static attn-int8 rescale-vector", "W8A8 static attn-int8 rescale-array", "W4A16")
+MEM_SCHEMES = ("bf16", "W8A8 static attn-int8 rescale-vector", "W8A8 static attn-int8 rescale-array", "W4A16",
+               "W8A8 dynamic attn-bf16 rescale-vector", "W8A8 dynamic attn-bf16 rescale-array")
+NS = len(MEM_SCHEMES)
 L2_GRID = tuple(m for m in (0, 1, 2, 4, 8, 16, 32) if m <= _L2_MAX)
 LEVEL_NAMES = ("off", "checked", "all")
 LEVEL_POLICIES = {"off": ("heuristic", "min_traffic"),
@@ -106,7 +111,7 @@ SPLIT_LEAK = "logic_leakage_w_per_mm2" in EN     # logic and SRAM/PHY leak at di
 DRAM_PJ = dse.EN["dram_pj_per_byte"]
 BW_A, F_A = np.array(BWS, dtype=float), np.array(CLOCKS, dtype=float)
 V2 = np.array([(RT.volt(f) / RT.volt(1.0)) ** 2 for f in CLOCKS])
-SID = {s: i for i, s in enumerate(SCHEMES4)}
+SID = {s: i for i, s in enumerate(MEM_SCHEMES)}
 
 
 @lru_cache(maxsize=None)
@@ -253,7 +258,7 @@ def _times(a, dram, l2, nodb, fill, lanes, prm):
 def _job(args):
     """Per-system arrays of one (model, options, level, N, scratchpad, scheme, tiling):
     {system: (T (P, L, BW, F), M (P, L, BW), E (P, L, F), D (P, L), L2B (P, L), flags)}; P = partner schemes
-    (SCHEMES4; 1 at level off), L = L2_GRID (1 at off); flags = (single-buffered DRAM bytes, prefetch fill bytes
+    (MEM_SCHEMES; 1 at level off), L = L2_GRID (1 at off); flags = (single-buffered DRAM bytes, prefetch fill bytes
     saved, on-chip bytes saved) per run."""
     key, opts, level, N, spad, scheme, pol = args
     prm, mem = params(level), HI.LEVELS[level]
@@ -273,11 +278,11 @@ def _job(args):
             D = dram_kc
             out[system] = (T[None, None], M[None, None], E[None, None], np.array([[D]]), np.zeros((1, 1)), flags)
             continue
-        P, L = len(SCHEMES4), len(L2_GRID)
+        P, L = len(MEM_SCHEMES), len(L2_GRID)
         T, M = np.zeros((P, L, len(BWS), len(CLOCKS))), np.zeros((P, L, len(BWS)))
         E, D, L2B = np.zeros((P, L, len(CLOCKS))), np.zeros((P, L)), np.zeros((P, L))
         cache = {}
-        for pi, partner in enumerate(SCHEMES4):
+        for pi, partner in enumerate(MEM_SCHEMES):
             s2, s1 = (scheme, partner) if system == "S2" else (partner, scheme)
             for li, l2 in enumerate(L2_GRID):
                 plan = _PLANS[(key, opts, s2, s1, l2)] if l2 else frozenset()
@@ -322,7 +327,7 @@ class Space:
 
     def __init__(self):
         self.bundles = {}
-        self.l2_used = {}           # (key, opts) -> (4 s2, 4 s1, L) MB pinned
+        self.l2_used = {}           # (key, opts) -> (S2 scheme, S1 scheme, L) MB pinned
         self.l2_names = {}          # (key, opts, s2, s1, l2) -> "stage/buffer ..." of the pinned items
 
     def _idx(self, key, opts, level, N, spad, pol):
@@ -342,7 +347,7 @@ class Space:
             for system in ("S2", "S1"):
                 s = b[system]
                 for h, (N, spad, pol) in enumerate(b["hws"]):
-                    for si, sch in enumerate(SCHEMES4):
+                    for si, sch in enumerate(MEM_SCHEMES):
                         p = 0 if level == "off" else si
                         ea = round(engine_area(N, spad, sch), 3)
                         for li, l2 in enumerate(L):
@@ -384,17 +389,17 @@ def sweep(models=None, levels=LEVEL_NAMES, option_sets=None):
         if key in models:
             runs.append((key, tuple(opts), "all"))
     for key in models:                              # load once in the parent; forked workers share them
-        for s in SCHEMES4:
+        for s in MEM_SCHEMES:
             ST.stage_kernels_q(key, s)
     space = Space()
     t0 = time.time()
     l2_runs = sorted({(key, opts) for key, opts, lv in runs if lv != "off"})
-    ijobs = [(key, opts, a, b) for key, opts in l2_runs for a in SCHEMES4 for b in SCHEMES4]
+    ijobs = [(key, opts, a, b) for key, opts in l2_runs for a in MEM_SCHEMES for b in MEM_SCHEMES]
     for (key, opts, a, b), items in _pool(_items_job, ijobs, "L2 item lists"):
         _ITEMS[(key, opts, a, b)] = items
     for key, opts in l2_runs:
-        used = np.zeros((4, 4, len(L2_GRID)))
-        for a, b in itertools.product(SCHEMES4, SCHEMES4):
+        used = np.zeros((NS, NS, len(L2_GRID)))
+        for a, b in itertools.product(MEM_SCHEMES, MEM_SCHEMES):
             items = _ITEMS[(key, opts, a, b)]
             for li, l2 in enumerate(L2_GRID):
                 plan = HI.l2_plan(items, l2) if l2 else frozenset()
@@ -407,13 +412,13 @@ def sweep(models=None, levels=LEVEL_NAMES, option_sets=None):
         print(f"  L2 plans: {len(ijobs)} item lists, {time.time() - t0:.0f} s", flush=True)
     order = {"robodual": 0, "ticvla": 1, "groot": 2, "pi05": 3}
     jobs = [(key, opts, lv, N, spad, s, pol) for key, opts, lv in sorted(runs, key=lambda r: order.get(r[0], 9))
-            for N, spad, s, pol in itertools.product(ARRAYS, SPAD_KB, SCHEMES4, LEVEL_POLICIES[lv])]
+            for N, spad, s, pol in itertools.product(ARRAYS, SPAD_KB, MEM_SCHEMES, LEVEL_POLICIES[lv])]
     res = dict(_pool(_job, jobs, "kernel arrays"))
     for key, opts, lv in runs:
         hws = list(itertools.product(ARRAYS, SPAD_KB, LEVEL_POLICIES[lv]))
         b = {"hws": hws}
         for system in ("S2", "S1"):
-            parts = [[res[(key, opts, lv, N, spad, s, pol)][system] for s in SCHEMES4] for N, spad, pol in hws]
+            parts = [[res[(key, opts, lv, N, spad, s, pol)][system] for s in MEM_SCHEMES] for N, spad, pol in hws]
             b[system] = {name: np.array([[p[i] for p in row] for row in parts])
                          for i, name in enumerate(("T", "M", "E", "D", "L2B", "FL"))}
         space.bundles[(key, opts, lv)] = b
@@ -432,7 +437,7 @@ def rows_3a(space):
         for system in ("S2", "S1"):
             s = b[system]
             for h, (N, spad, pol) in enumerate(b["hws"]):
-                for si, sch in enumerate(SCHEMES4):
+                for si, sch in enumerate(MEM_SCHEMES):
                     for bi, bw in enumerate(BWS):
                         a = round(DQ.pair_area(N, spad, bw, 1, sch, sch), 3)
                         for fi, f in enumerate(CLOCKS):
@@ -464,7 +469,7 @@ def _sel_arrays(b, level, margin):
             T, M = T * margin, M * margin
         E = _round(1e3 * s["E"], 4)
         if level == "off":                          # no partner dependence: broadcast the partner axis
-            T, M, E = (np.repeat(x, 4, axis=2) for x in (T, M, E))
+            T, M, E = (np.repeat(x, NS, axis=2) for x in (T, M, E))
         if system == "S1":                          # own axis = S1 scheme, partner = S2 scheme -> (S2, S1)
             T, M, E = (np.swapaxes(x, 1, 2) for x in (T, M, E))
         out[system] = (T / 1e3, M / 1e3, E)
@@ -510,11 +515,13 @@ def _pareto(V):
     return idx[~dom]
 
 
-def _bundle_designs(space, key, opts, level, margin, l2_only=None, objective="area"):
-    """l2_only: restrict the L2 size to this value (MB) in both design kinds (used by l2_curve.py); None = the sweep.
+def _bundle_designs(space, key, opts, level, margin, l2_only=None, objective="area", supported=False):
+    """supported: only the schemes with accuracy evidence (formats.SUPPORTED).
+    l2_only: restrict the L2 size to this value (MB) in both design kinds (used by l2_curve.py); None = the sweep.
     objective: "area" = least area, then least average power (the main selection); "power" = least average power,
     then least area."""
     assert objective in ("area", "power"), objective
+    use = [not supported or s in SUPPORTED for s in MEM_SCHEMES]
     b = space.bundles[(key, opts, level)]
     hws = b["hws"]
     Hn, L = len(hws), (1 if level == "off" else len(L2_GRID))
@@ -523,21 +530,22 @@ def _bundle_designs(space, key, opts, level, margin, l2_only=None, objective="ar
     T2, M2, E2 = sel["S2"]
     T1, M1, E1 = sel["S1"]
     FL2, FL1 = b["S2"]["FL"], b["S1"]["FL"]
-    used = space.l2_used.get((key, opts), np.zeros((4, 4, len(L2_GRID))))
+    used = space.l2_used.get((key, opts), np.zeros((NS, NS, len(L2_GRID))))
     # one chip with one engine: area (H, S2, S1, L, BW)
-    AR = np.array([[[[[one_chip_area(N, spad, bw, l2, a, c) for bw in BWS] for l2 in l2s] for c in SCHEMES4]
-                    for a in SCHEMES4] for N, spad, _ in hws])
+    AR = np.array([[[[[one_chip_area(N, spad, bw, l2, a, c) for bw in BWS] for l2 in l2s] for c in MEM_SCHEMES]
+                    for a in MEM_SCHEMES] for N, spad, _ in hws])
+    AR = np.where(np.logical_and.outer(use, use)[None, :, :, None, None], AR, np.inf)
     if l2_only is not None and level != "off":
         AR = np.where(np.array(l2s)[None, None, None, :, None] == l2_only, AR, np.inf)
-    LG = np.array([[[engine_logic(N, a, c) for c in SCHEMES4] for a in SCHEMES4]
+    LG = np.array([[[engine_logic(N, a, c) for c in MEM_SCHEMES] for a in MEM_SCHEMES]
                    for N, spad, _ in hws])[:, :, :, None, None]
     m0 = RT.MODELS[key]
     out = []
 
     fronts = {}
     if level != "off":
-        for (bi, bw), li, (i, s2), (j, s1) in itertools.product(enumerate(BWS), range(L), enumerate(SCHEMES4),
-                                                                enumerate(SCHEMES4)):
+        for (bi, bw), li, (i, s2), (j, s1) in itertools.product(enumerate(BWS), range(L), enumerate(MEM_SCHEMES),
+                                                                enumerate(MEM_SCHEMES)):
             sides = []
             for T, M, E, own in ((T2, M2, E2, s2), (T1, M1, E1, s1)):
                 ea = np.array([engine_area(N, spad, own) for N, spad, _ in hws])
@@ -547,6 +555,8 @@ def _bundle_designs(space, key, opts, level, margin, l2_only=None, objective="ar
                 # the logic area is a front axis only when it changes the leakage (split rates); otherwise the
                 # fronts (and so every tie) stay those of part 3
                 V = np.stack(cols if SPLIT_LEAK else cols[:4], 1)
+                if own == s2 and T is T2:       # S1's worst run grows with S2's DRAM share: a slower S2 can be better
+                    V = np.column_stack([V, cols[2] / cols[1]])
                 keep = _pareto(V)
                 sides.append(([divmod(int(x), len(CLOCKS)) for x in keep],
                               tuple(np.stack(cols, 1)[keep, c] for c in range(5))))
@@ -577,7 +587,7 @@ def _bundle_designs(space, key, opts, level, margin, l2_only=None, objective="ar
             same = np.diagonal(ok[h, i, j, li, bi])
             pw1 = np.diagonal(pw_all[h, i, j, li, bi])
             N, spad, pol = hws[h]
-            s2, s1 = SCHEMES4[i], SCHEMES4[j]
+            s2, s1 = MEM_SCHEMES[i], MEM_SCHEMES[j]
             both = s2 if s2 == s1 else f"{s2} / {s1}"
             l2 = l2s[li]
             return {"area_mm2": float(AR[h, i, j, li, bi]), "power_w": float(pw[h, i, j, li, bi, f2, f1]),
@@ -601,12 +611,13 @@ def _bundle_designs(space, key, opts, level, margin, l2_only=None, objective="ar
             t2, t1 = T2[:, :, 0, 0], T1[:, 0, :, 0]
             e2 = np.broadcast_to(E2[:, :, 0, 0][:, :, None, :], t2.shape)
             e1 = np.broadcast_to(E1[:, 0, :, 0][:, :, None, :], t1.shape)
-            ar = np.array([[[round(DQ.pair_area(N, spad, bw, 1, s, s), 3) for bw in BWS] for s in SCHEMES4]
+            ar = np.array([[[round(DQ.pair_area(N, spad, bw, 1, s, s), 3) for bw in BWS] for s in MEM_SCHEMES]
                            for N, spad, _ in hws])[..., None]
             ar = np.broadcast_to(ar, t2.shape)
-            lg = np.array([[[engine_logic(N, s) for bw in BWS] for s in SCHEMES4] for N, spad, _ in hws])[..., None]
+            lg = np.array([[[engine_logic(N, s) for bw in BWS] for s in MEM_SCHEMES] for N, spad, _ in hws])[..., None]
             lg = np.broadcast_to(lg, t2.shape)
-            ok2, ok1 = t2 <= k * P1, t1 <= D1
+            u = np.array(use)[None, :, None, None]
+            ok2, ok1 = (t2 <= k * P1) & u, (t1 <= D1) & u
             if not ok2.any() or not ok1.any():
                 return None
             arf, e2f, e1f, lgf = ar.ravel(), e2.ravel(), e1.ravel(), lg.ravel()
@@ -630,7 +641,7 @@ def _bundle_designs(space, key, opts, level, margin, l2_only=None, objective="ar
             h2, a2, b2, f2 = np.unravel_index(s2i[i], t2.shape)
             h1, a1, b1, f1 = np.unravel_index(s1i[j], t1.shape)
             (N2, sp2, pol2), (N1, sp1, pol1) = hws[h2], hws[h1]
-            s2, s1 = SCHEMES4[a2], SCHEMES4[a1]
+            s2, s1 = MEM_SCHEMES[a2], MEM_SCHEMES[a1]
             return {"area_mm2": float(a[i, j]), "power_w": float(pw[i, j]), "power_one_clock_w": "",
                     "s2_ms": round(float(t2[h2, a2, b2, f2]) * 1e3, 3), "s1_ms": round(float(t1[h1, a1, b1, f1]) * 1e3, 3),
                     "s2_ms_alone": "", "s1_ms_alone": "", "contention_rule": "",
@@ -648,16 +659,16 @@ def _bundle_designs(space, key, opts, level, margin, l2_only=None, objective="ar
             p2 = k * P1
             best = None
             for (bi, bw), (li, l2), (i, s2), (j, s1) in itertools.product(enumerate(BWS), enumerate(l2s),
-                                                                         enumerate(SCHEMES4), enumerate(SCHEMES4)):
-                if l2_only is not None and l2 != l2_only:
+                                                                         enumerate(MEM_SCHEMES), enumerate(MEM_SCHEMES)):
+                if (l2_only is not None and l2 != l2_only) or not (use[i] and use[j]):
                     continue
                 c2, c1 = fronts[(bi, li, i, j)]
                 if not len(c2) or not len(c1):
                     continue
                 A2, t2, m2, e2, L2e = (x[:, None] for x in c2[1])
                 A1, t1, m1, e1, L1e = (x[None, :] for x in c1[1])
-                t1s = CT.s1_time_shared(t1, m1, t2, m2, k, P1)
-                t2s = CT.s1_time_shared(t2, m2, t1, m1, 1, P1)
+                t1s = CT.s1_time_worst(t1, m1, t2, m2)
+                t2s = CT.s2_time_stretched(t2, m2, m1, P1)
                 ok = (t1s <= D1) & (t2s <= p2)
                 if not ok.any():
                     continue
@@ -686,7 +697,7 @@ def _bundle_designs(space, key, opts, level, margin, l2_only=None, objective="ar
                 best = (best[1], best[0], best[2])
             bi, li, i, j, (h2, f2), (h1, f1), t2s, t1s = best[2]
             (N2, sp2, pol2), (N1, sp1, pol1) = hws[h2], hws[h1]
-            s2, s1, bw, l2 = SCHEMES4[i], SCHEMES4[j], BWS[bi], l2s[li]
+            s2, s1, bw, l2 = MEM_SCHEMES[i], MEM_SCHEMES[j], BWS[bi], l2s[li]
             e2u = (N2, sp2, 1, *_units(s2))
             e1u = (N1, sp1, 1, *_units(s1))
             area = round(H.chip_area([e2u, e1u], bw, l2), 3)
@@ -744,16 +755,68 @@ def _bundle_designs(space, key, opts, level, margin, l2_only=None, objective="ar
     return out
 
 
-def best_designs(space, l2_only=None, keys=None, levels=None, objective="area"):
+def best_designs(space, l2_only=None, keys=None, levels=None, objective="area", supported=False, margin=None):
     """Least-area (objective "area") or least-power ("power") feasible designs per (model, options, level) x
-    operating point x k x kind. l2_only / keys / levels restrict the L2 size, the models and the levels."""
-    margin = float(os.environ.get("DSE_TIME_MARGIN", 1))
+    operating point x k x kind. l2_only / keys / levels restrict the L2 size, the models and the levels;
+    supported keeps only the schemes with accuracy evidence; margin (default DSE_TIME_MARGIN, else 1) multiplies
+    every predicted time."""
+    margin = float(os.environ.get("DSE_TIME_MARGIN", 1)) if margin is None else margin
     out = []
     for key, opts, level in space.bundles:
         if (keys is not None and key not in keys) or (levels is not None and level not in levels):
             continue
-        out += _bundle_designs(space, key, opts, level, margin, l2_only, objective)
+        out += _bundle_designs(space, key, opts, level, margin, l2_only, objective, supported)
     return out
+
+
+_SPACE = None          # the swept space, inherited by the forked workers of select
+
+
+def _select_job(kw):
+    return best_designs(_SPACE, **kw)
+
+
+def select(space, variants):
+    """[best_designs(space, **kw) for kw in variants], one process per variant (the selections are independent)."""
+    global _SPACE
+    _SPACE = space
+    workers = min(len(variants), int(os.environ.get("DSE_WORKERS", max(1, (os.cpu_count() or 2) - 2))))
+    try:
+        if workers < 2:
+            return [_select_job(kw) for kw in variants]
+        with mp.get_context("fork").Pool(workers) as pool:
+            return pool.map(_select_job, variants, chunksize=1)
+    finally:
+        _SPACE = None
+
+
+def worst_window(d, key):
+    """Largest DRAM share of S2 in a window as long as one S1 run, on a two-engine design row (S2's kernels in order;
+    no L2 credit). dse_mem uses S2's average share (contention.s1_time_worst); this column shows the difference."""
+    N, mb, pol = re.match(r"(\d+)x\d+ .* vec x1 (\d+) MB [\d.]+ GB/s (\w+)", d["s2_engine"]).groups()
+    hw = CM.Hardware(int(N), int(mb) * 2 ** 20 // int(N), d["bw_gbs"], d["s2_clock_ghz"], DQ.elem_bytes(d["s2_scheme"]),
+                     pol, {}, False)
+    prm, cyc = params(d["level"]), hw.freq_ghz * 1e6
+    stages = {}
+    for r in HI.kernel_rows(key, "S2", d["s2_scheme"], hw, prm, HI.LEVELS[d["level"]]):
+        t = HI.row_cycles(r, hw, prm) / cyc
+        stages.setdefault(r["stage"], (r["reps"], []))[1].append((t, min(t, r["bytes"] / (r["eta"] * hw.bw_gbs * 1e6))))
+    seq = np.array([x for reps, ks in stages.values() for x in ks * int(reps)])
+    t, m = (np.concatenate([[0.0], np.cumsum(c)]) for c in seq.T)
+    w = d["s1_ms"]
+    if t[-1] <= w:
+        return float(m[-1] / w)
+    s = np.concatenate([t[t + w <= t[-1]], t[t >= w] - w])
+    return float((np.interp(s + w, t, m) - np.interp(s, t, m)).max() / w)
+
+
+def add_worst_window(designs):
+    """Column s2_dram_share_worst on the feasible two-engine rows without a workload option and without an L2."""
+    keys = {m["name"]: k for k, m in RT.MODELS.items()}
+    for d in designs:
+        if d["design"] == CHIP and d["feasible"] and not d["options"] and not d["l2_mb"]:
+            d["s2_dram_share_worst"] = round(worst_window(d, keys[d["model"]]), 3)
+    return designs
 
 
 FAMILY = {ONE_K1: ONE_K1, ONE_K: ONE_K, TWO_NPU: CHIP, CHIP: CHIP}
@@ -834,8 +897,8 @@ def space_sizes():
     for key, m in RT.MODELS.items():
         for point, _ in DQ.operating_points(m):
             for lv in LEVEL_NAMES:
-                dims = {"array": len(ARRAYS), "scratchpad": len(SPAD_KB), "scheme": len(SCHEMES4),
-                        "partner scheme": 1 if lv == "off" else len(SCHEMES4), "tiling": len(LEVEL_POLICIES[lv]),
+                dims = {"array": len(ARRAYS), "scratchpad": len(SPAD_KB), "scheme": len(MEM_SCHEMES),
+                        "partner scheme": 1 if lv == "off" else len(MEM_SCHEMES), "tiling": len(LEVEL_POLICIES[lv]),
                         "bandwidth": len(BWS), "L2": 1 if lv == "off" else len(L2_GRID), "clock": len(CLOCKS)}
                 for system in ("S2", "S1"):
                     rows += DS.size_rows(f"dse_mem.py level {lv}", m["name"], point, system, dims)
@@ -846,15 +909,16 @@ def main():
     t0 = time.time()
     space = sweep(option_sets=OPTION_SETS)
     t1 = time.time()
-    designs = best_designs(space)
+    designs, supported, margin10, supported10, designs_pw = select(space, [
+        {}, {"supported": True}, {"margin": 1.1}, {"supported": True, "margin": 1.1}, {"objective": "power"}])
     print(f"  designs: {time.time() - t1:.0f} s", flush=True)
-    write("designs.csv", designs)
+    write("designs.csv", add_worst_window(designs))
+    write("designs_supported.csv", add_worst_window(supported))
+    write("designs_margin10.csv", margin10)
+    write("designs_supported_margin10.csv", supported10)
     DS.write_sizes(OUT / "space_size.csv", space_sizes())
     abl = ablation(designs)
     write("ablation.csv", abl)
-    t1 = time.time()
-    designs_pw = best_designs(space, objective="power")
-    print(f"  designs (least power): {time.time() - t1:.0f} s", flush=True)
     write("designs_power.csv", designs_pw)
     obj = objective_table(designs, designs_pw)
     write("objective.csv", obj)

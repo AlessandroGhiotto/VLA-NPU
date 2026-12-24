@@ -47,7 +47,7 @@ def latency():
     handles = [plt.Rectangle((0, 0), 1, 1, color=c) for c in (S2C, S1C)]
     handles.append(plt.Line2D([], [], color=S.INK, lw=1, ls=(0, (3, 2))))
     fig.legend(handles, ["System 2 (vision + VLM)", "System 1 (one run)",
-                         "S1 deadline (RTC models: min(s, H−s, d_max)·Δt)"], ncol=3, loc="lower center",
+                         "S1 deadline (RTC models: min(s, H−s)·Δt)"], ncol=3, loc="lower center",
                bbox_to_anchor=(0.5, -0.12), fontsize=7.5)
     S.save(fig, "realtime_latency")
 

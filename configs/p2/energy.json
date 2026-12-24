@@ -4,7 +4,6 @@
  "lane_op_pj": {"fp32": 0.8, "bf16": 0.4, "int8": 0.4},
  "sram_pj_per_byte": 0.25,
  "dram_pj_per_byte": 32.0,
- "acc_bytes": {"fp32": 4, "bf16": 4, "int8": 4},
  "pe_mm2": {"fp32": 0.0015, "bf16": 0.0005, "int8": 0.00012, "int8+bf16": 0.00062},
  "lane_mm2": 0.01,
  "sram_mm2_per_mb": 0.45,

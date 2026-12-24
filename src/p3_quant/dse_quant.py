@@ -19,11 +19,12 @@ bytes_k / (eta_k BW)) + lat_k / f). Energy (hw_cost.system_energy_q) does not de
 its clock dependence is V(f)^2 on the dynamic part, so it is computed once at 1 GHz and split into dynamic and DRAM
 energy. Area: hw_cost.npu_area with the scheme's MAC formats, rescale unit and dequantizer.
 
-Designs (best_designs): the three kinds and constraints of dse.py, for four scheme sets (SCHEME_SETS):
+Designs (best_designs): the three kinds and constraints of dse.py, for five scheme sets (SCHEME_SETS):
   "all schemes, mixing"        every scheme except "int8 (part 2)"; one NPU may run S2 and S1 under different
                                schemes and then carries the union of their MAC formats and units (pair_area); a
                                union without a PE area (fp32 with any other format, e.g. fp32 + bf16) is not offered
   "all schemes, one per NPU"   the same schemes; one NPU runs one scheme for both systems
+  "supported schemes, mixing"  only the schemes with accuracy evidence on VLAs (formats.SUPPORTED)
   "part 2 (no conversions)"    fp32, bf16, int8 (part 2), vec_mult 1 = part 2's "int8 allowed"
                                ("int8 (part 2)", every tensor int8 without conversions, is the reference only and
                                appears in this set alone)
@@ -43,6 +44,7 @@ bandwidth, vec_mult, clock). DSE_WORKERS (environment) sets the number of proces
   python3 src/p3_quant/dse_quant.py
   -> results/p3_quant/space.csv     every (model, system, knobs): time, energy, area
      results/p3_quant/designs.csv   least-area feasible design per scheme set x model x operating point x k x design
+     results/p3_quant/designs_margin10.csv   the same with every predicted time 10% longer
 """
 import csv
 import itertools
@@ -64,7 +66,7 @@ import dse_space as DS  # noqa: E402
 import hw_cost as H  # noqa: E402
 import realtime as RT  # noqa: E402
 import stages as ST  # noqa: E402
-from formats import FORMAT_BYTES, SCHEMES  # noqa: E402
+from formats import FORMAT_BYTES, SCHEMES, SUPPORTED  # noqa: E402
 
 OUT = ROOT.parent / "results" / os.environ.get("QUANT_OUT", "p3_quant")
 ARRAYS, SPAD_KB, BWS, CLOCKS, POLICIES = dse.ARRAYS, dse.SPAD_KB, dse.BWS, dse.CLOCKS, dse.POLICIES
@@ -72,6 +74,7 @@ VEC_MULTS = (1, 2, 4)
 ALL = tuple(s for s in SCHEMES if s != "int8 (part 2)")      # int8 (part 2) is the no-conversion reference
 SCHEME_SETS = {"all schemes, mixing": (ALL, True),
                "all schemes, one per NPU": (ALL, False),
+               "supported schemes, mixing": (SUPPORTED, True),
                "part 2 (no conversions)": (("fp32", "bf16", "int8 (part 2)"), False),
                "bf16 at least": (("fp32", "bf16"), False)}
 SET_VECS = {"part 2 (no conversions)": (1,), "bf16 at least": (1,)}
@@ -256,9 +259,9 @@ def _row_label(r):
     return label(r["N"], r["spad_kb"], r["scheme"], r["vec_mult"], r["bw_gbs"], r["tiling"])
 
 
-def _margin(space):
-    """DSE_TIME_MARGIN (environment, default 1) multiplies every time."""
-    margin = float(os.environ.get("DSE_TIME_MARGIN", 1))
+def _margin(space, margin=None):
+    """`margin` (default: DSE_TIME_MARGIN, else 1) multiplies every time."""
+    margin = float(os.environ.get("DSE_TIME_MARGIN", 1)) if margin is None else margin
     return space if margin == 1 else [{**r, "time_ms": r["time_ms"] * margin} for r in space]
 
 
@@ -282,9 +285,9 @@ def best_by_vec(space):
     return out
 
 
-def best_designs(space):
+def best_designs(space, margin=None):
     """Least-area designs per scheme set."""
-    space = _margin(space)
+    space = _margin(space, margin)
     out = []
     for name, (schemes, mixing) in SCHEME_SETS.items():
         allowed, vecs = set(schemes), set(SET_VECS.get(name, VEC_MULTS))
@@ -451,6 +454,7 @@ def main():
     write("space.csv", space)
     designs = best_designs(space)
     write("designs.csv", designs)
+    write("designs_margin10.csv", best_designs(space, margin=1.1))
     write("by_scheme.csv", best_by_scheme(space))
     write("vec_width.csv", best_by_vec(space))
     DS.write_sizes(OUT / "space_size.csv", space_sizes())

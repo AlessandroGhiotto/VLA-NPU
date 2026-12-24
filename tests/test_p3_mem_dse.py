@@ -18,7 +18,7 @@ import dse_quant as DQ  # noqa: E402
 import hierarchy as HI  # noqa: E402
 import hw_cost as H  # noqa: E402
 import realtime as RT  # noqa: E402
-from formats import SCHEMES  # noqa: E402
+from formats import SCHEMES, SUPPORTED  # noqa: E402
 
 MON_MODELS = ("smolvla", "ticvla_lean")
 _CACHE = {}
@@ -84,6 +84,64 @@ class OffEquals3a(unittest.TestCase):
                             got = space.time_s(key_, (), "off", system, N, spad, pol, s, s, 0, bw, f)
                             with self.subTest(model=key_, system=system, N=N, scheme=s, bw=bw, f=f):
                                 self.assertEqual(got, exp)
+
+
+class Limits(unittest.TestCase):
+    def test_default_limits(self):
+        """The professor's limits are the default: DRAM about 100 GB/s, L2 8 MB (MEM_BW_MAX, MEM_L2_MAX)."""
+        if "MEM_BW_MAX" in os.environ or "MEM_L2_MAX" in os.environ:
+            self.skipTest("limits set in the environment")
+        self.assertEqual(max(DM.BWS), 102.4)
+        self.assertEqual(max(DM.L2_GRID), 8)
+        self.assertEqual(DM.OUT.name, "p3_mem")
+
+    def test_supported_schemes_only(self):
+        space, designs = FULL()
+        sup = {(key(r), r["level"]): r for r in _no_margin(lambda: DM.best_designs(space, supported=True))}
+        n = 0
+        for r in designs:
+            q = sup[(key(r), r["level"])]
+            if q["feasible"]:
+                n += 1
+                self.assertTrue({q["s2_scheme"], q["s1_scheme"]} <= set(SUPPORTED))
+                self.assertGreaterEqual(q["area_mm2"], r["area_mm2"] - 1e-9)
+        self.assertGreater(n, 0)
+
+    def test_worst_run_meets_deadline(self):
+        _, designs = FULL()
+        n = 0
+        for r in designs:
+            if r["design"] == DM.CHIP and r["feasible"]:
+                n += 1
+                worst = r["s1_ms_alone"] + r["s1_dram_ms"] * r["s2_dram_ms"] / r["s2_ms_alone"]
+                self.assertLessEqual(worst, r["budget_ms"] + 0.51, key(r))
+        self.assertGreater(n, 0)
+
+
+class Front(unittest.TestCase):
+    def test_search_equals_exhaustive_two_engine_search(self):
+        """The non-dominated search returns the least area of every engine pair (SmolVLA, one scheme pair, no L2)."""
+        space, designs = FULL()
+        import contention as CT
+        b = space.bundles[("smolvla", (), "checked")]
+        sel = DM._sel_arrays(b, "checked", 1)
+        m = RT.MODELS["smolvla"]
+        P1, D1 = RT.s1_period(m), RT.s1_deadline(m)
+        for k in (2, 8):
+            best = np.inf
+            for i, s2 in enumerate(DM.MEM_SCHEMES):
+                for j, s1 in enumerate(DM.MEM_SCHEMES):
+                    a2 = np.array([DM.engine_area(N, sp, s2) for N, sp, _ in b["hws"]])
+                    a1 = np.array([DM.engine_area(N, sp, s1) for N, sp, _ in b["hws"]])
+                    for bi, bw in enumerate(DM.BWS):
+                        t2, m2 = sel["S2"][0][:, i, j, 0, bi][:, :, None, None], sel["S2"][1][:, i, j, 0, bi][:, None, None, None]
+                        t1, m1 = sel["S1"][0][:, i, j, 0, bi][None, None], sel["S1"][1][:, i, j, 0, bi][None, None, :, None]
+                        ok = (CT.s1_time_worst(t1, m1, t2, m2) <= D1) & (CT.s2_time_stretched(t2, m2, m1, P1) <= k * P1)
+                        a = np.where(ok, a2[:, None, None, None] + a1[None, None, :, None] + DM.phy_mm2(bw), np.inf)
+                        best = min(best, a.min())
+            r = next(r for r in designs if r["model"] == "SmolVLA" and r["point"] == "s = 15" and r["k"] == k
+                     and r["design"] == DM.CHIP and r["level"] == "checked")
+            self.assertAlmostEqual(r["area_mm2"], best, delta=0.006)
 
 
 class ChipArea(unittest.TestCase):

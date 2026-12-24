@@ -11,5 +11,7 @@
             "head_dim": 256, "adarms": true},
  "action_dim": 32,
  "action_horizon": {"pi05_base": 50, "pi05_droid": 15, "pi05_libero": 10},
- "num_steps_default": 10
+ "num_steps_default": 10,
+ "num_steps": 5,
+ "_num_steps_source": "RTC paper (papers/6.1, Sec. 4.2): pi0.5 at 50 Hz, s = 25, n = 5 denoising steps (76 ms on an RTX 4090). The control settings come from this experiment, so the step count does too; openpi's sample_actions default is 10."
 }

@@ -85,6 +85,14 @@ class Sets(unittest.TestCase):
         self.assertNotIn("int8 (part 2)", DQ.SCHEME_SETS["all schemes, mixing"][0])
         self.assertEqual(len(DQ.SCHEME_SETS["all schemes, one per NPU"][0]), len(F.SCHEMES) - 1)
 
+    def test_supported_set(self):
+        rows = [r for r in DESIGNS() if r["scheme_set"] == "supported schemes, mixing"]
+        self.assertTrue(any(r["feasible"] for r in rows))
+        for r in rows:
+            if r["feasible"]:
+                self.assertTrue({r["s2_scheme"], r["s1_scheme"]} <= set(F.SUPPORTED))
+        self.assertFalse(any("static" in s or "attn-int8" in s for s in F.SUPPORTED))
+
     def test_part2_sets_vec1_and_schemes(self):
         allowed = {"part 2 (no conversions)": {"fp32", "bf16", "int8 (part 2)"}, "bf16 at least": {"fp32", "bf16"}}
         for r in DESIGNS():

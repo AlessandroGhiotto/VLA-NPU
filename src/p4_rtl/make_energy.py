@@ -73,6 +73,12 @@ def build(base: dict, synth: list[dict], power: list[dict]) -> dict:
         f"leakage_w_per_mm2 stays for SRAM and PHY). Still literature (see _doc_p2): every fp32 and bf16 value, "
         f"lane_op_pj, sram and dram energies, sram_mm2_per_mb, lane_mm2, dram PHY area, dequantizer. Replaced values "
         f"under _literature.")
+    out["_caveat"] = (
+        "Do not compare number formats by power or energy with this file: mac_pj.int8 is the whole core (registers, "
+        "skews, sequencer, clock tree) while bf16 and fp32 are the arithmetic only, so int8 looks more expensive than "
+        "bf16. Also, int_lane_op_pj is the energy of one whole rescale, but hw_cost charges it 5-6 times per rescale "
+        "(under 1% of the energy), and pe_mm2.int8 leaves out about 13% of core area outside the PEs. Least-area "
+        "design choices do not depend on the energies.")
     out["_doc_p2"] = base.get("_doc", "")
     return out
 

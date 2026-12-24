@@ -16,7 +16,7 @@ class RoboDual(unittest.TestCase):
         names = {k for k in s if not k.startswith("_")}
         self.assertEqual(names, {"gen_vision", "gen_prefix", "gen_decode", "spec_encode", "spec_denoise"})
         self.assertEqual(s["gen_decode"]["multiplier"], 7)
-        self.assertEqual(s["spec_denoise"]["multiplier"], 20)
+        self.assertEqual(s["spec_denoise"]["multiplier"], 10)       # 5 DDIM steps x 2 passes
         for k in ("gen_vision", "gen_prefix", "gen_decode"):
             self.assertEqual(s[k]["system"], "S2")
         for k in ("spec_encode", "spec_denoise"):

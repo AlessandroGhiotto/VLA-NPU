@@ -178,7 +178,14 @@ def ws_cycles(M, N, K, rows, cols, double_buffer=True, preload_free=False):
 
 
 def os_cycles(M, N, K, rows, cols):
-    """Output-stationary array cycles of one GEMM (SCALE-Sim's model: K operand pairs streamed, then R + C to drain)."""
+    """Output-stationary array cycles of one GEMM: K operand pairs streamed, then the results shifted out row by row.
+    The last PE finishes at rows + cols + K - 2 and its column still needs `rows` cycles to leave the array."""
+    return math.ceil(M / rows) * math.ceil(N / cols) * (K + 2 * rows + cols - 2)
+
+
+def os_cycles_scalesim(M, N, K, rows, cols):
+    """SCALE-Sim's output-stationary count: `rows` cycles per fold shorter than os_cycles, because it writes the bottom
+    row before that row has read its last input. Used only to check SCALE-Sim's runs."""
     return math.ceil(M / rows) * math.ceil(N / cols) * (K + rows + cols - 2)
 
 
@@ -190,7 +197,7 @@ def is_cycles(M, N, K, rows, cols):
 def os_db_cycles(M, N, K, rows, cols):
     """Output-stationary with double-buffered accumulators: one fold every max(K, rows) cycles, one fill/drain."""
     folds = math.ceil(M / rows) * math.ceil(N / cols)
-    return (folds - 1) * max(K, rows) + K + rows + cols - 2
+    return (folds - 1) * max(K, rows) + K + 2 * rows + cols - 2
 
 
 def is_db_cycles(M, N, K, rows, cols):

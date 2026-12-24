@@ -115,8 +115,17 @@ def _tile(M, N, K, hw, forced=True, op_bytes=None, out_bytes=None):
 
 
 def _array(M, N, K, tile, hw):
+    """Array cycles of the tiled GEMM. Every dataflow restarts per tile of the dimension it streams: M for ws (whose N
+    and K tiles are whole folds), M and K for os, M and N for is."""
     rows = mapping.streamed_rows(M, tile, hw.lanes)
-    return mapping.array_cycles(hw.dataflow, rows, N, K, hw.lanes, hw.lanes, hw.preload_free) * math.ceil(M / tile.m)
+    cyc = lambda n, k: mapping.array_cycles(hw.dataflow, rows, n, k, hw.lanes, hw.lanes, hw.preload_free)
+    if hw.dataflow.startswith("os"):
+        one = sum(cyc(N, min(tile.k, K - k)) for k in range(0, K, tile.k))
+    elif hw.dataflow.startswith("is"):
+        one = sum(cyc(min(tile.n, N - n), K) for n in range(0, N, tile.n))
+    else:
+        one = cyc(N, K)
+    return one * math.ceil(M / tile.m)
 
 
 def gemm_cost(M, N, K, hw, forced=True):

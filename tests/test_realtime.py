@@ -51,9 +51,9 @@ class RealtimeTest(unittest.TestCase):
 
     def test_robodual_ticvla_points(self):
         r, t = RT.MODELS["robodual"], RT.MODELS["ticvla"]
-        self.assertEqual((r["P1"], r["D1"], r["k_trained"], r["reuse"]), (0.05, 0.05, 8, "trained"))
+        self.assertEqual((r["P1"], r["D1"], r["k_trained"], r["reuse"]), (1 / 15, 1 / 15, 8, "trained"))
         self.assertEqual((t["P1"], t["D1"], t["k_trained"], t["reuse"]), (0.1, 0.1, 20, "trained"))
-        self.assertEqual(RT.s1_period(r), 0.05)
+        self.assertEqual(RT.s1_period(r), 1 / 15)          # 15 Hz: the paper's real robot
         self.assertEqual(RT.s1_deadline(t), 0.1)
         self.assertEqual(RT.budget(t), 0.1)
 
@@ -75,6 +75,11 @@ class RealtimeTest(unittest.TestCase):
     def test_steps_match_multiplier(self):
         for key in ("smolvla", "groot", "pi05"):
             self.assertEqual(RT.stage_kernels(key)["denoise"][1], RT.MODELS[key]["steps"])
+
+    def test_steps_from_the_papers(self):
+        """π0.5: 5 steps, as in the RTC experiment that gives dt and s. RoboDual: 5 DDIM steps x 2 guidance passes."""
+        self.assertEqual(RT.stage_kernels("pi05")["denoise"][1], 5)
+        self.assertEqual(RT.stage_kernels("robodual")["spec_denoise"][1], 10)
 
     def test_interface_elems_from_workloads(self):
         """The link size in realtime.MODELS must equal what the recorder wrote in stages.json."""

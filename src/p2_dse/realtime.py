@@ -9,15 +9,14 @@ paper floors δ/Δt, ignoring sub-step timing; we round up to be safe). RTC free
 chunk (they are executed before it arrives) and requires
     d <= H - s        the new chunk arrives before the current one runs out
     d <= s            the previous inference has ended when the next one starts (one inference at a time)
-    d <= d_max        a trained limit on the delay, if the model has one (π0.7: 12 steps, 240 ms)
-so the latency budget at execution horizon s is min(s, H - s, d_max) * dt, at most floor(H/2) * dt. If the latency
+so the latency budget at execution horizon s is min(s, H - s) * dt, at most floor(H/2) * dt. If the latency
 is longer than s dt, RTC's loop simply replans less often (s grows to d): the robot keeps moving but reacts later.
 Without asynchronous inference (synchronous: the robot stops while the next chunk is computed) the robot is
 stopped for a fraction latency / (s dt + latency) of the time.
 
 System 2 (vision + VLM [+ adapter]) gives the context, System 1 (n denoising steps of the action expert) gives the
 chunk. Every released model runs S2 then S1 at each inference (k_trained = 1). The designs studied run S2 once
-every k S1 runs, k in K_SWEEP; S1 keeps its own period P1 = s dt and deadline D1 = min(s, H - s, d_max) dt (RoboDual and TIC-VLA have no chunk:
+every k S1 runs, k in K_SWEEP; S1 keeps its own period P1 = s dt and deadline D1 = min(s, H - s) dt (RoboDual and TIC-VLA have no chunk:
 P1 and D1 are given directly), and reuses the latest S2 output in between. For k >= 2 the reuse is a what-if (`reuse` label) for these models:
   one NPU, k = 1         T_S2 + T_S1 <= D1                                          (`one_npu_ok`)
   one NPU, S2 every k    T_S1 <= D1 and T_S2 / (k P1) + T_S1 / P1 <= 1; S1 has priority, S2 uses the idle time
@@ -50,31 +49,31 @@ OUT = REPO / "results" / "p2_realtime"
 
 # Control parameters from the papers and the vendors' documentation. `work`: recorded workload (results/p2_workloads).
 MODELS = {
-    "smolvla": {"name": "SmolVLA", "work": "smolvla", "dt": 1 / 30, "H": 50, "s": 15, "steps": 10, "d_max": None,
+    "smolvla": {"name": "SmolVLA", "work": "smolvla", "dt": 1 / 30, "H": 50, "s": 15, "steps": 10,
                 "k_trained": 1, "reuse": "what-if, state fresh",
-                "reuse_note": "state token refresh not costed: one-token pass through the 16 prefix layers, about 5% of S1",
+                "reuse_note": "state token refresh not costed: one-token pass through the 16 prefix layers, 6-8% of S1",
                 # prefix K/V: 32 buffers x 77120 elements (ops_prefix.csv outputs in stages.json minus the hidden state)
                 "interface_elems": 2467840,
                 "source": "SmolVLA paper: 30 fps, chunk n = 50, async threshold g = 0.7 (new chunk when 35 remain)"},
-    "groot": {"name": "GR00T N1.7", "work": "groot", "dt": 1 / 30, "H": 40, "s": 8, "steps": 4, "d_max": None,
+    "groot": {"name": "GR00T N1.7", "work": "groot", "dt": 1 / 30, "H": 40, "s": 8, "steps": 4,
               "target": 0.1, "k_trained": 1, "reuse": "what-if, state fresh",
               "reuse_note": "state encoder runs in the S2 adapter stage; moving it to S1 is not costed (small)",
               # adapter backbone tokens read by denoise (ops_adapter.csv B75, 1220608 B / 4); the state features are a fresh S1 input
               "interface_elems": 305152,
               "source": "Isaac-GR00T docs: 30 FPS execution, execution horizon 8 for real-time deployment "
                         "(policy.md, eval_so100.py); recommended inference rate >= 10 Hz (`target`, 100 ms)"},
-    "pi05": {"name": "π0.5", "work": "pi05", "dt": 0.02, "H": 50, "s": 25, "steps": 10, "d_max": None,
+    "pi05": {"name": "π0.5", "work": "pi05", "dt": 0.02, "H": 50, "s": 25, "steps": 5,
              "k_trained": 1, "reuse": "what-if, state stale", "reuse_note": "",
              "interface_elems": 2 * 18 * 1 * 968 * 256,       # prefix K/V: 2 x 18 layers x 968 tokens x 256
-             "source": "openpi pi05_base: H = 50, 10 denoising steps (sample_actions default); RTC paper (papers/6.1, §4.2): π0.5 at 50 Hz (dt = 20 ms), executes s = 25 actions; 76 ms on an RTX 4090 with 5 steps"},
+             "source": "openpi pi05_base: H = 50; RTC paper (papers/6.1, §4.2): π0.5 at 50 Hz (dt = 20 ms), executes s = 25 actions, 5 denoising steps (76 ms on an RTX 4090); openpi's default is 10 steps"},
     # No RTC chunk: S1 is a policy that runs at a fixed rate (P1, D1) and reads the latest S2 output; there is no
-    # H, s, steps or d_max. The k trained for is the S2 reuse the authors use.
-    "robodual": {"name": "RoboDual", "work": "robodual", "dt": 0.05, "P1": 0.05, "D1": 0.05, "k_trained": 8,
+    # H, s or steps. The k trained for is the S2 reuse the authors use.
+    "robodual": {"name": "RoboDual", "work": "robodual", "dt": 1 / 15, "P1": 1 / 15, "D1": 1 / 15, "k_trained": 8,
                  "reuse": "trained", "reuse_note": "",
                  # generalist hidden states of the prompt and the generated tokens (stages.json _model.interface_elems)
                  "interface_elems": 131072,          # 32 positions x 4096 (one action: 24 + 1 + 7)
-                 "source": "RoboDual §4.4 and Fig. 1 (20 Hz specialist), evaluate_calvin.py (generalist every 8 steps, "
-                           "10 DDIM steps, CFG)"},
+                 "source": "RoboDual paper: 15 Hz control on the real robot, 5 DDIM steps; released code: generalist every 8 "
+                           "steps, CFG (2 passes). The 20 Hz of Fig. 1 is the robot's non-blocking controller"},
     "ticvla": {"name": "TIC-VLA", "work": "ticvla", "dt": 0.1, "P1": 0.1, "D1": 0.1, "k_trained": 20,
                "reuse": "trained", "reuse_note": "",
                # values of the last VLM layer's cache over image, text and generated tokens (stages.json _model.interface_elems)
@@ -93,7 +92,7 @@ S2_STAGES = ("vision", "connector", "prefix", "adapter")
 for _m in MODELS.values():
     if "H" in _m:                                  # RTC models: P1 = s dt, D1 = budget
         _m["P1"] = _m["s"] * _m["dt"]
-        _m["D1"] = min(_m["s"], _m["H"] - _m["s"], _m["d_max"] or _m["H"]) * _m["dt"]
+        _m["D1"] = min(_m["s"], _m["H"] - _m["s"]) * _m["dt"]
 K_SWEEP = [1, 2, 4, 8, 16, 24, 32]
 
 # Reference NPUs: one N x N WS array with N vector lanes and 64 KB of scratchpad per lane; LPDDR5(X)-class DRAM.
@@ -115,11 +114,11 @@ def k_values(m):
 
 
 def budget(m, s=None):
-    """Latency budget (s) at execution horizon s: min(s, H - s, d_max) controller steps; D1 if there is no chunk."""
+    """Latency budget (s) at execution horizon s: min(s, H - s) controller steps; D1 if there is no chunk."""
     if "H" not in m:
         return m["D1"]
     s = m["s"] if s is None else s
-    d = min(s, m["H"] - s, m["d_max"] or m["H"])
+    d = min(s, m["H"] - s)
     return d * m["dt"]
 
 
@@ -164,8 +163,6 @@ def min_horizon(m, latency):
     if "H" not in m:
         return None
     d = math.ceil(latency / m["dt"] - 1e-9)
-    if m["d_max"] and d > m["d_max"]:
-        return None
     return d if d <= m["H"] - d else None
 
 
@@ -209,7 +206,7 @@ def write(name, rows):
 def main():
     prm = CM.load_params()
     write("budgets.csv", [{"model": m["name"], "dt_ms": round(1e3 * m["dt"], 2), "H": m.get("H", ""),
-                           "s": m.get("s", ""), "steps": m.get("steps", ""), "d_max": m.get("d_max") or "",
+                           "s": m.get("s", ""), "steps": m.get("steps", ""),
                            "budget_ms": round(1e3 * budget(m), 1),
                            "best_budget_ms": round(1e3 * best_budget(m), 1),
                            "replan_hz": round(1 / s1_period(m), 1),

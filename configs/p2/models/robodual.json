@@ -25,7 +25,8 @@
   "depth_vit": {"dim": 256, "depth": 6, "heads": 8, "dim_head": 64, "mlp_dim": 1024, "channels": 1, "patch_size": 16},
   "num_obs_latents": 8,
   "static_frames": 2, "gripper_frames": 1,
-  "num_inference_steps": 10, "cfg_passes": 2,
+  "num_inference_steps": 5, "cfg_passes": 2,
+  "_steps_source": "paper (arXiv 2410.08001): DDIM with 5 steps at inference; the released README and training code use 5 as well. Only evaluate_calvin.py:262 uses 10.",
   "k_trained": 8,
   "_k_source": "evaluate_calvin.py / dual_sys_evaluation.py: the generalist runs when (step + 1) % 8 == 0 or step == 0; the specialist runs every step"
  }

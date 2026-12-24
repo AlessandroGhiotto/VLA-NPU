@@ -21,7 +21,8 @@ Inference (PI0Pytorch.sample_actions):
            step. π0.5 conditions on the flow time with adaptive RMSNorm: each of the 2 norms per layer and the
            final norm has a Linear(1024 -> 3x1024) giving scale, shift and a gate on the residual. H = 50 action
            tokens (pi05_base; pi05_droid uses 15, pi05_libero 10) attend to the 968 prefix K/V (padding mask) and
-           to each other (bidirectional). x10 steps (openpi's default num_steps; the RTC paper runs π0.5 with 5).
+           to each other (bidirectional). x5 steps, as in the RTC
+           paper's π0.5 experiment, which also gives the control settings (openpi's default num_steps is 10).
            The state is not an input of the expert (it is in the prefix).
 Not modelled: the token embedding lookup (a gather) and the sqrt(width) scale of the text embeddings, the
 sinusoidal time embedding (elementwise, 1 x 1024), image resizing on the host.
@@ -58,7 +59,7 @@ IMG, CAMERAS = V["image_size"], CFG["cameras"]
 TOKENS_PER_IMAGE = (IMG // V["patch_size"]) ** 2                    # 256
 TEXT_TOKENS = ARGS.text_tokens                                      # 200, padded (state included)
 L = CAMERAS * TOKENS_PER_IMAGE + TEXT_TOKENS                        # 968
-H, STEPS, ACTION_DIM = ARGS.horizon, CFG["num_steps_default"], CFG["action_dim"]
+H, STEPS, ACTION_DIM = ARGS.horizon, CFG["num_steps"], CFG["action_dim"]
 NEG = -2.3819763e38                                                 # openpi's additive mask value
 
 

@@ -33,6 +33,7 @@ systems is also reported. A design with no feasible hardware point is written wi
   python3 src/p2_dse/dse.py
   -> results/p2_dse/space.csv     every (model, system, knobs): time, energy, area
      results/p2_dse/designs.csv   cheapest feasible design per model x operating point x design
+     results/p2_dse/designs_margin10.csv   the same with every predicted time 10% longer
      results/p2_dse/knobs.csv     per stage: speed-up / energy change of each knob from a base point
 """
 import csv
@@ -175,11 +176,10 @@ def label(r, clock=True):
             + (f"{r['clock_ghz']:g} GHz " if clock else "") + r["tiling"])
 
 
-def best_designs(space):
-    """Least-area designs per precision set. DSE_TIME_MARGIN (environment, default 1) multiplies every predicted time
-    first: with 1.1 the designs meet their deadlines even if the cost model is 10% optimistic."""
-    import os
-    margin = float(os.environ.get("DSE_TIME_MARGIN", 1))
+def best_designs(space, margin=None):
+    """Least-area designs per precision set. `margin` (default: DSE_TIME_MARGIN, else 1) multiplies every predicted
+    time first: with 1.1 the designs meet their deadlines even if the cost model is 10% optimistic."""
+    margin = float(os.environ.get("DSE_TIME_MARGIN", 1)) if margin is None else margin
     if margin != 1:
         space = [{**r, "time_ms": r["time_ms"] * margin} for r in space]
     out = []
@@ -191,7 +191,7 @@ def best_designs(space):
 def operating_points(m):
     """The nominal execution horizon and, if the vendor states a latency target, the horizon that meets it."""
     if "H" not in m:                                # no RTC chunk: the S1 period is the operating point
-        return [(f"P1 = {1e3 * m['P1']:g} ms", m)]
+        return [(f"P1 = {1e3 * m['P1']:.3g} ms", m)]
     pts = [(f"s = {m['s']}", m)]
     if m.get("target"):
         s = round(m["target"] / m["dt"])
@@ -341,6 +341,7 @@ def main():
     write("space.csv", space)
     designs = best_designs(space)
     write("designs.csv", designs)
+    write("designs_margin10.csv", best_designs(space, margin=1.1))
     knobs = knob_table()
     write("knobs.csv", knobs)
     DS.write_sizes(OUT / "space_size.csv", space_sizes())

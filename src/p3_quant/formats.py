@@ -46,6 +46,13 @@ def _build():
 
 SCHEMES = _build()
 
+# Schemes with accuracy evidence on VLA models. W8A8 with dynamic scales and bf16 attention: VLAQuantBench (π0 / π0.5
+# on LIBERO), and 20 of 20 SmolVLA observations within our noise floor (results/p4_ideas/accuracy_gate.csv). Weight-only
+# int8 / int4: OpenVLA's and AWQ's results. Static activation scales are left out (8 and 6 of 20 in the same test), and
+# so are dynamic scales with int8 attention (no accuracy result found).
+SUPPORTED = ("fp32", "bf16", "W8A8 dynamic attn-bf16 rescale-vector", "W8A8 dynamic attn-bf16 rescale-array",
+             "W8A16", "W4A16")
+
 
 def interface_format(s: Scheme) -> str:
     """Format of the System-2 -> System-1 interface tensor."""

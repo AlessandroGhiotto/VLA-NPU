@@ -2,7 +2,7 @@
  "_model": {
   "name": "\u03c00.5 (~3.3B)",
   "action_horizon": 50,
-  "steps": 10,
+  "steps": 5,
   "cameras": 3,
   "image": 224,
   "prefix_tokens": 968,
@@ -69,7 +69,7 @@
   "params": 1981884416
  },
  "denoise": {
-  "multiplier": 10,
+  "multiplier": 5,
   "system": "S1",
   "outputs": [
    "B963"
