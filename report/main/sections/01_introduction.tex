@@ -98,7 +98,7 @@ This work looks at a different kind of hardware, the neural processing unit (NPU
 \label{fig:intro-npu}
 \end{figure}
 
-The parts of a VLA are very different in this respect (\cref{fig:intro-npu}, right). The vision encoder uses each weight for about a thousand tokens, the action expert for about fifty. A language model that writes text uses each weight for a single token, and then has to read all of them again for the next one.
+The parts of a VLA are very different in this respect (\cref{fig:intro-npu}, right). In SmolVLA the vision encoder uses each weight for about a thousand tokens, and the action expert for about fifty. A language model that writes text uses each weight for a single token, and then has to read all of them again for the next one.
 
 \subsection{What earlier work leaves open}
 
@@ -119,7 +119,7 @@ The project started from one observation: the two parts of a VLA are two differe
 
 \subsection{What we did}
 
-We studied five VLAs with released code. We first simulated SmolVLA in detail with PyTorchSim~\cite{pytorchsim}, which runs a whole model on a simulated NPU, DRAM included. PyTorchSim needs hours for one NPU, too long to compare thousands of them. We therefore wrote a cost model that estimates the time, the area and the power of an NPU from the list of operations of a model, and checked its times against PyTorchSim. For the array, we also compared PyTorchSim with a second simulator, SCALE-Sim~\cite{samajdar2020scalesim,scalesimv3}. The search then tries thousands of NPUs for each model and keeps the smallest one that meets the time limit of the robot (\cref{fig:intro-flow}).
+We studied five VLAs with released code. We first simulated SmolVLA in detail with PyTorchSim~\cite{pytorchsim}, which runs a whole model on a simulated NPU, DRAM included. PyTorchSim needs more than an hour for one NPU, too long to compare thousands of them. We therefore wrote a cost model that estimates the time, the area and the power of an NPU from the list of operations of a model, and checked its times against PyTorchSim. For the array, we also compared PyTorchSim with a second simulator, SCALE-Sim~\cite{samajdar2020scalesim,scalesimv3}. The search then tries thousands of NPUs for each model and keeps the smallest one that meets the time limit of the robot (\cref{fig:intro-flow}).
 
 \begin{figure}[tb]
 \centering

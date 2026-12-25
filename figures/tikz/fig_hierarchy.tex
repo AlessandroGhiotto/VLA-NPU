@@ -36,9 +36,9 @@
     % scratchpad regions of one engine
     \draw[spadc!75!black, rounded corners=2pt] (7.7, -0.85) rectangle (11.1, 7.65);
     \node[lab, spadc!60!black, anchor=south west] at (7.75, 7.6) {scratchpad (one SRAM)};
-    \node[spad] (W) at (9.4, 5.2) {W: weight tile\\two buffers};
-    \node[spad] (X) at (9.4, 3.5) {X: activation tile\\two buffers};
-    \node[spad, minimum height=1.5cm] (C) at (9.4, 1.5) {C: accumulators,\\two buffers\\{\scriptsize int32 (int8 MACs),}\\{\scriptsize else fp32}};
+    \node[spad] (W) at (9.4, 5.2) {W: weight tile\\1 or 2 buffers};
+    \node[spad] (X) at (9.4, 3.5) {X: activation tile\\1 or 2 buffers};
+    \node[spad, minimum height=1.5cm] (C) at (9.4, 1.5) {C: accumulators,\\1 or 2 buffers\\{\scriptsize int32 (int8 MACs),}\\{\scriptsize else bf16}};
     \node[spad] (B) at (9.4, -0.1) {vector buffers};
     \draw[flow] (6.7, 5.2) -- (W.west);
     \draw[flow] (6.7, 3.5) -- (X.west);

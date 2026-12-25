@@ -195,7 +195,7 @@ The L2 competes with the bandwidth. One MB takes 0.45~mm$^2$. The same area of D
 \label{fig:mem-l2size}
 \end{figure}
 
-No data of our models is read so often (\cref{fig:mem-l2}). The weights of an action expert are read at most 10~times per run, which is 50 to 530~times per second. The data that System~2 leaves for GR00T's action expert is read 128~times per run, by 16~layers in 4~steps, and still reaches only 1,600.
+No data of our models is read so often (\cref{fig:mem-l2}). The weights of an action expert are read at most 12~times per run (except 0.03~MB of RoboDual), which is 50 to 530~times per second. The data that System~2 leaves for GR00T's action expert is read 128~times per run, by 16~layers in 4~steps, and still reaches only 1,600.
 
 An L2 can still help when more bandwidth is not allowed (\cref{fig:mem-l2size}). This happens in 2 of the 79~chips of \cref{sec:smallest}, which already use all the 102.4~GB/s. In the same search without limits, no chip has an L2.
 

@@ -9,11 +9,11 @@
 %   variant 24.9 mm2, 204.8 GB/s. 51.2 GB/s: results/p3_mem_bw50_l2_8: 59 feasible, 43 with the same area.
 % One against two: 28 of 37, median 1.15 (two over one). pi0.5, 100 ms, k = 32: 64x64 one engine S1 84.96 ms, S2 535 ms (space.csv), 535/32 = 17.
 % Fig. steps: GR00T, s = 3 (10 Hz), k = 1 in results/p2_dse/designs.csv, results/p3_quant/designs.csv, results/p3_mem_unbounded, results/p3_mem.
-%   97 ms: p3_quant/designs.csv; 108.6 and 98.6 ms: 128x128, W4A16, 102.4 GB/s, 1.5 GHz in space.csv (levels checked and all).
+%   97 ms: p3_quant/designs.csv; 108.6 and 98.9 ms: 128x128, W4A16, 102.4 GB/s, 1.5 GHz, no L2 in space.csv (levels checked and all).
 % Times +10 %: designs_supported_margin10.csv: 51 same, 25 larger, 3 lost (GR00T 100 ms k = 1; pi0.5 100 ms k = 8, one and two engines).
-% Any format: median 1.28 (designs_supported.csv over designs.csv). Least power: results/p3_mem/objective.csv, level checked, all formats:
-%   0.83 of the power, 1.64 of the area, 34 of 79 with an L2.
-% 0.75 GHz and larger DRAM interface: one-engine search redone on space.csv (it gives 41 of the 42 areas again): 39 of 42, median 1.36;
+% Any format: median 1.28 (designs_supported.csv over designs.csv). Least power: results/p3_mem/objective_supported.csv, level checked:
+%   0.81 of the power, 1.69 of the area, 36 of 79 with an L2 (any format, objective.csv: 0.83, 1.64, 34).
+% 0.75 GHz and larger DRAM interface: one-engine search redone on space.csv (it gives the 42 areas again): 39 of 42, median 1.36;
 %   interface 1.35 mm2 per 12.8 GB/s: median 1.49, 36 of 42 with the same hardware, still 2 with an L2.
 % Geens et al., arXiv 2611.24234: 8.02 ms, 136.5 GB/s, core 4.6 mm2, interface 14.4 mm2 (from a photo of the Apple M2), 76 % of 19 mm2.
 %   14.4 / 136.5 = 0.105 mm2 per GB/s; ours 0.6 / 12.8 = 0.047. Our action expert: s1_ms = 78.4 (GR00T, 100 ms, k = 8).
@@ -82,7 +82,7 @@ Before looking at the results, \cref{fig:sm-knobs} shows why different parts ask
 \label{fig:sm-knobs}
 \end{figure}
 
-The action experts and the models that write text gain almost only from more bandwidth. A larger array would just wait longer. The vision encoder of SmolVLA gains most from a larger array. The language models that read many tokens gain from almost everything, and better blocks give GR00T the same gain as a scratchpad four times larger, without any area.
+The action experts and the models that write text gain almost only from more bandwidth. A larger array would just wait longer. The vision encoder of SmolVLA gains most from a larger array. The language models that read many tokens gain from a larger array and from more bandwidth, and better blocks give GR00T the same gain as a scratchpad four times larger, without any area.
 
 All these numbers are in bf16, where the weights take two bytes. With 4-bit weights the bandwidth matters less, and this is one reason why the search chooses them.
 
@@ -230,9 +230,9 @@ The area does not grow smoothly with the work. \Cref{fig:sm-steps} shows it for 
 \label{fig:sm-steps}
 \end{figure}
 
-The number formats cost little here. The array becomes three times larger, but 4-bit weights need half the bandwidth. The memory costs then add 12~ms: a $128\times128$ array with 102.4~GB/s takes 109~ms instead of 97, and is 9\% too slow.
+The number formats cost little here. The array and its vector unit become three times larger, but 4-bit weights need half the bandwidth. The memory costs then add 12~ms: a $128\times128$ array with 102.4~GB/s takes 109~ms instead of 97, and is 9\% too slow.
 
-The search has no chip that is only slightly larger. The next bandwidth is twice as high, and the next array has four times the multipliers. Without a limit it doubles the bandwidth, and with the limit it must take the larger array. If the NPU could load the first block of the next operation in advance, the time would be 98.6~ms and 16.4~mm$^2$ would be enough. In a real project, improving the compiler would be worth more than quadrupling the array.
+The search has no chip that is only slightly larger. The next bandwidth is twice as high, and the next array has four times the multipliers. Without a limit it doubles the bandwidth, and with the limit it must take the larger array. If the NPU could load the first block of the next operation in advance, the time would be 98.9~ms and 16.4~mm$^2$ would be enough. In a real project, improving the compiler would be worth more than quadrupling the array.
 
 \subsection{What would change the result}
 \label{sec:sensitivity}
@@ -250,7 +250,7 @@ all times 10\% longer & 76 of 79 & the same in 51, larger in 25\\
 any number format is accurate enough & 79 of 79 & 0.78 times\\
 \midrule
 clock of at most 0.75 GHz (\emph{est.}) & 39 of 42 with one engine & 1.36 times\\
-DRAM interface 2.2 times larger (\emph{est.}) & 42 of 42 with one engine & 1.49 times\\
+DRAM interface 2.25 times larger (\emph{est.}) & 42 of 42 with one engine & 1.49 times\\
 \bottomrule
 \end{tabular}
 \caption{How the 79 chips change when one assumption changes. The factors in the last column are medians. For the last two rows we repeated only the search with one engine.}
@@ -259,7 +259,7 @@ DRAM interface 2.2 times larger (\emph{est.}) & 42 of 42 with one engine & 1.49 
 
 \Cref{tab:sm-sens} repeats the search with other assumptions. If all times were 10\% longer, 51 of the 79 chips would stay the same and 3 would be lost. The lost ones all have the limit of 100~ms: GR00T with $k=1$, and $\pi_{0.5}$ with $k=8$.
 
-The search minimises the area. If it minimised the power, the chips would use a median 17\% less power and take 64\% more area. A larger array can run at a lower clock, and an L2 replaces some of the reads from DRAM, which cost much more energy. For this reason 34 of these 79 chips have an L2. This last search used all the number formats, including static 8-bit.
+The search minimises the area. If it minimised the power, the chips would use a median 19\% less power and take 69\% more area. A larger array can run at a lower clock, and an L2 replaces some of the reads from DRAM, which cost much more energy. For this reason 36 of these 79 chips have an L2.
 
 \subsection{A comparison with a dedicated accelerator}
 
@@ -267,7 +267,7 @@ The closest work we know is the accelerator of Geens et al.~\cite{geens2026risin
 
 The two results answer different questions. They look for a fast action expert, able to follow 50~actions per second one by one. We look for the smallest chip that runs the whole model ten times per second. Their weights are also smaller than any format we tried.
 
-Their area shows a weak point of ours. In both works the DRAM interface takes a large part of the chip: 76\% in theirs, a median 39\% in ours. They estimated it from a photo of a commercial chip and obtained 14.4~mm$^2$ for 136.5~GB/s, which is 2.2 times what we assume for the same bandwidth. With their value our chips would be about one and a half times as large, but 36 of the 42 chips with one engine would keep the same array, memory and bandwidth.
+Their area shows a weak point of ours. In both works the DRAM interface takes a large part of the chip: 76\% in theirs, a median 39\% in ours. They estimated it from a photo of a commercial chip and obtained 14.4~mm$^2$ for 136.5~GB/s, which is 2.25 times what we assume for the same bandwidth. With their value our chips would be about one and a half times as large, but 36 of the 42 chips with one engine would keep the same array, memory and bandwidth.
 
 \subsection{How far to trust it}
 

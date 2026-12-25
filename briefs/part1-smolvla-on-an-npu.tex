@@ -18,15 +18,15 @@
 %   from results/attribution_stages.csv. The ideal columns of sweep_summary.csv and scenarios.csv leave out vu_busy_ms.
 % Our rule: extmap rows of results/sweep_summary.csv. 360 ms with results kept on chip: results/scenarios.csv, "fused (est)", 51.2 GB/s.
 % Eight and sixteen reads: tile of 128 rows from src/common/mapping.py heuristic_tile(1024,3072,768,64,64KB);
-%   16 = 1024 / 64-row query tile of PyTorchSim's attention template (internal/p1_profiling.md 5.7).
+%   16 = 1024 / 64-row query tile of PyTorchSim's attention template (internal/archive/p1_profiling.md 5.7).
 % 0.9 GB less per image: mapping.min_traffic_tile with n_extra 2 -> 0, 12 layers of the 3 vision shapes: 2378 -> 1472 MB.
 %   38 %: vision time of extmap_64x64_ch1 scaled by (4762 - 906) / 4762, other stages unchanged.
 % Minimum reads at 16 MB (1.00 / 1.12 / 1.00) and at 4 MB (1.27 to 1.75): the same functions, n_extra 0.
 % SCALE-Sim comparison: results/scalesim_check/comparison.csv; after the fix and the 1.24: results/p2_alignment/gemm_alignment.csv.
 % 0.2 %: e2e row of results/<config>/torchsim_e2e/e2e_summary.csv against the sum in sweep_summary.csv.
-% Automatic tuning, 59 % of the gain on one language-model layer: internal/progress.md 8.3 (runs archived, not re-checked).
-% Error below 1e-5, exact replays, 16-bit and automatic tuning failures: internal/progress.md 6, 7, 8.3, 11.
-% 100 million expert weights: tensor sizes in smolvla_base/model.safetensors (99.8 M, 399 MB in fp32).
+% Automatic tuning, 59 % of the gain on one language-model layer: internal/archive/progress.md 8.3 (runs archived, not re-checked).
+% Error below 1e-5, exact replays, 16-bit and automatic tuning failures: internal/archive/progress.md 6, 7, 8.3, 11.
+% 100 million expert weights: tensor sizes in external/smolvla_base/model.safetensors (99.8 M, 399 MB in fp32).
 \documentclass[10.5pt,a4paper]{article}
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
@@ -50,7 +50,7 @@
 {\small Brief on part 1, 24 December 2026. All times come from simulations run in October 2026 with PyTorchSim, in 32-bit floating point. Nothing was measured on a real chip. Numbers marked \emph{est.}\ are our own calculations.}
 
 \section{The answer}
-In the simulations the vision encoder takes most of the time: between 52\% and 70\% on every NPU we tried. On a small NPU with a $64\times64$ array, one inference takes 0.69~s, and for about two thirds of it the NPU only waits for the external memory (DRAM). It waits so long because it moves about five times the data the model needs, mainly because of the way PyTorchSim's compiler divides the work. If every piece of data moved only once, most of the time on an NPU with little bandwidth would go to the action expert, which reads its 400~MB of weights ten times per inference. The two parts therefore need different things from the hardware: the vision encoder needs compute and well-used on-chip memory, the action expert needs bandwidth or smaller weights.
+In the simulations the vision encoder takes most of the time: between 52\% and 70\% on every NPU we tried. On a small NPU with a $64\times64$ array and 51~GB/s, one inference takes 0.69~s, and for about two thirds of it the NPU only waits for the external memory (DRAM). It waits so long because it moves about five times the data the model needs, mainly because of the way PyTorchSim's compiler divides the work. If every piece of data moved only once, most of the time on an NPU with little bandwidth would go to the action expert, which reads its 400~MB of weights ten times per inference. The two parts therefore need different things from the hardware: the vision encoder needs compute and well-used on-chip memory, the action expert needs bandwidth or smaller weights.
 
 \section{What we considered}
 \begin{center}\small
@@ -61,7 +61,7 @@ Choice & Options & What we chose, and why\\
 Model & SmolVLA, $\pi_0$ or $\pi_{0.5}$ & \textbf{SmolVLA}: it is small and made for efficient deployment. Larger models were left for part 2\\\addlinespace[3pt]
 Simulator & SCALE-Sim, PyTorchSim & \textbf{PyTorchSim}: it simulates the whole model, DRAM included. SCALE-Sim covers only the matrix products, so we used it to check six of them\\\addlinespace[3pt]
 Number format & 32-bit or 16-bit floating point & \textbf{32-bit}: in 16-bit, PyTorchSim fails on the layers with a normalisation\\\addlinespace[3pt]
-How matrices are cut into blocks & PyTorchSim's default rule, its automatic tuning, a rule of ours & \textbf{default rule} everywhere, and \textbf{our rule} on the $64\times64$ NPU to see how much the cutting matters. We dropped the automatic tuning: over half of its gain came from operations wrongly timed at 0 or 1 cycles\\\addlinespace[3pt]
+How matrices are cut into blocks & PyTorchSim's default rule, its automatic tuning, a rule of ours & \textbf{default rule} everywhere, and \textbf{our rule} on the $64\times64$ NPU to see how much the cutting matters. We dropped the automatic tuning: on the layer we checked, over half of its gain came from operations wrongly timed at 0 or 1 cycles\\\addlinespace[3pt]
 NPU & one large, eight small & \textbf{all nine}. The large one resembles Google's TPUv3: two $128\times128$ arrays, 16~MB on chip, 481~GB/s. The small ones have one array ($32\times32$, $64\times64$ or $128\times128$), 2 or 4~MB on chip, and 12.8 to 205~GB/s\\
 \bottomrule
 \end{tabularx}

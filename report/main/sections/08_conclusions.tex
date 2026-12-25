@@ -6,7 +6,7 @@
 
 We studied five VLA models on simulated NPUs, and searched for the smallest chip that keeps up with the robot. These are the answers to the five questions of \cref{sec:introduction}.
 
-What limits each part depends on how many tokens use each weight. The vision encoder uses its weights for about a thousand tokens, so it needs a large array. The action expert reads its weights at every step for few tokens, so it needs bandwidth or smaller weights. The blocks also matter: with the default ones, our small NPU moved 29~GB for one inference of SmolVLA, where 5.9 would be enough.
+What limits each part depends on how many tokens use each weight. The vision encoder uses its weights for hundreds of tokens, a thousand in SmolVLA, so it needs a large array. The action expert reads its weights at every step for few tokens, so it needs bandwidth or smaller weights. The blocks also matter: with the default ones, our small NPU moved 29~GB for one inference of SmolVLA, where 5.9 would be enough.
 
 The answer is not the same for all models. SmolVLA, GR00T and $\pi_{0.5}$ behave in a similar way. RoboDual and TIC-VLA also write text, and for each token they read the whole language model from DRAM. More calculations per second do not help them.
 

@@ -293,9 +293,9 @@
 
 \begin{frame}{One Layer of $\pi_{0.5}$'s Action Expert}
     \begin{center}
-    \resizebox{!}{0.68\textheight}{\input{../figures/tikz/fig_datapath_layer}}
+    \resizebox{!}{0.63\textheight}{\input{../figures/tikz/fig_datapath_layer}}
     \end{center}
-    \footnotesize Drawn for W8A8 with static scales and int8 attention, 37 kernels. W8A8 with evidence has 39, W4A16 has 34.
+    \footnotesize Drawn for W8A8 with static scales and int8 attention, 37 kernels. W8A8 with evidence has 41 (39 with the rescale unit at the array output), W4A16 has 34.
 \end{frame}
 
 \begin{frame}{Sweep and Tiling in Detail}
@@ -336,7 +336,7 @@
     \begin{itemize}
         \item Byte widths and operation counts come from the literature, not from a simulator.
         \item The evidence on accuracy comes from papers and from 20 observations of SmolVLA, not from a robot. Static W8A8 and int8 attention have none.
-        \item The PE for int8 and bf16 is charged as two PEs, an upper bound. At the area of a bf16 PE, W8A8 would make 3 of the 42 one-engine chips of part 3b smaller, by at most 3\%.
+        \item The PE for int8 and bf16 is charged as two PEs, an upper bound. At the area of a bf16 PE, W8A8 would make 6 of the 42 one-engine chips of part 3b smaller, by at most 3\%.
         \item The conversion between two systems with different schemes is not counted (at most 18~MB per System-2 output).
         \item The model is optimistic on wide fused conversion kernels.
     \end{itemize}

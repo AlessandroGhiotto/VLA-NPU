@@ -31,10 +31,10 @@ Parts 1, 2 and 3 are finished. In December we checked their code, corrected some
 \toprule
 Question & Answer & Brief\\
 \midrule
-\textbf{Part 1.} Where does the time of SmolVLA go on an NPU? & Mostly to the vision encoder in our simulations, 52 to 70\%. A small NPU spends about two thirds of the time waiting for the external memory. The action expert needs bandwidth, the vision encoder needs compute. & \texttt{part1-smolvla-}\newline\texttt{on-an-npu}\\\addlinespace[4pt]
-\textbf{Part 2.} What is the smallest NPU that runs a VLA in real time? & With 8-bit numbers and no conversion costs, 2.6 to 7.4~mm$^2$ for SmolVLA, GR00T and $\pi_{0.5}$. Running the slow part of the model less often makes the NPU smaller, but the robot then acts on older images. & \texttt{part2-smallest-}\newline\texttt{npu-in-real-time}\\\addlinespace[4pt]
+\textbf{Part 1.} Where does the time of SmolVLA go on an NPU? & Mostly to the vision encoder in our simulations, 52 to 70\%. A small NPU ($64\times64$, 51~GB/s) spends about two thirds of the time waiting for the external memory. The action expert needs bandwidth, the vision encoder needs compute. & \texttt{part1-smolvla-}\newline\texttt{on-an-npu}\\\addlinespace[4pt]
+\textbf{Part 2.} What is the smallest NPU that runs a VLA in real time? & With 8-bit numbers and no conversion costs, 2.6 to 7.4~mm$^2$ for SmolVLA, GR00T and $\pi_{0.5}$ at the pace their authors use. Running the slow part of the model less often makes the NPU smaller, but the robot then acts on older images. & \texttt{part2-smallest-}\newline\texttt{npu-in-real-time}\\\addlinespace[4pt]
 \textbf{Part 3.} What changes with realistic number formats and memory? & The formats we trust need a chip about 1.3 times as large. With at most 102.4~GB/s, 79 of 121 cases have a solution, and TIC-VLA has none. One engine is usually smaller than two, and an extra on-chip memory rarely pays. & \texttt{part3-number-}\newline\texttt{formats-and-memory}\\\addlinespace[4pt]
-\textbf{Part 4.} Which idea for a special accelerator is worth building? & None yet. Protecting only the dangerous bits, and reusing the image areas that did not change, both look promising, but our tests are too weak. Our circuit confirmed the area we assumed, not the energy or the clock. & \texttt{part4-bit-flips-}\newline\texttt{and-reuse}\\\addlinespace[4pt]
+\textbf{Part 4.} Which idea for a special accelerator is worth building? & None yet. Protecting only the dangerous bits, and reusing the image areas that did not change, both look promising, but our tests are too weak. Our circuit confirmed the area we assumed for the 8-bit multiplier, not the energy or the clock. & \texttt{part4-bit-flips-}\newline\texttt{and-reuse}\\\addlinespace[4pt]
 \textbf{Part 4c.} Which small VLA, and which accelerator, for the KV260? & We propose the model MicroVLA and the open accelerator smolvla-kr260. This choice is not confirmed yet. & \texttt{kv260-model-and-}\newline\texttt{accelerator}\\
 \bottomrule
 \end{tabularx}
@@ -50,6 +50,8 @@ All the slides now show the results after the December check, like the briefs an
 \end{itemize}
 
 \section{What comes next}
+The cleaning phase ends with this step. All decisions and results of the project, also the ones that turned out wrong, are now listed with their date and source. We checked them against the code and the result files. The few that no longer have a file to check are marked. One command checks the tests, the plots and the documents.
+
 The new report on parts 1 to 3 has a second draft, with 26 pages of text and 36 figures. It now has the rooflines and the architecture with the conversion units, and waits for your comments. Your summaries of the papers are a separate document, unchanged. For part 4c, the first two steps are to rebuild the accelerator from its source and to reproduce the accuracy of MicroVLA. Neither needs the board.
 
 \end{document}

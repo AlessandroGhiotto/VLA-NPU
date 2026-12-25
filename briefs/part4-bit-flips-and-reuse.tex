@@ -2,9 +2,9 @@
 % result files, not from the older texts. Paths are relative to the repo root.
 %
 % SOURCES
-% Ideas (Table 1): internal/reports/VLA accelerator niches wider scan.md (six ideas), internal/reports/VLA accelerator research niches.md
+% Ideas (Table 1): internal/research/2026-12-03_niches-wider/report.md (six ideas), internal/research/2026-12-03_niches/report.md
 %   (ultra-low power: chips with 1.6 to 8 MB on chip, SmolVLA about 450 MB in int8). Reasons for the choice:
-%   internal/p4_notes/next_steps_summary.md, feedbacks/part4-next-steps.md.
+%   internal/archive/p4_notes/next_steps_summary.md, feedbacks/part4-next-steps.md.
 % Fig. 1 counts and "74,000": results/p4_ideas/fault_rates.csv, columns n and critical, transient + persistent added:
 %   vision weights 2000+2000, vision sums 2000; language model (prefix) weights 2000, sums 2000 (12 critical); KV 20000
 %   (250) + 2000 (60); expert weights 20000+2000, sums 20000 (1). Total 74,000 flips, 323 critical.
@@ -63,7 +63,7 @@
 \section{The answer}
 None yet. We tested two ideas and both gave promising results, but the tests are too weak to justify building hardware. The first idea is to protect only the parts of the chip where a wrong bit is dangerous. In the places we tested, every dangerous flip was on the path of the KV cache, so a few bits might be enough. The second is to reuse the results for the image areas that did not change since the previous camera frame. On three models this would save 41 to 51\% of the time of the vision encoder and language model (est.).
 
-We also wrote a small piece of the accelerator to check the costs assumed in parts 2 and 3. The area was right, but a multiplication uses about seven times the energy we assumed, and the circuit reaches 0.8~GHz where we allowed up to 1.5. A complete accelerator of our own would take too much time, so we moved to a small existing VLA and an existing open accelerator.
+We also wrote a small piece of the accelerator to check the costs assumed in parts 2 and 3. The area of the 8-bit multiplier was right, but a multiplication uses about seven times the energy we assumed, and the circuit reaches 0.8~GHz where we allowed up to 1.5. A complete accelerator of our own would take too much time, so we moved to a small existing VLA and an existing open accelerator.
 
 \section{What we considered}
 After part 3 we searched the literature for a use where a special chip would bring something new.
@@ -88,7 +88,7 @@ Chips below 0.3~W & left out: they have 1.6 to 8~MB of memory, and SmolVLA needs
 \section{The tile we wrote}
 The tile is the part of an NPU that multiplies matrices, written in SystemVerilog. The weights stay still in an $N\times N$ array while the inputs move through it. A buffer adds up the partial sums in 32 bits, and a rescale unit brings each sum back to int8 or to bf16, a 16-bit floating-point format.
 
-In simulation its outputs are identical to those of a Python model, also on pieces of four real SmolVLA layers. In all 26 timing tests the array takes exactly the cycles our cost model predicts, and the tile adds 8 cycles per matrix product. We then synthesised it with open tools (ORFS) and ASAP7, a public library that imitates a 7~nm process.
+In simulation its outputs are identical to those of a Python model, also on pieces of four real SmolVLA layers. In all 26 timing tests the array takes exactly the cycles our cost model predicts, and the tile adds 8 cycles per matrix product when nothing makes it wait. We then synthesised it with open tools (ORFS) and ASAP7, a public library that imitates a 7~nm process.
 
 \begin{center}\small
 \begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}X@{}}
@@ -103,7 +103,7 @@ Clock & up to 1.5~GHz & about 0.8~GHz & 566 designs change, mostly to larger arr
 \captionof{table}{The costs we assumed and those of the synthesised tile. A design here is the smallest chip found for one model, deadline and set of options.}
 \end{center}
 
-The energy is higher because our assumption counted only the multiplier and the adder. A real cell also has registers for the weight, the input and the sum, and a clock that reaches all of them. The cells alone use 0.28~pJ, and the rest goes to the logic around them. The clock is limited by the multiplication and the 32-bit addition, which are done in one cycle. A register between them would allow a faster clock, but we did not add it. At $16\times16$ the control signals are slower still and the clock falls to between 0.65 and 0.75~GHz, so the large arrays of parts 2 and 3 would need more work.
+The energy is higher because our assumption counted only the multiplier and the adder. A real cell also has registers for the weight, the input and the sum, and a clock that reaches all of them. The cells alone use 0.28~pJ, and the rest goes to the logic around them. Two things limit the clock. Each cell does a multiplication and a 32-bit addition in one cycle, which allows 0.82 to 0.89~GHz. The control signals are slightly slower at $4\times4$ and $8\times8$ (0.81 to 0.82~GHz), and at $16\times16$ the clock falls to between 0.65 and 0.75~GHz. A faster clock needs more registers in both places. We did not add them, so the large arrays of parts 2 and 3 would need more work.
 
 \section{Idea 4: which bit flips are dangerous}
 Radiation or a fault can flip a bit in a chip. Protecting everything costs area, so we asked where a flip changes what the robot does. A VLA has two parts. System~2 is the vision encoder and the language model. System~1 is the action expert, which runs ten times per inference in SmolVLA. System~2 passes its result to System~1 through the KV cache, two sets of values (K and V) computed once and read at every run.

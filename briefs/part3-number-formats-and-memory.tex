@@ -8,23 +8,23 @@
 %   results/p3_mem{,_unbounded,_bw50_l2_8}/designs_supported.csv.
 % 1.32 and 0.73: results/p3_quant/designs.csv, feasible area of "supported schemes, mixing" over results/p2_dse/designs.csv
 %   "int8 allowed" (81 common cases) and over "bf16 at least" (76 cases). 1.28: designs_supported.csv over designs.csv, results/p3_mem.
-%   91 of 107 with the vector unit as wide as the array: vec_mult = 1 in the "supported schemes, mixing" rows.
+%   92 of 107 with the vector unit as wide as the array (one is a tie in area, where the search takes the wider one): vec_mult = 1 in the "supported schemes, mixing" rows.
 % Fig. 2 times: results/p3_quant/bounds.csv, "part-1 edge NPU", pi0.5, S1, ms x percentage; array = array_pct + weight_wait_pct;
 %   the W8A8 rows are the rescale-array variants. 833 / 828 ms: same file, S2, bf16 and W4A16. 1 to 25 %: conversion_pct of the
 %   "W8A8 dynamic attn-bf16" rows, all models. Multiplier area: 64 x 64 x pe_mm2 of configs/p2/energy.json.
 %   Chip column: results/p3_quant/by_scheme.csv, median area over "int8 (part 2)" on the 88 cases where every format has a design,
 %   better of rescale-vector and rescale-array for W8A8.
-% bf16 multiplier shared with int8 (3 %, 3 of 42): one-engine search redone on results/p3_mem/space.csv (level checked, same format
-%   for both systems; it reproduces the 42 one-engine areas exactly) with the W8A8 dynamic engine area lowered by 0.00012 N^2.
+% bf16 multiplier shared with int8 (3 %, 6 of 42; 3 with the same format for both systems): one-engine search redone on 2026-12-25 on
+%   results/p3_mem/space.csv (level checked; it reproduces the 42 one-engine areas exactly) with the W8A8 dynamic engine area lowered by 0.00012 N^2.
 % 8 / 20 / 6 of 20: results/p4_ideas/accuracy_gate.csv.
 % Fig. 3: smaller of the one- and two-engine area per model, point, k. TIC-VLA: both variants (130 and 200 tokens) have no design.
 % RoboDual k = 8 (22.5 mm2, 204.8 GB/s) and TIC-VLA k = 20 (409.6; short variant 204.8 GB/s): results/p3_mem_unbounded.
 % pi0.5, 100 ms, k = 32: designs_supported.csv (9.83 and 16.39 mm2, 2,930 ms); 64x64 one engine: S1 84.96 ms, S2 535 ms, space.csv.
 % 1.14 (1.1448) and 1.6 (sharing): s1_ms / s1_ms_alone of the two-engine rows. 9,200 reads per s: results/p3_mem/breakeven.json.
-% Least power (17 %, 64 %, 34 of 79, any format): results/p3_mem/objective.csv, level checked.
+% Least power (19 %, 69 %, 36 of 79): results/p3_mem/objective_supported.csv, level checked. Any format: 17 %, 64 %, 34 (objective.csv).
 % Fig. 4: areas of GR00T, s = 3 (10 Hz), k = 1 in results/p2_dse/designs.csv, results/p3_quant/designs.csv,
 %   results/p3_mem_unbounded and results/p3_mem, split with src/p3_quant/hw_cost.py npu_area and energy.json.
-%   97 ms: s2_ms + s1_ms in p3_quant/designs.csv; 108.6 and 98.6 ms: 128x128, W4A16, 102.4 GB/s, 1.5 GHz in space.csv (checked, all).
+%   97 ms: s2_ms + s1_ms in p3_quant/designs.csv; 108.6 and 98.9 ms: 128x128, W4A16, 102.4 GB/s, 1.5 GHz, no L2 in space.csv (checked, all).
 % Memory model against before (1 / 26 / 15 and 9 lost): levels checked and off of designs_supported.csv. 20 of 79: levels all and checked.
 % Checks: results/p3_mem/check_tiles.csv (12 -> 7 %, worst 24 %), refit_fill.csv (6 %, 15 %), check_two_core.csv (full rows, 15 %),
 %   results/p3_quant/spot_conversions.csv ("whole layer" ratios 0.76 to 0.79).
@@ -66,7 +66,7 @@ With at most 102.4~GB/s of memory bandwidth, SmolVLA, GR00T and $\pi_{0.5}$ need
 Choice & Options & What we chose, and why\\
 \midrule
 Number format & 32-bit, bf16 (16-bit floating point), 8-bit or 4-bit weights, 8-bit everywhere & \textbf{only formats with evidence that the robot still works}. Among them the search picks bf16 and 4-bit weights, never 8-bit\\\addlinespace[3pt]
-Vector unit & 1, 2 or 4 times as wide as the array & \textbf{as wide as the array}: a wider one converts faster, but this gave the smallest chip in 91 of 107 cases\\\addlinespace[3pt]
+Vector unit & 1, 2 or 4 times as wide as the array & \textbf{as wide as the array}: a wider one converts faster, but this gave the smallest chip in 92 of 107 cases\\\addlinespace[3pt]
 Engines & one for the whole model, or two that share the DRAM & \textbf{both}, and we keep the smaller chip\\\addlinespace[3pt]
 Extra on-chip memory (L2) & none, 1, 2, 4 or 8~MB & \textbf{none} in 77 of 79 chips: more bandwidth or a larger engine costs less area\\\addlinespace[3pt]
 DRAM bandwidth & 12.8 to 409.6~GB/s & \textbf{at most 102.4~GB/s}, to stay realistic for a small chip on a robot. We also ran the search with a limit of 51.2 and with no limit\\\addlinespace[3pt]
@@ -192,7 +192,7 @@ Two engines are smaller mostly when the time limit is short. For $\pi_{0.5}$ at 
 
 One MB of L2 takes the same area as 9.6~GB/s of extra bandwidth. To be worth it, each of its bytes must be read about 9,200 times per second while System~1 runs. An action expert reads its weights at most 10 times per run, which gives a few hundred times per second. The two chips with an L2 already use all the bandwidth we allow. Without the limits, no chip has one.
 
-If we minimise power instead of area, the result changes. In the search with all formats, the chips with the least power use a median 17\% less power and 64\% more area, and 34 of 79 have an L2, almost all for GR00T and RoboDual.
+If we minimise power instead of area, the result changes. The chips with the least power use a median 19\% less power and 69\% more area, and 36 of 79 have an L2, almost all for GR00T and RoboDual.
 
 \section{A small delay can make the chip much larger}
 \begin{center}
@@ -219,7 +219,7 @@ If we minimise power instead of area, the result changes. In the search with all
 \captionof{figure}{Smallest chip for GR00T at 100~ms and $k=1$, adding one change at a time. The bandwidth has no limit in the first three rows. They have a $128\times128$ array, the last one $256\times256$.}
 \end{center}
 
-The first change adds little area. The array now multiplies in bf16, so it is larger, but the 4-bit weights need only half the bandwidth. The second change shows how much a small delay can cost. A $128\times128$ array with 102.4~GB/s takes 97~ms with the old memory model and 109~ms with the new one. It is 9\% too slow, and the search has no slightly larger chip to try: the next bandwidth is twice as high, and the next array has four times the multipliers. Without the limit the search doubles the bandwidth. With the limit it must take the larger array. If the engine could load the first block of the next operation in advance, the time would be 98.6~ms and 16.4~mm$^2$ would be enough. PyTorchSim cannot do this, so we could not check it and left it out. It would make 20 of the 79 chips smaller.
+The first change adds little area. The array now multiplies in bf16, so it is larger, but the 4-bit weights need only half the bandwidth. The second change shows how much a small delay can cost. A $128\times128$ array with 102.4~GB/s takes 97~ms with the old memory model and 109~ms with the new one. It is 9\% too slow, and the search has no slightly larger chip to try: the next bandwidth is twice as high, and the next array has four times the multipliers. Without the limit the search doubles the bandwidth. With the limit it must take the larger array. If the engine could load the first block of the next operation in advance, the time would be 98.9~ms and 16.4~mm$^2$ would be enough. PyTorchSim cannot do this, so we could not check it and left it out. It would make 20 of the 79 chips smaller.
 
 In most cases the change is smaller. Among the 42 chips with one engine, the new memory costs leave 26 unchanged, make 15 larger and one smaller.
 
@@ -231,7 +231,7 @@ The comparisons between chips are more reliable than the areas themselves. These
   \item The chips run at up to 1.5~GHz, and 63 of 79 go above 0.8. Our own array, synthesised in part 4, reaches about 0.8~GHz at $4\times4$, and less at $16\times16$. With at most 0.75~GHz, 39 of the 42 one-engine cases still have a chip, with a median 1.36 times the area (est.).
   \item The evidence for the formats comes from papers and from our check on 20 observations, not from a robot. For 4-bit weights we only have the papers. If static 8-bit or any other format were accurate enough, the chip would be smaller: the formats we trust need a median 1.28 times the area of the best format.
   \item SmolVLA, GR00T and $\pi_{0.5}$ were not trained to use an old System~2 result. We do not know how much worse the robot would act with $k$ above 1.
-  \item The multiplier of our own 8-bit array takes 119~\textmu m$^2$, close to the 120 we assumed. We did not check the bf16 one (500~\textmu m$^2$). For an array with both we add the two areas, which is too much, but it does not matter: at the area of a bf16 array, dynamic 8-bit would make 3 of the 42 one-engine chips smaller, by 3\% at most (est.).
+  \item The multiplier of our own 8-bit array takes 119~\textmu m$^2$, close to the 120 we assumed. We did not check the bf16 one (500~\textmu m$^2$). For an array with both we add the two areas, which is too much, but it does not matter: at the area of a bf16 array, dynamic 8-bit would make 6 of the 42 one-engine chips smaller, by 3\% at most (est.).
   \item We compared our rule for the shared DRAM with a simulation of two equal engines that both run all the time, and it was wrong by about 15\%. The rule uses the average traffic of System~2. In the busiest moment, 4 of the 37 chips with two engines would be up to 4\% late.
   \item We tried the L2 only for weights and for the data between the two systems. Results that pass from one operation to the next still go through DRAM, so an L2 or a compiler that keeps them on chip could help more than we show.
 \end{itemize}

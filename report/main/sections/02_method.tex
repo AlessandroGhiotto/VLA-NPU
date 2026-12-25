@@ -1,7 +1,7 @@
 % !TEX root = ../main.tex
 % SOURCES (paths from the repo root; recomputed on 2026-12-24)
-% Simulated NPU, mapping, rewritten stages: PyTorchSim (container), src/p1_profiling, internal/p1_profiling.md. Error below 1e-5
-%   and 0.2 %: internal/progress.md 6, 7; results/<config>/torchsim_e2e/e2e_summary.csv against results/sweep_summary.csv.
+% Simulated NPU, mapping, rewritten stages: PyTorchSim (container), src/p1_profiling, internal/archive/p1_profiling.md. Error below 1e-5
+%   and 0.2 %: internal/archive/progress.md 6, 7; results/<config>/torchsim_e2e/e2e_summary.csv against results/sweep_summary.csv.
 % Core: PyTorchSim paper, figure of the NPU core (figures/papers/6.2-pytorchsim-npu-core.jpg): lanes = VFU + VRF + spad, array fed from the VRF.
 % Fig. SCALE-Sim: gemm_alignment.csv, untiled_over_total (whole operation) and dbws_over_array_busy (array only).
 % 128 of 1,024 tokens, eight reads: src/common/mapping.py heuristic_tile(1024,3072,768,64,64KB).
@@ -13,7 +13,7 @@
 % Fig. validation: results/p2_alignment/spot_layers.csv (class = total, 80 runs: median 8.3 %, 72 within 20 %) and
 %   chunk_validation.csv (chunk_ms_model / chunk_ms_sim; +4.3 -4.1 -3.9 +1.9 -15.8 % on the five runs not fitted).
 %   Stage errors: stage_validation.csv, mean 9 %, max 35 % (connector). RoboDual writing 0.754; pi0.7 expert 0.674 = the run with
-%   an element-by-element store (progress.md 13); robodual_dit 1.424 (0.2 M cycles).
+%   an element-by-element store (internal/archive/progress.md 13); robodual_dit 1.424 (0.2 M cycles).
 % SmolVLA's NPU of the first search simulated: 558 against 499 ms: results/p2_alignment/validate_all.csv, p2d_smolvla_s1/s2.
 % Area and energy constants: configs/p2/energy.json. Example: 1,024 x 0.0005 + 32 x 0.01 + 0.45 + 0.6 = 1.88 mm2 (SmolVLA, k = 8).
 % Area constants x2 and /2: search repeated on 2026-12-24 (part 2 formats), brief 2: SmolVLA 2.1-3.5 instead of 2.6; one or two NPUs
@@ -160,7 +160,7 @@ PyTorchSim~\cite{pytorchsim} takes a PyTorch model and returns the time of each 
 
 The original code of SmolVLA cannot be compiled in one piece, because some of its sizes are only known while it runs. We rewrote each part with fixed sizes and loaded the released weights. The new version gives the same results as the original, with a relative error below $10^{-5}$. We simulated each part alone and added up the times. On three NPUs we also ran a whole inference in one go, and its time matches the sum within 0.2\%.
 
-PyTorchSim has three limits that matter for this report. It works only in 32-bit floating point for our models, because the 16-bit version fails on the layers with a normalisation. It cannot keep a result on chip between two operations: every result is written to DRAM and read back. And one inference on one NPU takes hours to simulate.
+PyTorchSim has three limits that matter for this report. It works only in 32-bit floating point for our models, because the 16-bit versions fail. It cannot keep a result on chip between two operations: every result is written to DRAM and read back. And one inference on one NPU takes more than an hour to simulate.
 
 \subsection{SCALE-Sim: a check of the array}
 
@@ -213,7 +213,7 @@ The difference comes from how the weights enter the array (\cref{fig:method-over
   \draw[gray, densely dashed] (axis cs:0.45,1)--(axis cs:6.55,1);
 \end{axis}
 \end{tikzpicture}
-\caption{Cycles of SCALE-Sim compared with PyTorchSim on six matrix products of SmolVLA, on a $64\times64$ array. The first two come from the vision encoder, the third from the language model, the others from the action expert. After the two corrections the tools agree, except for the products with 50 tokens.}
+\caption{Cycles of SCALE-Sim compared with PyTorchSim on six matrix products of SmolVLA, on a $64\times64$ array. The first two come from the vision encoder, the third from the language model, the others from the action expert. The orange bars are compared with the whole operation in PyTorchSim, the blue ones with the cycles in which its array works. After the two corrections the tools agree, except for the products with 50 tokens.}
 \label{fig:method-scalesim}
 \end{figure}
 
@@ -285,4 +285,4 @@ The model works well for comparisons and less well for exact sizes. The first NP
 
 Two layers with a large error have a known cause. In RoboDual, PyTorchSim writes a token 1.3 times slower than we predict, because it reads the weights in an order different from the one in which they are stored. We assume that the weights of a real NPU are stored in the right order, since they never change. The smallest layer of \cref{fig:method-validation} is dominated by the time to start its operations, which we overestimate.
 
-The areas depend directly on the constants of \cref{tab:method-area}, and we did not have a chip to check them. We repeated one search with each area constant doubled and halved. The smallest NPU for SmolVLA went from 2.6~mm$^2$ to between 2.1 and 3.5, while the choice between one and two NPUs changed in at most 4 of 34~cases.
+The areas depend directly on the constants of \cref{tab:method-area}, and we did not have a chip to check them. We repeated the search of part~2, with free 8-bit numbers and one run of System~2 for each run of System~1, with each area constant doubled and halved. The smallest NPU for SmolVLA went from 2.6~mm$^2$ to between 2.1 and 3.5, while the choice between one and two NPUs changed in at most 4 of 34~cases.

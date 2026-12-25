@@ -162,7 +162,7 @@
     \small
     \begin{tabular}{l r r}
         \toprule
-        On the edge NPU of part 1 & tokens written & share of the time \\
+        On the edge NPU of part 1, fp32 & tokens written & share of Systems 1 + 2 \\
         \midrule
         RoboDual & 8 & 70\% \\
         TIC-VLA & 200 & 56\% \\
@@ -626,7 +626,7 @@
     \end{center}
     \begin{itemize}
         \item All in int8 with our tiling rule. RoboDual uses two NPUs, the first for System 2.
-        \item With bf16 instead of int8, the area grows by 1.3 to $2.5\times$ and the power by 2.0 to $3.2\times$.
+        \item With bf16 instead of int8, over all $k$, the area grows by 1.3 to $2.5\times$ and the power by 2.0 to $3.2\times$.
         \item Area (mm$^2$): $0.00012$ per int8 PE, $0.01$ per vector lane, $0.45$ per MB of SRAM, $0.6$ per 12.8~GB/s of DRAM. The clock does not change it.
     \end{itemize}
 \end{frame}
@@ -660,7 +660,7 @@
     \small
     \begin{itemize}
         \item \textbf{Whole SmolVLA inferences}: fitted on 2 PyTorchSim runs, checked on 5: $+4$, $-4$, $-4$, $+2$ and $-16\%$ ($32\times32$ array). Single stages are off by 9\% on average, at most 35\% (the connector, 1\% of the time).
-        \item \textbf{Single layers of the other models}, 80 runs on 8 NPUs: median error 8\%, 72 within 20\%.
+        \item \textbf{Single layers of other models} (43 of $\pi_{0.7}$, 31 of GR00T, 3 of RoboDual, 3 of TIC-VLA), on 8 NPUs: median error 8\%, 72 within 20\%.
         \begin{itemize}
             \item TIC-VLA: decode $+5\%$, prefill $-3\%$, vision $+13\%$. RoboDual: prefill $+2\%$, decode $-25\%$, specialist block $+42\%$ (a tiny block, where the start-up cost dominates).
         \end{itemize}

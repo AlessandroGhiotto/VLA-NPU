@@ -1,4 +1,4 @@
-% Trial brief. Source: "internal/reports/Tiny VLA and accelerators for KV260.md" and its notes, 2026-12-23;
+% Trial brief. Source: "internal/research/2026-12-23_kv260/report.md" and its notes, 2026-12-23;
 % the instruction-swap test was re-read in the MicroVLA model card on 2026-12-24.
 \documentclass[10.5pt,a4paper]{article}
 \usepackage[utf8]{inputenc}
@@ -80,7 +80,7 @@ Accelerator & Written in & Runs on our chip? & Why we chose it, or did not\\
 \section{The model we propose: MicroVLA}
 MicroVLA takes two camera images and a written instruction, and returns the next 16 robot actions. It has 12.4 million parameters, plus a fixed table of 1.9 million that turns words into numbers. All the actions are computed in one pass. SmolVLA instead runs its action expert ten times for each group of actions, and has to keep a KV cache between the runs.
 
-The model really uses the instruction. The authors tested this by exchanging the two objects in the sentence: for example, ``put the red cup in the blue cup'' becomes ``put the blue cup in the red cup''. With the correct sentence the robot succeeds in 91\% of the attempts, with the exchanged one in 11\%. A model that ignored the text would move in the same way in both cases. The published files do not say whether the second result is scored on the original task or on the exchanged one, so the test shows that the text changes what the robot does, but not that the robot can follow a new instruction.
+The model really uses the instruction. The authors tested this by exchanging the two objects in the sentence: for example, ``put the red cup in the blue cup'' becomes ``put the blue cup in the red cup''. With the correct sentence the robot succeeds in 91.5\% of the attempts, with the exchanged one in 11\%. A model that ignored the text would move in the same way in both cases. The published files do not say whether the second result is scored on the original task or on the exchanged one, so the test shows that the text changes what the robot does, but not that the robot can follow a new instruction.
 
 There are two weak points. The authors published the weights but we could not find the code, so we would have to rewrite the model from the names and sizes of its layers. And it has only been tested in simulation, never on a real arm.
 
@@ -145,7 +145,7 @@ There are three limits that we would have to measure:
 \end{itemize}
 
 \section{If something does not work}
-If we cannot reproduce MicroVLA, we keep the accelerator and use a SmolVLA cut from 16 to 4 layers. It would take about 0.4~s per run (est.), and it is still a model of 164 million parameters. If we cannot rebuild smolvla-kr260, we keep MicroVLA and move to openTARS. One run would take 0.8 to 0.9~s (est.), as long as the robot's motion, because openTARS spends most of its time on 32-bit floating-point attention and element-wise operations.
+If we cannot reproduce MicroVLA, we keep the accelerator and use a SmolVLA cut from 16 to 4 layers. It would take about 0.4~s per run (est.), and it is still a model of 258 million parameters, of which one run uses 164. If we cannot rebuild smolvla-kr260, we keep MicroVLA and move to openTARS. One run would take 0.8 to 0.9~s (est.), as long as the robot's motion, because openTARS spends most of its time on 32-bit floating-point attention and element-wise operations.
 
 \section{What would be new in our work}
 We cannot claim the first VLA on this chip: smolvla-kr260 already does it, and so does a paper called \href{https://arxiv.org/abs/2612.23092}{BitVLA}. We searched for two other results and did not find them. The first is how often a VLA still completes its tasks when its numbers are stored in each MX format. The second is what each MX format costs in logic and multipliers on this chip.

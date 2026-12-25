@@ -177,16 +177,16 @@
     \begin{itemize}
         \item An L2 makes a kernel faster, but the sweep keeps the \textbf{smallest chip}: 1~MB of L2 must replace 9.6~GB/s of DRAM interface.
         \item Weights: read 10 to 60 times per second, too few for tens or hundreds of MB. LLM servers do not cache them either; they batch requests to get more tokens per read.
-        \item The difference: our ``K/V cache'' is small and fixed for $k$ runs, so it is the \textbf{only L2 candidate}.
+        \item The difference: our ``K/V cache'' is small and fixed for $k$ runs, so it is the \textbf{main L2 candidate}.
     \end{itemize}
 \end{frame}
 
 \begin{frame}{When an L2 Pays}
     \begin{center}
-    \includegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{p3b/mem_tensor_map_main.pdf}
+    \includegraphics[width=\textwidth,height=0.56\textheight,keepaspectratio]{p3b/mem_tensor_map_main.pdf}
     \end{center}
     \begin{itemize}
-        \item Weights: right of the largest L2 and below both lines. System 2's output is read often enough only in GR00T, and in RoboDual at the limit, and only for power.
+        \item Weights: right of the largest L2 and below both lines, except for part of RoboDual's small expert (7 of 21~MB), only for power. System 2's output is read often enough only in GR00T, and in RoboDual at the limit, and only for power.
     \end{itemize}
 \end{frame}
 
@@ -197,7 +197,7 @@
     \end{center}
     \begin{itemize}
         \item The least-power chips use slower clocks and larger arrays, and most run System 2 in W8A8. Median: 19\% less power, 69\% more area.
-        \item 36 of 79 have an L2, but most of the saving comes from the clock: without the L2, GR00T uses at most 0.02~W more.
+        \item 36 of 79 have an L2, but most of the saving comes from the clock: without the L2, GR00T uses at most 0.02~W more (at 100~ms and $k = 1$ it needs the L2 to meet the limit).
     \end{itemize}
 \end{frame}
 
@@ -279,11 +279,11 @@
 
 \begin{frame}{Two Engines Share One DRAM}
     \begin{itemize}
-        \item While both engines read or write the DRAM, each gets half of the bandwidth; otherwise one gets all of it. The time of System 1 becomes
-        \[ t_1' = t_1 + u_2\, \rho_2\, m_1, \qquad u_2 = \min\!\Big(1, \frac{t_2}{k P_1}\Big), \qquad \rho_2 = \frac{m_2}{t_2} \]
+        \item While both engines read or write the DRAM, each gets half of the bandwidth; otherwise one gets all of it. The times become
+        \[ t_1' = t_1 + \rho_2\, m_1, \qquad t_2' = \frac{t_2}{1 - \rho_2\, m_1 / P_1}, \qquad \rho_2 = \frac{m_2}{t_2} \]
         \item $t_i$: time of system $i$ alone; $m_i$: the part of it in which it uses the DRAM.
-        \item $u_2$: fraction of System 1's period with System 2 running; $\rho_2$: fraction of System 2's time that uses the DRAM.
-        \item System 2 is slowed by System 1 in the same way, with the roles swapped.
+        \item $\rho_2$: fraction of System 2's time that uses the DRAM; $P_1$: period of System 1.
+        \item System 1: the worst case, a run with System 2 active from start to end. System 2: the average over many periods of System 1. The added time is at most $m_2$.
         \vspace{0.6em}
         \item If the two systems use different formats, the System-2 output is converted once per System-1 run. The least-area designs never need it: bf16 and W4A16 both pass bf16.
     \end{itemize}
@@ -455,7 +455,7 @@
         \item Area: 1~MB of L2 (0.45~mm$^2$) = 9.6~GB/s of DRAM interface (0.6~mm$^2$ per 12.8~GB/s). A pinned MB pays if read about 9,200 times per second while System 1 runs.
         \item Power: 1~MB leaks 4.5~mW (0.01~W/mm$^2$) and saves 29~pJ per byte read (32~pJ DRAM, 3~pJ L2). It pays if read about 150 times per second on average.
         \item Least power, level checked: L2 in 36 of 79 designs (all 26 of GR00T, 1~MB; all 6 of RoboDual, 4~MB; 4 others at 100~ms), against 2 for least area.
-        \item L2 forced to zero: power up by at most 0.02~W for GR00T and 0.01~W for RoboDual. It matters where the DRAM is at its limit: 0.4 to 0.7~W for $\pi_{0.5}$ at 100~ms and $k = 8$.
+        \item L2 forced to zero: power up by at most 0.02~W for GR00T (no chip at 100~ms and $k = 1$) and 0.01~W for RoboDual. It matters where the DRAM is at its limit: 0.4 to 0.7~W for $\pi_{0.5}$ at 100~ms and $k = 8$.
     \end{itemize}
 \end{frame}
 
@@ -472,7 +472,7 @@
 
 \begin{frame}{One Chip, Two NPUs or One NPU}
     \begin{itemize}
-        \item \textbf{Area, two engines on one chip against two separate NPUs}: smaller at 15, larger at 21, no design at 9 of 45 cases.
+        \item \textbf{Area, two engines on one chip against two separate NPUs}: smaller at 15, equal at 1, larger at 21, no design at 9 of 46 cases.
         \begin{itemize}
             \item The shared DRAM interface saves area, but the two NPUs have 102.4~GB/s each and are timed without the new memory costs, so the comparison favours them.
             \item SmolVLA at $k = 8$: 3.2 instead of 3.8~mm$^2$. RoboDual at $k = 8$ is lost: its two NPUs together use more than 102.4~GB/s.
@@ -516,7 +516,7 @@
     \footnotesize
     \begin{itemize}
         \item \textbf{Tiles}: 4 GEMMs with 4 forced tiles each ($64\times64$, 51.2~GB/s, fp32), not used in the fit. The median error falls from 11.9\% (part 3a) to 7.0\%, and 23 of 24 pairs of tiles are ordered like PyTorchSim. Worst: 24\% too fast, on narrow tiles with few K steps.
-        \item \textbf{L2}: 16 tokens through two 3~MB weights, pinned or not. Every pinned read hits, and the DRAM bytes equal the model's exactly. Kernel times are within 10\%.
+        \item \textbf{L2}: 16 tokens through two 3~MB weights, pinned or not. From the second launch on, every pinned read hits and the DRAM bytes equal the model's exactly. Kernel times are within 10\%.
         \item The L2 gives 1.6--2.0~B per lane per cycle, half of what we had assumed. The model uses the measured value.
     \end{itemize}
 \end{frame}
@@ -524,7 +524,7 @@
 \begin{frame}{Check 3: Two Engines on One DRAM}
     \small
     \begin{itemize}
-        \item Two identical $64\times64$ cores on one DRAM (51.2~GB/s): System 2 on one, System 1 on the other. Error of the predicted time with two rules:
+        \item Two identical $64\times64$ cores on one DRAM (51.2~GB/s): System 1 ($\pi_{0.5}$'s expert) on one, System 2 (Gemma) on the other. In the last row, both run the expert. Error of the predicted time with two rules:
     \end{itemize}
     \begin{center}
     \footnotesize
@@ -540,9 +540,9 @@
     \end{tabular}
     \end{center}
     \begin{itemize}
-        \item The two rules differ only when the engines overlap in part, and there only the first one is close. This rests on one such point and one pair of layers.
+        \item The two rules differ only when the engines overlap in part, and there only the first one is close. This rests on one such point.
         \item A DRAM controller with a fixed split per engine would behave like the second rule.
-        \item Not modelled: the two cores together reach 39~GB/s, less than the expert alone (44~GB/s).
+        \item Not modelled: the two cores together reach 40~GB/s, less than the expert alone (44~GB/s).
     \end{itemize}
 \end{frame}
 

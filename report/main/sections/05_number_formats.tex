@@ -17,7 +17,7 @@
 % Table of times: same bounds.csv; 8-bit = W8A8 dynamic attn-bf16 rescale-array. Conversions 1.1 to 24.7 %: conversion_pct of both
 %   W8A8 dynamic attn-bf16 rows, all models.
 % 1.32 and 0.73: results/p3_quant/designs.csv, "supported schemes, mixing" over results/p2_dse/designs.csv "int8 allowed" (81 common cases)
-%   and over "bf16 at least" (76). Vector unit: vec_mult = 1 in 91 of 107.
+%   and over "bf16 at least" (76). Vector unit: vec_mult = 1 has the least area in 92 of 107 (one is a tie).
 % Formats of the final chips (41 / 38, 58 / 21 of 79): results/p3_mem/designs_supported.csv, level checked.
 % 3 of 42, 3 %: one-engine search redone with the W8A8 dynamic engine at the area of a bf16 one (brief 3).
 % Checks in PyTorchSim: results/p3_quant/spot_conversions.csv: whole layers 1.07-1.08 (pi0.5 expert), 0.78-0.79 (Gemma), 0.76 (RoboDual);
@@ -99,7 +99,7 @@ bf16 & bf16 & bf16 & bf16 & bf16 & none & none\\
 
 For example, one layer of the action expert of $\pi_{0.5}$ has 39 operations in dynamic 8-bit, and 34 with 4-bit weights. The five more are four searches for the largest value and one conversion. The other conversions are added to operations that already run on the lanes.
 
-We gave every tensor of the five models a format, and inserted the conversions that each format needs. The cost model counts their time, their traffic and the area of the extra units.
+We gave every tensor of the five models one of the formats of \cref{tab:fmt-list}, and inserted the conversions that each format needs. The cost model counts their time, their traffic and the area of the extra units.
 
 \subsection{The formats with evidence}
 \label{sec:evidence}
@@ -177,9 +177,9 @@ Dynamic scales pass on all 20~observations, and static scales on 8 or 6. We ther
 
 The array and the vector unit take the same time in all rows. What changes is the time spent waiting for the DRAM, because this action expert mostly reads weights. With 4-bit weights a run takes 143~ms, and 219 in bf16.
 
-Dynamic 8-bit is slower and larger than 4-bit weights. Its weights take one byte instead of half, its attention still runs in bf16, and its array must multiply both formats. We give this double array the area of the two multipliers together, which is an upper limit. The choice does not depend on it: even if the double array were as small as a bf16 one, dynamic 8-bit would make only 3 of the 42 final chips with one engine smaller, by 3\% at most (\emph{est.}).
+Dynamic 8-bit is slower and larger than 4-bit weights. Its weights take one byte instead of half, its attention still runs in bf16, and its array must multiply both formats. We give this double array the area of the two multipliers together, which is an upper limit. The choice does not depend on it: even if the double array were as small as a bf16 one, dynamic 8-bit would make only 6 of the 42 final chips with one engine smaller, by 3\% at most (\emph{est.}).
 
-The conversions take 1\% to 25\% of the time in dynamic 8-bit, depending on the model and on the unit that does the rescaling. A wider vector unit would do them faster, but it costs area. A vector unit as wide as the array gives the smallest chip in 91 of 107~cases.
+The conversions take 1\% to 25\% of the time in dynamic 8-bit, depending on the model and on the unit that does the rescaling. A wider vector unit would do them faster, but it costs area. A vector unit as wide as the array gives the smallest chip in 92 of 107~cases.
 
 \subsection{Each system gains from a different format}
 

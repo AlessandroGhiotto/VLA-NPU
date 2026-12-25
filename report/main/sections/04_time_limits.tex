@@ -39,8 +39,8 @@ A robot that waits for its next actions has to stop. Real-Time Chunking~\cite{bl
   \node[anchor=east] at (-0.2,-1.2) {NPU};
   \fill[corange] (4,-1.5) rectangle (6.8,-0.9); \node[white, font=\footnotesize] at (5.4,-1.2) {computes};
   \fill[corange!35] (8,-1.5) rectangle (10.8,-0.9); \fill[corange!35] (0,-1.5) rectangle (2.8,-0.9);
-  \draw[->] (4,1.0)--(4,0.42) node[above, yshift=5pt, font=\footnotesize] {new images};
-  \draw[->] (8,1.0)--(8,0.42) node[above, yshift=5pt, font=\footnotesize] {new images};
+  \draw[->] (4,1.0) node[above, font=\footnotesize] {new images} -- (4,0.42);
+  \draw[->] (8,1.0) node[above, font=\footnotesize] {new images} -- (8,0.42);
   \draw[<->] (4,-3.15)--(7,-3.15) node[midway, below, font=\footnotesize, align=center] {already\\executed};
   \draw[<->] (7,-3.15)--(11,-3.15) node[midway, below, font=\footnotesize, align=center] {executed from\\this chunk};
   \draw[<->] (11,-3.15)--(14,-3.15) node[midway, below, font=\footnotesize] {never used};
