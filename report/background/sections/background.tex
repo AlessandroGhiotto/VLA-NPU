@@ -2,7 +2,7 @@
 
 \section{Background}
 \label{sec:background}
-Table of contents of this summaries:
+Table of contents of these summaries:
 \begin{itemize}
     \item Foundations of DNN accelerators.
     \begin{itemize}
@@ -10,21 +10,34 @@ Table of contents of this summaries:
           (Sec.~\ref{subsec:efficient-processing-dnns})
         \item Eyeriss - An Energy-Efficient Reconfigurable Accelerator for Deep CNNs \cite{chen2016eyeriss} (Sec.~\ref{subsec:eyeriss})
         \item TPU — In-Datacenter Performance Analysis of a Tensor Processing Unit \cite{jouppi2017datacenter} (Sec.~\ref{subsec:tpus})
+        \item The Roofline Model \cite{10.1145/1498765.1498785} (Sec.~\ref{subsec:roofline})
+        \item Number formats and quantization \cite{nagel2021whitepaper} (Sec.~\ref{subsec:formats})
     \end{itemize}
     \item Transformer
     \begin{itemize}
         \item Attention Is All You Need \cite{vaswani2017attention} (Sec.~\ref{subsec:transformer})
         \item An Image is Worth 16x16 Words — Vision Transformer \cite{dosovitskiy2020image} (Sec.~\ref{subsec:vit})
+        \item LLM inference: prefill, decode and KV cache \cite{patel2024splitwise} (Sec.~\ref{subsec:llm-inference})
     \end{itemize}
     \item Vision-Language-Action models
     \begin{itemize}
         \item $\pi_0$ - A Vision-Language-Action Flow Model for General Robot Control \cite{black2024pi0} (Sec.~\ref{subsec:pi0})
         \item SmolVLA \cite{smolvla2025} (Sec.~\ref{subsec:smolvla})
+        \item OpenVLA \cite{pmlr-v270-kim25c} (Sec.~\ref{subsec:openvla})
+        \item $\pi_{0.5}$ - a VLA with Open-World Generalization \cite{pi05} (Sec.~\ref{subsec:pi05})
+        \item GR00T N1 - an Open Foundation Model for Humanoid Robots \cite{gr00tn1} (Sec.~\ref{subsec:gr00t})
+        \item RoboDual \cite{bu2024robodual} (Sec.~\ref{subsec:robodual})
+        \item TIC-VLA - Think in Control \cite{huang2026ticvla} (Sec.~\ref{subsec:ticvla})
+        \item Real-Time Execution of Action Chunking \cite{black2025rtc} (Sec.~\ref{subsec:rtc})
     \end{itemize}
     \item SotA architectures for VLA 
     \begin{itemize}
-        \item Characterizing VLA Models: Identifying the Action Generation Bottleneck for Edge AI Architectures \cite{vlabottleneck2026}(Sec.~\ref{subsec:vla-bottleneck})
+        \item Characterizing VLA Models: Identifying the Action Generation Bottleneck for Edge AI Architectures \cite{vlabottleneck2026} (Sec.~\ref{subsec:vla-bottleneck})
         \item Characterizing Vision-Language-Action Models across Heterogeneous Edge Accelerators \cite{vlaxpus2026} (Sec.~\ref{subsec:vla-heterogeneous})
+    \end{itemize}
+    \item Simulators
+    \begin{itemize}
+        \item SCALE-Sim \cite{samajdar2020scalesim} and PyTorchSim \cite{pytorchsim} (Sec.~\ref{subsec:simulators})
     \end{itemize}
 \end{itemize}
 
@@ -37,7 +50,7 @@ Table of contents of this summaries:
 \label{subsec:efficient-processing-dnns}
 
 \subsubsection{Understanding DNNs}
-DNN models are different in terms of number of layers, layer types, layer shapes (filter size, \#channels, \#filters) and connections between layers. It's important to understand all of this variations for incorporating the right flexibility in a DNN accelerator.
+DNN models are different in terms of number of layers, layer types, layer shapes (filter size, \#channels, \#filters) and connections between layers. It's important to understand all of these variations for incorporating the right flexibility in a DNN accelerator.
 \begin{dashlist}
     \item Connections: fully vs sparsely connected, weight sharing, feed forward vs recurrent.
     \item \textbf{Data Types and Tensor Definitions}:
@@ -91,7 +104,7 @@ To fairly evaluate all the design trade-offs, ALL the following metrics should b
     \item \textbf{Accuracy:} quality of the results. It should be interpreted in the context of the difficulty of the task.
     \item \textbf{Latency:} the time between when the input data arrives to a system and when the result is generated.
     
-    \textbf{Throughput:} \#OPs/s. Depends on the complexity of the single operation, the clock frequency, the number of active PEs, the utilizations of the PEs, the number of ineffectual operations exploited by the HW.
+    \textbf{Throughput:} \#OPs/s. Depends on the complexity of the single operation, the clock frequency, the number of active PEs, the utilization of the PEs, the number of ineffectual operations exploited by the HW.
     
     Roofline model: throughput is bounded by the bandwidth when the operational intensity (\#OPs/byte) is low. Instead it is bounded by the max achievable throughput when the operational intensity is high.
     \item \textbf{Energy efficiency:} amount of data that can be processed for a given unit of energy. 
@@ -99,10 +112,10 @@ To fairly evaluate all the design trade-offs, ALL the following metrics should b
     \textbf{Power consumption:} amount of energy consumed per unit time.
 
     Don't only report the energy efficiency and power consumption of the chip, but also the energy efficiency and power consumption of the off-chip memory (DRAM) or the amount of off-chip accesses.
-    The number of MAC operations is not enough, doesn't say how the data is accesed or reused.
+    The number of MAC operations is not enough, doesn't say how the data is accessed or reused.
 
     \item Hardware cost.
-    \item \textbf{Flexibility:} the range od DNN models supported.
+    \item \textbf{Flexibility:} the range of DNN models supported.
     \item \textbf{Scalability:} report performance and efficiency metrics as the number of PEs and storage capacity increases. 
 \end{dashlist}
 
@@ -119,15 +132,15 @@ To fairly evaluate all the design trade-offs, ALL the following metrics should b
     \item Two kinds of architecture, depicted in Fig.~\ref{fig:dnn41}
     \begin{dashlist}
         \item \textbf{Temporal architecture:} centralized control of many ALUs, which can only fetch data from the main memory, they can't communicate with each other. SIMD/SIMT for improving parallelism.
-        \item \textbf{Spatial architecture:} allows for communication between ALUs. PE: each ALU can have it's own control logic, and a local memory (scratchpad) or a register file.
+        \item \textbf{Spatial architecture:} allows for communication between ALUs. PE: each ALU can have its own control logic, and a local memory (scratchpad) or a register file.
     \end{dashlist}
 
-    \item  Different MACs can only resue data for at most one data type at a time.
+    \item  Different MACs can only reuse data for at most one data type at a time.
     \begin{center}
         MAC(ifmap, weights, psums)
     \end{center}
     
-    \item The mapping depends on the HW (fixed) and the model (change). The set of supported mappings is called a \textit{dataflow}.
+    \item The mapping depends on the HW (fixed) and the model (changes). The set of supported mappings is called a \textit{dataflow}.
     \begin{center}
         Optimization(HW design, shape \& size of DNN)
     \end{center} 
@@ -136,23 +149,23 @@ To fairly evaluate all the design trade-offs, ALL the following metrics should b
     \item Techniques for exploiting data reuse: 
     \begin{dashlist}
         \item \textbf{Temporal reuse:} the same data value is used more than once by the PE, this may be exploited by adding an intermediate memory. Data in the intermediate level may be replaced, and it depends on the reuse distance. Decreasing the reuse distance of one data type increases the reuse distance of the others.
-        \item \textbf{Spatial reuse:} the same data valaue is used by more than one PE at different spatial locations of the HW. Exploiting spatial reuse creates more duplicated data, the other option is to support multicast which is expensive at large scale. 
+        \item \textbf{Spatial reuse:} the same data value is used by more than one PE at different spatial locations of the HW. Exploiting spatial reuse creates more duplicated data, the other option is to support multicast which is expensive at large scale. 
     \end{dashlist}
     
-    \item The order of operations prioritize reducing the reuse distance of one data type over the others, this prioritize data type is stationary over time. stationariness is controlled by the ordering of the nested loops.
+    \item The order of operations prioritizes reducing the reuse distance of one data type over the others, this prioritized data type is stationary over time. Stationariness is controlled by the ordering of the nested loops.
     
     \item \textbf{Tiling.} \textit{Temporal tiling}: maximize the reuse of the values held in the smaller and faster memories. The reuse is higher if a single tile of weights is used repeatedly to create a series of psums, and if the tile is small enough to be held in the memory closest to the compute units. \textit{Spatial tiling}: reuse the same data value by as many PEs as possible, reduce the reuse distance so that one multicast can serve as many PEs as possible given a fixed amount of storage capacity at each PE.
     
-    The goal of tiling is to \textbf{exactly match} the reuse distance of a data type to the available storage capacity at a certain level. Overlt reducing the reuse distance doesn't give any benefit, just increase the reuse distance of the other data types.
+    The goal of tiling is to \textbf{exactly match} the reuse distance of a data type to the available storage capacity at a certain level. Overly reducing the reuse distance doesn't give any benefit, it just increases the reuse distance of the other data types.
 
     \item \textbf{Dataflow:} specifies an ordering, and which operations run in parallel. Described by \textit{loop nests}.
     \begin{dashlist}
-        \item Outer loop: stationary values. This data values are loaded only once, they are reused for each inner loop. 
+        \item Outer loop: stationary values. These data values are loaded only once, they are reused for each inner loop. 
         \item Inner loop: what I reload each time.
         \item Tiling is done by picking a dimension of the corresponding data type and breaking it up into multiple loops.
         \item \texttt{parallel-for} loops run on parallel PEs
     \end{dashlist}
-    A dataflow describe this aspects of a loop nest: (1) order of the loops (which data types e prioritize); (2) number of loops for each data dimension (desribe the tiling); (3) whether each of the loops is temporal or spatial.
+    A dataflow describes these aspects of a loop nest: (1) order of the loops (which data types we prioritize); (2) number of loops for each data dimension (describe the tiling); (3) whether each of the loops is temporal or spatial.
 
     \begin{figure}[tb]
     \centering
@@ -165,20 +178,20 @@ To fairly evaluate all the design trade-offs, ALL the following metrics should b
     \begin{dashlist}
         \item \textbf{Weight Stationary (WS):} maximize the reuse of weights, while the ifmaps are broadcast and the psums are spatially accumulated.
         \item \textbf{Output Stationary (OS):} minimize the energy consumption of reading and writing the psums by accumulating them in the PE. While the ifmaps are streamed and the weights are broadcast.
-        \item \textbf{Input Stationary (IS):} minimize the enrgy consumption of reading the ifmaps, while unique filter weights are uni-cast and the psums are spatially accumulate.
+        \item \textbf{Input Stationary (IS):} minimize the energy consumption of reading the ifmaps, while unique filter weights are uni-cast and the psums are spatially accumulated.
         \item \textbf{Row Stationary (RS):} maximize the reuse of all types of data for the overall energy efficiency.
     \end{dashlist}
-    \item \textbf{Pipeline.} It needs: (1) a series of ifmaps needs to bre processed; (2) interstage registers; (3) all stages should be balanced.
+    \item \textbf{Pipeline.} It needs: (1) a series of ifmaps needs to be processed; (2) interstage registers; (3) all stages should be balanced.
     
-    \item \textbf{BUFFER MANAGEMENT STRATEGIES.} A dataflow control where and when data is buffered, we need also a \textit{buffering scheme} that should achieve good data orchestration.
+    \item \textbf{BUFFER MANAGEMENT STRATEGIES.} A dataflow controls where and when data is buffered, we need also a \textit{buffering scheme} that should achieve good data orchestration.
     \begin{dashlist}
-        \item \textbf{Implicit} data orchestration: \textit{caches}. we have a replacement policies, the load request initiator doesn't control the cache hierarchy decisions.
+        \item \textbf{Implicit} data orchestration: \textit{caches}. We have a replacement policy, the load request initiator doesn't control the cache hierarchy decisions.
         
-        \textbf{Explicit} data orchestration: \textit{scratchpads}, which expose and address range, we have control over the data orchestration (ex: GPU's shared mem). We have instructions for transfering data into and out the scratchpad.
+        \textbf{Explicit} data orchestration: \textit{scratchpads}, which expose an address range, we have control over the data orchestration (ex: GPU's shared mem). We have instructions for transferring data into and out of the scratchpad.
 
         \item \textbf{Coupled} staging of data: \textit{load/store}.
         
-        \textbf{Decouple} the load request initiator and the response receiver. A DMA engine is responsible for pushing data into FUs' buffers
+        \textbf{Decouple} the load request initiator and the response receiver. A DMA engine is responsible for pushing data into FUs' buffers.
         
         \begin{figure}[tb]
         \centering
@@ -187,7 +200,7 @@ To fairly evaluate all the design trade-offs, ALL the following metrics should b
         \label{fig:dnn530}
         \end{figure}
         
-        \item \textbf{Explicit Decoupled Data Orchestration (EDDO).} An exampler are FIFO buffers, but they are not flexible enough. \textit{Buffets} (see Fig.~\ref{fig:dnn530}) store values in a circular buffer and allows the following operations: push a value; read the head value; read the value at a given offset from the head; read and update a value at a given offest; remove a given number of entries (shrink). Buffets are composable.
+        \item \textbf{Explicit Decoupled Data Orchestration (EDDO).} An example are FIFO buffers, but they are not flexible enough. \textit{Buffets} (see Fig.~\ref{fig:dnn530}) store values in a circular buffer and allow the following operations: push a value; read the head value; read the value at a given offset from the head; read and update a value at a given offset; remove a given number of entries (shrink). Buffets are composable.
     \end{dashlist} 
 
     \begin{figure}[tb]
@@ -205,9 +218,9 @@ To fairly evaluate all the design trade-offs, ALL the following metrics should b
         Temporal accumulation $\Rightarrow$ OS
     \end{center}
 
-    The varying amount of data reuse for each type across layers or models pose a challenge to the NoC design. The kind of the connectivity (see Fig.~\ref{fig:dnn532}) determines the cost and amount of reuse of the NoC.
+    The varying amount of data reuse for each type across layers or models poses a challenge to the NoC design. The kind of connectivity (see Fig.~\ref{fig:dnn532}) determines the cost and amount of reuse of the NoC.
 
-    \textbf{Hierarchical Mesh Network:} we have an all-to-all network within the scope of a cluster, then the clusters are further connected with a mesh network. This allows for an high connectivity, but it is also schelable.
+    \textbf{Hierarchical Mesh Network:} we have an all-to-all network within the scope of a cluster, then the clusters are further connected with a mesh network. This allows for a high connectivity, but it is also scalable.
 \end{dashlist}
 
 \subsubsection{Operation Mapping on Specialized HW}
@@ -219,34 +232,34 @@ To fairly evaluate all the design trade-offs, ALL the following metrics should b
 \label{fig:dnn62}
 \end{figure}
 
-Mapping involves the placement and scheduling in space and time of every operation. Steps: (1) determine the datawflow; (2) determine the data tile sized; (3) bind the operations to the HW. See Fig.~\ref{fig:dnn62}
+Mapping involves the placement and scheduling in space and time of every operation. Steps: (1) determine the dataflow; (2) determine the data tile sizes; (3) bind the operations to the HW. See Fig.~\ref{fig:dnn62}.
 \begin{dashlist}
     \item Mapping = selecting and parametrizing loop nests.
-    \item Architecture: dataflow, buffer sizes (processors' RF) and NoC connectivity. Microarchitecture: detalied informations.
+    \item Architecture: dataflow, buffer sizes (processors' RF) and NoC connectivity. Microarchitecture: detailed information.
     \item The map space is constructed by considering the problem spec and the dataflow.
     \item The Perf/energy of a model considers the problem, the dataflow and the implementation
-    \item A configuration is created by an optimizer, by iterating over the mapping and evaluating the perf/energy of them,
+    \item A configuration is created by an optimizer, by iterating over the mapping and evaluating the perf/energy of them.
 \end{dashlist}
 
 \subsubsection{Reducing Precision}
 \begin{dashlist}
-    \item Minimize the number of bits while also maintaing accuracy. Reduces the amount of data movement, the amount of storage required and the cost of the MAC HW.
+    \item Minimize the number of bits while also maintaining accuracy. Reduces the amount of data movement, the amount of storage required and the cost of the MAC HW.
     \item \textbf{Quantization:} maps a set of values (full precision) to a reduced set of values (reduced precision). Quantization levels = number of values; quantization values = actual values.
     \item Uniform vs non-uniform quantization.
-    \item Computable vs non computable (look-up table) relationship between the quantized values to the quantization values.
-    \item Exponents = range of values; Mantissa = \#unique values for each scaling factor; signed/unsigned - negative number are represented in two's complement.
+    \item Computable vs non computable (look-up table) relationship from the quantized values to the quantization values.
+    \item Exponents = range of values; Mantissa = \#unique values for each scaling factor; signed/unsigned - negative numbers are represented in two's complement.
     \item ex: 8-bit fixed point for inference, 16-bit floating points for training, 32-bit floating points for the accumulation.
-    \item Optimal quantization depends on the distribution of the data. Mized precision: use different precision on different data types.
-    \item \textbf{Varying precision:} when the precision vary across different parts of a DNN model, requires HW support. Ex: we can chose to do one multiplication with 8-bits or 2 with 4-bits.
+    \item Optimal quantization depends on the distribution of the data. Mixed precision: use different precision on different data types.
+    \item \textbf{Varying precision:} when the precision varies across different parts of a DNN model, requires HW support. Ex: we can choose to do one multiplication with 8-bits or 2 with 4-bits.
 \end{dashlist}
 
 \subsubsection{Exploiting Sparsity}
 \begin{dashlist}
     \item \textbf{SOURCES OF SPARSITY.}
     \begin{dashlist}
-        \item Activation sparsity. Due to ReLUs; correlation in the input data (if the difference is zero between valued of the same neighbourhood of pixels.); upconvolutional layers.
+        \item Activation sparsity. Due to ReLUs; correlation in the input data (if the difference is zero between values of the same neighbourhood of pixels); upconvolutional layers.
         \item Weight sparsity. Repeated weights in a filter, this can be exploited offline, we know the weights. Reordering the weights can reduce the number of weight accesses.
-        \item \textbf{Network pruning.} (1) Weight removal: we decide which weights we want to remove by scopring, grouping and ranking them. (2) Fine-tuning: update the values ofo the remaining weights. (3) Scheduling: how many weights to prune in each iteration.
+        \item \textbf{Network pruning.} (1) Weight removal: we decide which weights we want to remove by scoring, grouping and ranking them. (2) Fine-tuning: update the values of the remaining weights. (3) Scheduling: how many weights to prune in each iteration.
     \end{dashlist}
     
     \item \textbf{TENSORS.}
@@ -257,20 +270,20 @@ Mapping involves the placement and scheduling in space and time of every operati
     \label{fig:dnn819}
     \end{figure} 
     \begin{dashlist}
-        \item There is a conseptual partitioning between the activity on the tensors (dataflow) and their representation.
+        \item There is a conceptual partitioning between the activity on the tensors (dataflow) and their representation.
         \item Tree-based tensor representation (\textit{Fiber-tree} representation).
         \item In practice the order of the ranks matters, since it can affect the cost of access.
-        \item The axis of the matrix are called \textit{ranks}, the individual elements of a rank are called \textit{coordinated}.
+        \item The axes of the matrix are called \textit{ranks}, the individual elements of a rank are called \textit{coordinates}.
         \item At each coordinate of a rank we have a value (\textit{payload}), this value is a \textit{fiber} for intermediate ranks, and it's just a value for the lowest ranks. A fiber is a set of coordinates and their associated payloads. See Fig.~\ref{fig:dnn819}.
-        \item Implicit: the position serve as coordinate, fibers are 1-D arrays. Explicit: we have also the position, compressed representation of fibers as a coordinate/payload list.
-        \item Uncompressed or Compressed. Run-lenght encoding, binary mask\dots
+        \item Implicit: the position serves as coordinate, fibers are 1-D arrays. Explicit: we have also the position, compressed representation of fibers as a coordinate/payload list.
+        \item Uncompressed or Compressed. Run-length encoding, binary mask\dots
     \end{dashlist}
 
     \item \textbf{SPARSE DATAFLOWS.}
     \begin{dashlist}
         \item Supporting sparsity means that we need additional HW to identify non-zero values.
-        \item A sparse dataflow use traversals of the sparse tensor abstraction.
-        \item We iterate over the non-zero values only when we travers a sparse tensor, not over array (there we travers all values).
+        \item A sparse dataflow uses traversals of the sparse tensor abstraction.
+        \item We iterate over the non-zero values only when we traverse a sparse tensor, not over arrays (there we traverse all values).
         \item A sparse architecture is made of: (1) a dataflow that operates on an abstract representation of a sparse tensor; (2) implementation choices for the concrete data formats for the tensors.
     \end{dashlist}
 \end{dashlist}
@@ -281,7 +294,7 @@ To achieve efficiency we may also want to design an efficient DNN network archit
 \begin{dashlist}
     \item We can replace a big filter (5x5) with small filters (a 5x1 + a 1x5).
     \item The number of input channels can be reduced via 1x1 CONV layers.
-    \item Grouped convolutions: we have G groups, each group has C/G filters, which are "convoluted" with C/G ifmaps. We don't apply all the filters to all ifmaps.
+    \item Grouped convolutions: we have G groups, each group has M/G filters, which are ``convoluted'' with C/G ifmaps. We don't apply all the filters to all ifmaps.
     \item We can reduce the number of output channels to be generated by reusing old output channels.
     \item \textbf{Neural Architecture Search (NAS).} 3 components: search space, optimization algorithm, and performance evaluation. 
     \item Knowledge distillation: we train a smaller model (student) to mimic the output of an already trained model (teacher).
@@ -290,7 +303,7 @@ To achieve efficiency we may also want to design an efficient DNN network archit
 \subsubsection{Advanced Technologies}
 \begin{dashlist}
     \item \textbf{Processing near memory.} Embedding high density memories on chip. Stacked memory (3D-memory, HBM) where we stack DRAM on top of the chip.
-    \item \textbf{Processing in memory.} ifmaps and weights are read out from their respective memories and processed by MAC arrays. We can use also Non-Volatile Memories (NVM), they allows to increase density. The problem is that they have an high cost of programming the cells, so we should have NVMs big enough to hold all the weights. A drawback of IMC is that the utilization drops if we can't fill entire rows or columns.
+    \item \textbf{Processing in memory.} In a conventional accelerator the ifmaps and weights are read out from their respective memories and processed by MAC arrays. Here instead the weights stay in the memory, and the MACs are computed inside it. We can use also Non-Volatile Memories (NVM), they allow to increase density. The problem is that they have a high cost of programming the cells, so we should have NVMs big enough to hold all the weights. A drawback of processing in memory is that the utilization drops if we can't fill entire rows or columns.
 \end{dashlist}
 
 \subsection{Eyeriss}
@@ -306,29 +319,29 @@ To achieve efficiency we may also want to design an efficient DNN network archit
 \subsubsection{System Architecture}
 \begin{dashlist}
     \item \textbf{Spatial Architecture}: $168$ PEs organized in a $12 \times 14$ array operating in a core clock domain. See Fig.~\ref{fig:eyeriss}.
-    \item Each PE can either communicate with its neighbor PEs or the Global Buffer (GLB) through a NoC, or acces a local memory (spad). There are four levels of memory hierarchy: DRAM, GLB, inter-PE communication, and spads.
+    \item Each PE can either communicate with its neighbor PEs or the Global Buffer (GLB) through a NoC, or access a local memory (spad). There are four levels of memory hierarchy: DRAM, GLB, inter-PE communication, and spads.
     \item The PEs run independently of each other, they don't proceed in lock steps, so they don't behave as a systolic array.
     \item \textbf{Row Stationary (RS) dataflow.}
     \begin{dashlist}
         \item minimizes data movement for all data types to achieve the best energy efficiency.
-        \item \textit{1-D Convolutional Primitive:} each primitive operaates on one row of filter weights and one row of ifmaps values, and generate one row of psums.
-        \item \textit{2-D Convolution PE set:} it's composed of many 1-D convolutional primitives, and it's computation: (1) shares the same row of filter of ifmap across primitives, (2) accumulates the psums from multiple primiteves together.
+        \item \textit{1-D Convolutional Primitive:} each primitive operates on one row of filter weights and one row of ifmap values, and generates one row of psums.
+        \item \textit{2-D Convolution PE set:} it's composed of many 1-D convolutional primitives, and its computation: (1) shares the same row of filter or ifmap across primitives, (2) accumulates the psums from multiple primitives together.
         \item If the spad size is large enough, each PE can run multiple 1-D CONV simultaneously by interleaving their computation.
-        \item The PE array can fit more than on PE set if the set is small enough. This increase utilization, reuse of the ifmaps, further accumulation of the psums.
-        \item The GLB buffers ifmpas and psums. The ifmaps can be reused across multiple processing passes; the psums use the GLB as the intermediate storage.
+        \item The PE array can fit more than one PE set if the set is small enough. This increases utilization, reuse of the ifmaps, further accumulation of the psums.
+        \item The GLB buffers ifmaps and psums. The ifmaps can be reused across multiple processing passes; the psums use the GLB as the intermediate storage.
     \end{dashlist}
-    \item \textbf{Run-Length Compression (RLC).} By using a compression scheme we can reduce the number of DRAM accesses and skip unnecessary computations. RLC is used to exploit the zeros in the fmaps (outputs of ReLUs). The number of consecutive zeros are represented using 5-b (\textit{run}), the next value is inserted as a 16-b \textit{level}. In 64-b we have: [run, level, run, level, run, level, 0].
+    \item \textbf{Run-Length Compression (RLC).} By using a compression scheme we can reduce the number of DRAM accesses. RLC is used to exploit the zeros in the fmaps (outputs of ReLUs). The number of consecutive zeros is represented using 5-b (\textit{run}), the next value is inserted as a 16-b \textit{level}. In 64-b we have: [run, level, run, level, run, level, last], where the last bit tells if this is the last word.
 \end{dashlist}
 
 \subsubsection{System Modules}
 \begin{dashlist}
-    \item \textit{Global Buffer.} It communicates with DRAM through the asyncrhonous interface and with the PE array throught the NoC. It is divided into 25 reconfigurable SRAM banks ($512\text{-bit} \times 64\text{-bit}$, 4 kB each) dynamically allocated between ifmaps and psums.
+    \item \textit{Global Buffer.} It communicates with DRAM through the asynchronous interface and with the PE array through the NoC. It is divided into 25 reconfigurable SRAM banks ($512\text{-bit} \times 64\text{-bit}$, 4 kB each) dynamically allocated between ifmaps and psums.
     \item \textit{NoC.} It manages data delivery between the GLB and the PE array, and the data delivery between different PEs. Requirements: it should support the data delivery patterns used in the RS dataflow, should leverage the data reuse achieved by the RS dataflow, and should provide enough bandwidth. It has 3 different parts:
     \begin{dashlist}
         \item \textit{Global Input Network (GIN):} 
-        Two-level hierarchy (1 vertical Y-bus $\to$ 12 horizontal X-buses) delivering single-cycle multicast from GLB to PEs. The same filter weights, ifmaps, psums are delivered to all PEs (multicast).
+        Two-level hierarchy (1 vertical Y-bus $\to$ 12 horizontal X-buses) delivering single-cycle multicast from GLB to PEs. The same filter weights, ifmaps, psums are delivered to all the PEs that need them (multicast).
         \item \textit{Global Output Network (GON):} used for reading the psums generated by a processing pass from a PE array back to the GLB. Same architecture as the GIN.
-        \item \textit{Local Netowrk:} between every pair of PEs that are on two consecutive rows of the same column.
+        \item \textit{Local Network:} between every pair of PEs that are on two consecutive rows of the same column.
     \end{dashlist}
     \item \textit{PE and Data Gating.} The datapath is pipelined into three stages: one for spad access and two for computation. The computation consists of a 16-b two-stage pipelined multiplier and adder. Data gating logic is implemented, we check if the ifmaps are zero to save power.
 \end{dashlist}
@@ -352,12 +365,12 @@ To achieve efficiency we may also want to design an efficient DNN network archit
 \end{figure}
 
 \subsubsection{TPU Architecture}
-The TPU (see Fig.~\ref{fig:tpu}) was designed as a coprocessor, that you can plug into existing servers like a GPU; but unlike a GPU, the host server sends TPU instructions rather than fetching them itself. The goal was to run whole inference models in the TPU, to reduce interaction with the host CPU, and to be flexible enough to match future DNN needs. The target are inference apps, which favors latency over throughput. Designed for dense matrixes. 
+The TPU (see Fig.~\ref{fig:tpu}) was designed as a coprocessor, that you can plug into existing servers like a GPU; but unlike a GPU, the host server sends TPU instructions rather than fetching them itself. The goal was to run whole inference models in the TPU, to reduce interaction with the host CPU, and to be flexible enough to match future DNN needs. The targets are inference apps, which favor latency over throughput. Designed for dense matrices. 
 
 \textbf{Blocks:}
 \begin{dashlist}
     \item \textit{Matrix Multiply Unit (MMU).} It contains 256x256 MACs that can perform 8-b multiply-and-adds on integers.
-    \item \textit{Accumulators.} The MMU produces 16-bit psums, which accumulate into the 32-bit Accumulators (4 MiB total).
+    \item \textit{Accumulators.} The MMU produces 16-bit products, which are summed into the 32-bit Accumulators (4 MiB total).
     \item Weights are staged through an on chip \textit{Weight FIFO}, that reads from an off-chip DRAM called \textit{Weight Memory}.
     \item \textit{Activation.} Applies nonlinear functions.
     \item \textit{Unified Buffer (UB).} It's an on-chip memory holding intermediate results, it can serve as input to the MMU.
@@ -378,18 +391,18 @@ The aim is to keep the MMU busy. The TPU uses a 4-stage pipeline, where each ins
 Since arithmetic is cheap, the MMU uses systolic execution to save energy by reducing reads/writes of the UB. It relies on data from different directions arriving at cells in an array at regular intervals where they are combined.
 
 \subsubsection{Performance}
-\textbf{Roofline Model.} Applications don't fit in on-chip caches, so they are either computation-limited or memory bandwidth-limited. With low operational intensity (FLOPS/Byte) a program is memory bandwidth-limited; with high operational intensity a program is bounded by the max achievable computation rate (FLOPS/sec). The gap between the actual FLOP/sec and the ceiling shows the potential benefit.
+\textbf{Roofline Model.} Applications don't fit in on-chip caches, so they are either computation-limited or memory bandwidth-limited. With low operational intensity (FLOP/Byte) a program is memory bandwidth-limited; with high operational intensity a program is bounded by the max achievable computation rate (FLOP/sec). The gap between the actual FLOP/sec and the ceiling shows the potential benefit.
 RESULTS:
 \begin{dashlist}
     \item LSTM and MLP are memory-bound, instead CNN is compute-bound.
-    \item In the TPU almost all aplications touch the ceiling, for the CPU and the GPU they don't. The reason is the response time, small increases in response time cause customers to use a service less; so the CPU and GPU can't epxloit their potentially higher throughput if they don't meet the response-time limit.
-    \item The TPU has no sophisticated feature that consume energy (caches, branch prediction, out-of-order execution...). "Minimalism is a virtue of domain-specific processors".
-    \item The inflection point (where we go from memory-bound to compute-bound) of the TPU it's more on the right wrt the CPU's and GPU's inflection point. Since the TPU has lower bandwidth and higher peak performance. 
+    \item In the TPU almost all applications touch the ceiling, for the CPU and the GPU they don't. The reason is the response time, small increases in response time cause customers to use a service less; so the CPU and GPU can't exploit their potentially higher throughput if they don't meet the response-time limit.
+    \item The TPU has no sophisticated feature that consumes energy (caches, branch prediction, out-of-order execution...). ``Minimalism is a virtue of domain-specific processors''.
+    \item The inflection point (where we go from memory-bound to compute-bound) of the TPU is more on the right wrt the CPU's and GPU's inflection point. Since the TPU has lower bandwidth and higher peak performance. 
 \end{dashlist}
 \textbf{Energy Proportionality:} servers should consume power proportional to the amount of work performed. The TPU has the lowest power, but it has poor energy proportionality: at 10\% load, the TPU uses 88\% of the power it uses at 100\%. 
 
 \textbf{Summary TPU success.} Low utilization of a huge, low-cost compute engine still yields high cost-effective performance.
-The large MMU; the SW-controlled on-chip memory; the ability to run whole inference models to reduce dependence on CPU; a single-threaded, deterministic execution model (proved to be good on 99-percentile response limits); enough flexibility for DNNs; omission of general purpose features (so the TPU can be low power despite the large datapath and memory); the use of 8-b integers.
+The large MMU; the SW-controlled on-chip memory; the ability to run whole inference models to reduce dependence on CPU; a single-threaded, deterministic execution model (proved to be good on 99th-percentile response limits); enough flexibility for DNNs; omission of general purpose features (so the TPU can be low power despite the large datapath and memory); the use of 8-b integers.
 
 % \item \textbf{Latency Limits and Throughput (99th-Percentile SLA)}:
 % \begin{dashlist}
@@ -441,12 +454,12 @@ The Roofline Model is an intuitive visual bound-and-bottleneck model that ties t
     \item \textbf{Comparing Two Rooflines}:
     \begin{dashlist}
         \item When comparing architectures (or hardware generations), if compute throughput increases while memory bandwidth remains constant, the flat roof moves upward and the ridge point shifts to the right.
-        \item \textit{Example (Opteron X2 vs. X4)}: Doubling compute cores without increasing memory bandwidth shifts the ridge point from $1.0 \to 4.4 \text{ FLOPs/Byte}$. Applications must increase operational intensity beyond $1.0$ to realize performance gains on the newer system.
+        \item \textit{Example (Opteron X2 vs. X4)}: Doubling the cores and the peak performance per core, without increasing memory bandwidth, shifts the ridge point from $1.0 \to 4.4 \text{ FLOPs/Byte}$. Applications must increase operational intensity beyond $1.0$ to realize performance gains on the newer system.
     \end{dashlist}
 \end{dashlist}
 
 \subsubsection{Ceilings and Optimization Strategy}
-When an application performs below its theoretical roofline, intermediate horizontal or slanted "ceilings" identify specific hardware and software bottlenecks.
+When an application performs below its theoretical roofline, intermediate horizontal or slanted ``ceilings'' identify specific hardware and software bottlenecks.
 
 \begin{dashlist}
     \item \textbf{Computational Ceilings}:
@@ -469,6 +482,56 @@ When an application performs below its theoretical roofline, intermediate horizo
 \end{dashlist}
 
 
+\subsection{Number Formats and Quantization}
+\label{subsec:formats}
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\footnotesize, x=0.3cm, y=0.85cm]
+  \foreach \y/\n/\e/\m in {0/fp32/8/23, -1/bf16/8/7, -2/fp16/5/10} {
+    \node[anchor=east] at (-0.5,\y) {\n};
+    \draw[fill=gray!30] (0,\y-0.27) rectangle (1,\y+0.27);
+    \draw[fill=conc!45] (1,\y-0.27) rectangle (1+\e,\y+0.27);
+    \draw[fill=visc!30] (1+\e,\y-0.27) rectangle (1+\e+\m,\y+0.27);
+    \node at (1+\e/2,\y) {\e};
+    \node at (1+\e+\m/2,\y) {\m};}
+  \node[anchor=east] at (-0.5,-3) {int8};
+  \draw[fill=prec!30] (0,-3.27) rectangle (8,-2.73); \node at (4,-3) {8};
+  \node[anchor=west] at (8.3,-3) {and one scale for the whole tensor, or for each channel or token};
+  \node[anchor=east] at (-0.5,-4) {MXINT8};
+  \draw[fill=conc!45] (0,-4.27) rectangle (8,-3.73); \node at (4,-4) {scale (8)};
+  \foreach \i in {0,1,2} {\draw[fill=prec!30] (8.5+8*\i,-4.27) rectangle (16.5+8*\i,-3.73); \node at (12.5+8*\i,-4) {8};}
+  \node[anchor=west] at (32.8,-4) {\dots\ 32 elements};
+  \fill[gray!30] (0,0.65) rectangle +(0.8,0.28); \node[anchor=west] at (0.9,0.79) {sign};
+  \fill[conc!45] (5,0.65) rectangle +(0.8,0.28); \node[anchor=west] at (5.9,0.79) {exponent};
+  \fill[visc!30] (12.5,0.65) rectangle +(0.8,0.28); \node[anchor=west] at (13.4,0.79) {mantissa};
+  \fill[prec!30] (20,0.65) rectangle +(0.8,0.28); \node[anchor=west] at (20.9,0.79) {integer};
+\end{tikzpicture}
+\caption{Number of bits of the formats}
+\label{fig:formats}
+\end{figure}
+
+How many bits do we use for each number, and what do they mean? Fewer bits mean less data to move from the DRAM and smaller multipliers, but also less accuracy. See Fig.~\ref{fig:formats}. Notation: W4A16 means weights in 4 bits and activations in 16 bits.
+\begin{dashlist}
+    \item \textbf{Floating point.} The exponent gives the range, the mantissa gives the precision. \textbf{bf16} has the same exponent as fp32, so the same range, with fewer digits: we obtain it by rounding away the last 16 bits. \textbf{fp16} has more digits but a smaller range.
+    \item \textbf{Integers.} An int8 only represents the values from $-128$ to $127$, so we need a \textbf{scale} $s$ to represent the real numbers:
+    \[
+        s = \frac{\max|x|}{127}, \qquad q = \text{round}\left(\frac{x}{s}\right), \qquad x \approx s\cdot q .
+    \]
+    For example, if the biggest value is $2.54$ then $s=0.02$, and $1.0$ is stored as $50$.
+    \item \textbf{Matrix multiplication in int8} \cite{jacob2018quantization,nagel2021whitepaper}. The product of two int8 has 16 bits, and the sums are accumulated in int32. Then there is a \textbf{requantization} step: the int32 result is multiplied by the scales and rounded back to 8 bits. Softmax and normalizations usually remain in 16-bit floating point, so we also need to convert the data before and after them.
+    \item \textbf{Static vs dynamic scales.} The weights are known, so their scale is computed offline. For the activations we have two options:
+    \begin{dashlist}
+        \item \textit{Static:} the scale is measured offline on some calibration samples, and then it is fixed. No additional work at runtime, but the values may be different from the calibration ones.
+        \item \textit{Dynamic:} the scale is computed at runtime from the actual values, for example one for each token. It is more accurate, but we need an additional pass over the data for finding the maximum.
+    \end{dashlist}
+    \item \textbf{Outliers.} In big LLMs a few activations are much larger than the others. They make the scale large, so all the small values are rounded to a few levels. SmoothQuant \cite{xiao2023smoothquant} divides the channels of the activations with outliers by a factor, and multiplies the corresponding weights by the same factor. The result is the same, but the activations are easier to quantize.
+    \item \textbf{Weight-only quantization (W4A16).} Only the weights are stored in 4 bits, with one scale for each group of weights (e.g. 128). They are expanded to 16 bits before the multiplication, so the multipliers are not smaller, but we read 4 times less data from the DRAM than with bf16. AWQ \cite{lin2024awq} looks at the activations for finding the $\approx1\%$ of the weight channels that matter the most, and scales them up before the rounding in order to protect them.
+    \item \textbf{MX formats (Microscaling)} \cite{rouhani2023mx}. Each block of 32 elements shares a scale of 8 bits, which is a power of two, so applying it is just a sum of exponents. The elements can be MXINT8, MXFP8, MXFP6 or MXFP4. Since the blocks are small, an outlier only affects the other 31 elements of its block. The scale costs $8/32=0.25$ additional bits per element.
+    \item \textbf{On VLA models.} OpenVLA \cite{pmlr-v270-kim25c} keeps the same success rate on the real robot with 4-bit weights. VLAQuantBench \cite{xu2026vlaquantbench} tests W8A8 with dynamic scales and the attention in floating point: $\pi_{0.5}$ stays close to the original model, while other models lose a lot of accuracy. In the project we use bf16, W8A16, W4A16, and W8A8 with dynamic scales and the attention in bf16. We don't use MX.
+\end{dashlist}
+
+
 %---------------------------------------------------------------------
 % TRANSFORMER AND VISION TRANSFORMER
 %---------------------------------------------------------------------
@@ -479,7 +542,7 @@ When an application performs below its theoretical roofline, intermediate horizo
 \begin{figure}[tb]
 \centering
 \includegraphics[width=0.45\textwidth]{2.1-transformers.png}
-\caption{Transformer architecture architecture, credits \cite{dosovitskiy2020image}}
+\caption{Transformer architecture, credits \cite{vaswani2017attention}}
 \label{fig:transformer}
 \end{figure}
 
@@ -578,7 +641,7 @@ Self-attention layers connect all positions with $O(1)$ sequential operations, m
 
 
 \subsubsection{The ViT Architecture}
-The Vision Transformer (ViT) applies a standard Transformer encoder directly to 2D image recognition with minimal vision-specific modifications. Images are decomposed into a 1D sequence of flattened, fixed-size 2D patches, allowing visual data to be processed identically to token embeddings in natural language processing. See Fig.~\ref{fig:vit}
+The Vision Transformer (ViT) applies a standard Transformer encoder directly to 2D image recognition with minimal vision-specific modifications. Images are decomposed into a 1D sequence of flattened, fixed-size 2D patches, allowing visual data to be processed identically to token embeddings in natural language processing. See Fig.~\ref{fig:vit}.
 
 \begin{dashlist}
     \item \textbf{Architecture Components}:
@@ -644,6 +707,56 @@ The Vision Transformer (ViT) applies a standard Transformer encoder directly to 
 %     \end{dashlist}
 % \end{dashlist}
 
+\subsection{LLM Inference: Prefill, Decode and KV Cache}
+\label{subsec:llm-inference}
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\footnotesize, >={Stealth[length=2mm]},
+  llm/.style={draw=visc, thick, fill=visc!12, minimum height=0.8cm, align=center},
+  tok/.style={draw, minimum width=0.45cm, minimum height=0.4cm, inner sep=0pt},
+  kv/.style={draw=conc, thick, fill=conc!20, align=center, minimum height=0.6cm}]
+  \node[llm, minimum width=3.4cm] (p) at (0,0) {LLM (all the weights)};
+  \foreach \i in {0,...,5} {\node[tok, fill=gray!20] (a\i) at (-1.25+0.5*\i,-1.15) {}; \draw[->] (a\i.north)--(a\i.north |- p.south);}
+  \node[anchor=north] at (0,-1.4) {$N$ tokens of the prompt, in parallel};
+  \node[tok, fill=prec!40] (o1) at (1.25,1.0) {}; \draw[->] (o1.south |- p.north)--(o1.south);
+  \node at (0,2.75) {\textbf{Prefill:} one pass};
+  \foreach \k/\x in {2/5.3,3/9.3} {
+    \node[llm, minimum width=2.6cm] (d\k) at (\x,0) {LLM (all the weights)};
+    \node[tok, fill=prec!40] (i\k) at (\x,-1.15) {}; \draw[->] (i\k.north)--(d\k.south);
+    \node[tok, fill=prec!40] (o\k) at (\x+0.8,1.0) {}; \draw[->] (o\k.south |- d\k.north)--(o\k.south);
+    \node[anchor=north] at (\x,-1.4) {1 token};}
+  \node at (7.3,2.75) {\textbf{Decode:} one pass for each new token};
+  \draw[->, densely dashed] (o1.east) -- (3.0,1.0) -- (3.0,-1.15) -- (i2.west);
+  \draw[->, densely dashed] (o2.east) -- (7.35,1.0) -- (7.35,-1.15) -- (i3.west);
+  \node[kv, minimum width=11.6cm] (kv) at (4.3,1.95) {KV cache: one more token at each pass};
+  \draw[->, conc, thick] (-0.8,0.4)--(-0.8,1.65) node[midway, left, text=black] {write};
+  \foreach \x in {4.6,8.6} \draw[<->, conc, thick] (\x,0.4)--(\x,1.65);
+\end{tikzpicture}
+\caption{Prefill and decode}
+\label{fig:prefill-decode}
+\end{figure}
+
+An LLM generates the text one token at a time, and each new token depends on all the previous ones. The inference is divided into two phases with opposite needs \cite{patel2024splitwise,zhong2024distserve}. See Fig.~\ref{fig:prefill-decode}.
+\begin{dashlist}
+    \item \textbf{Prefill.} All the $N$ tokens of the prompt are processed in parallel, in a single pass, which returns the first output token. Each weight read from the memory is used $N$ times, so this phase is \textbf{compute-bound}.
+    \item \textbf{Decode.} Each pass processes only the last generated token and returns the next one. All the weights must be read again for a single token, so this phase is \textbf{memory-bound}. It is a matrix-vector multiplication, instead of a matrix-matrix multiplication.
+    \item \textbf{KV cache.} In the attention, the new token needs the keys and values of all the previous tokens. With the causal mask they don't change when we add a new token, so they are computed once and stored. Without the cache each pass would have to process the entire sequence again.
+    \item \textbf{Size of the KV cache.} We have a key and a value for each layer and each token:
+    \[
+        2 \cdot L \cdot h_{\text{KV}} \cdot d_k \cdot n \cdot \text{(bytes per number)} ,
+    \]
+    where $L$ is the number of layers, $h_{\text{KV}}$ the number of heads for keys and values, $d_k$ the dimension of each head and $n$ the number of tokens. For the VLM of $\pi_{0.5}$ in bf16: $2\cdot18\cdot1\cdot256\cdot968\cdot2 = 17.8$ MB.
+    \item \textbf{Batching.} LLM servers process many requests together, so that the weights read from the memory are reused also in the decode. A robot has a single request at a time, so we can't do it.
+    \item \textbf{In VLA models:}
+    \begin{dashlist}
+        \item \textit{OpenVLA, and System 2 of RoboDual and TIC-VLA:} prefill and decode, since they write their output one token at a time.
+        \item \textit{$\pi_0$, $\pi_{0.5}$, SmolVLA:} the VLM only does the prefill. The action expert reads its KV cache at each denoising step, and the cache doesn't change between the steps.
+        \item The action expert itself is similar to a decode: it reads all its weights at each denoising step for a few tokens (e.g. 50), so it is often memory-bound.
+    \end{dashlist}
+\end{dashlist}
+
+
 %-------------------------------------------------------------------------
 % VLA MODELS
 %-------------------------------------------------------------------------
@@ -679,7 +792,7 @@ The Vision Transformer (ViT) applies a standard Transformer encoder directly to 
         \epsilon \sim \mathcal{N}(0,I),
     \]
     where $\tau=0$ corresponds to pure noise and $\tau=1$ to the target sample.
-    \item The model is tranied to predict the velocity along this path
+    \item The model is trained to predict the velocity along this path
     \[
         \mathbf{v}_\theta(\mathbf{x}^\tau,\tau) \approx \frac{d \mathbf{x}^\tau}{d\tau} = \mathbf{x}-\epsilon.
     \]
@@ -717,7 +830,7 @@ The Vision Transformer (ViT) applies a standard Transformer encoder directly to 
     \[
         \mathbf{A}_t =
         [a_t,a_{t+1},\ldots,a_{t+H-1}],
-        \qquad H=50,
+        \qquad H=50.
     \]
     \item During training, a noisy action chunk is constructed as
     \[
@@ -731,7 +844,7 @@ The Vision Transformer (ViT) applies a standard Transformer encoder directly to 
         \text{data distribution: }\;\; p(\mathbf{A}_t |\mathbf{o}_t)
     \]
     \[
-        \mathbf{A}_t^\tau \sim q(\mathbf{A}_t^\tau|\mathbf{A}_t) = \mathcal{N}(\tau \mathbf{A}_t,\, (1-\tau)\,I)
+        \mathbf{A}_t^\tau \sim q(\mathbf{A}_t^\tau|\mathbf{A}_t) = \mathcal{N}(\tau \mathbf{A}_t,\, (1-\tau)^2 I)
     \]
     and the network learns the corresponding velocity
     \[
@@ -802,7 +915,7 @@ The Vision Transformer (ViT) applies a standard Transformer encoder directly to 
 
 \begin{dashlist}
 
-\item \textbf{Backbone:} $\pi_0$ is based on the PaliGemma VLM. Images are encoded and projected into the same embedding space as language tokens. Robot-specific inputs and outputs are then added to the VLM. See Fig.~\ref{fig:pi0}
+\item \textbf{Backbone:} $\pi_0$ is based on the PaliGemma VLM. Images are encoded and projected into the same embedding space as language tokens. Robot-specific inputs and outputs are then added to the VLM. See Fig.~\ref{fig:pi0}.
 
 \item \textbf{Inputs:}
 \begin{dashlist}
@@ -811,7 +924,7 @@ The Vision Transformer (ViT) applies a standard Transformer encoder directly to 
     \item The robot's proprioceptive state (joint angles) $\mathbf{q}_t$.
     \item A noisy chunk of future actions $\mathbf{A}_t^\tau$.
 \end{dashlist}
-The aggreagated inputs form the observation
+The aggregated inputs form the observation
 \[
 \mathbf{o}_t = [\mathbf{I}_t^1, \dots, \mathbf{I}_t^n, \ell_t, \mathbf{q}_t].
 \]
@@ -842,9 +955,9 @@ The model learns a vector field that transforms the noisy actions into the targe
 
 \item The action expert uses \textbf{bidirectional attention} between action tokens, allowing all actions in the predicted chunk to interact with each other.
 
-\item \textbf{blockwise causal attention mask}:Within each block attention is bidirectional, while a block cannot attend to future blocks. The "blocks" are: (1) image + language tokens; (2) robot state tokens; (3) action tokens.
+\item \textbf{Blockwise causal attention mask:} within each block attention is bidirectional, while a block cannot attend to future blocks. The ``blocks'' are: (1) image + language tokens; (2) robot state tokens; (3) action tokens.
 
-\item \textbf{Model size:} PaliGemma has 3B parameters and the action expert adds 300M parameters, giving a total of approximately 3.3B parameters. A smaller baseline, $\pi0$-small, has 470M parameters and does not use VLM pre-training.
+\item \textbf{Model size:} PaliGemma has 3B parameters and the action expert adds 300M parameters, giving a total of approximately 3.3B parameters. A smaller baseline, $\pi_0$-small, has 470M parameters and does not use VLM pre-training.
 
 \end{dashlist}
 
@@ -864,7 +977,7 @@ The model learns a vector field that transforms the noisy actions into the targe
 
 \item Post-training uses a smaller, high-quality dataset for a specific task. The amount of data depends on the task.
 
-\item For some complex tasks, a separate \textbf{"high-level VLM policy"} provides intermediate language commands. For example, instead of simply receiving ``bus the table'', the high-level model can produce commands such as ``pick up the napkin'' or ``throw the napkin into the trash''.
+\item For some complex tasks, a separate \textbf{``high-level VLM policy''} provides intermediate language commands. For example, instead of simply receiving ``bus the table'', the high-level model can produce commands such as ``pick up the napkin'' or ``throw the napkin into the trash''.
 
 \end{dashlist}
 
@@ -878,7 +991,7 @@ The model learns a vector field that transforms the noisy actions into the targe
 %     \item Ability to learn new dexterous tasks through fine-tuning.
 %     \item Ability to perform complex multi-stage tasks.
 % \end{dashlist}
-\item \textbf{Out-of-box evaluation:} the pre-trained model is compared with OpenVLA, Octo, and $\pi0$-small. The full $\pi_0$ model and a compute-parity version outperform the evaluated baselines on the reported out-of-box tasks. The comparison highlights two important design choices:
+\item \textbf{Out-of-box evaluation:} the pre-trained model is compared with OpenVLA, Octo, and $\pi_0$-small. The full $\pi_0$ model and a compute-parity version outperform the evaluated baselines on the reported out-of-box tasks. The comparison highlights two important design choices:
 \begin{dashlist}
     \item \textbf{Action chunking + flow matching} allows high-frequency and complex continuous actions.
     \item \textbf{VLM pre-training} improves the model's ability to understand language and generalize across tasks.
@@ -889,7 +1002,7 @@ The model learns a vector field that transforms the noisy actions into the targe
     \item intermediate commands supplied by a human;
     \item intermediate commands generated autonomously by a high-level VLM.
 \end{dashlist}
-The VLM-initialized $\pi_0$ shows better language-following performance than $\pi0$-small.
+The VLM-initialized $\pi_0$ shows better language-following performance than $\pi_0$-small.
 \item \textbf{Learning new tasks:} $\pi_0$ is fine-tuned on tasks ranging from similar to the pre-training tasks (e.g. stacking bowls) to substantially different tasks (e.g. replacing a paper towel roll or manipulating objects in a drawer). Pre-training generally provides a larger benefit when the downstream task is similar to the pre-training distribution and can provide substantial improvements with limited fine-tuning data.
 \item \textbf{Complex multi-stage tasks:} after fine-tuning, $\pi_0$ performs tasks lasting several minutes and requiring many individual behaviors.
 % including:
@@ -924,16 +1037,16 @@ The hardest tasks benefit particularly strongly from pre-training. Training only
 \begin{figure}[tb]
 \centering
 \includegraphics[width=0.8\textwidth]{3.2-smolvla.png}
-\caption{SmolVla architecture, credits \cite{smolvla2025}}
+\caption{SmolVLA architecture, credits \cite{smolvla2025}}
 \label{fig:smolvla}
 \end{figure}
 
 \subsubsection{Model Architecture}
-A pretrained VLM process the state inputs, and its output features are fed to the action expert wich produces continuous actions. See Fig.~\ref{fig:smolvla}
+A pretrained VLM processes the state inputs, and its output features are fed to the action expert which produces continuous actions. See Fig.~\ref{fig:smolvla}.
 
-\textbf{VLM.} we have a language decoder which is fed by a sequence of tokens, which are obtained from the input images, instruction, and robot state.
+\textbf{VLM.} We have a language decoder which is fed by a sequence of tokens, which are obtained from the input images, instruction, and robot state.
 \begin{dashlist}
-    \item \textbf{Visual tokens.} They are obtained via a vision encoder. As input we use the global image only, in addition to a pixel shuffle operation (rearranges elements in a tensor of shape $(*,C\times r^2,H,W)$ to a tensor of shape $(*,C,H\times r,W\times r)$, where $r$ is an upscale factor). Here C is the number of tokens, by applying the shuffle operation, starting from the output of the vision encoder, we get fewer but richer feature vectors. We trade \# tokens with embedding dimension.
+    \item \textbf{Visual tokens.} They are obtained via a vision encoder. As input we use the global image only, in addition to a pixel shuffle operation (rearranges elements in a tensor of shape $(*,C,H\times r,W\times r)$ to a tensor of shape $(*,C\times r^2,H,W)$, where $r$ is a downscale factor). Here $C$ is the embedding dimension and the number of tokens is the product of the two spatial dimensions. By applying the shuffle operation to the output of the vision encoder, we get fewer but richer feature vectors: with $r=4$, a $512\times512$ image goes from $32\times32=1024$ tokens to $8\times8=64$. We trade \# tokens with embedding dimension.
     \item \textbf{Projections.} Linear layers are used to change the dimensions of vectors. (1) project the state to match the VLM dimension; (2) project the actions to match the action expert dimension; (3) project the VLM output features to match the action expert dimension.
     \item \textbf{Layer skipping.} Only the first $N=16$ layers of the VLM are used. 
 \end{dashlist}
@@ -941,8 +1054,8 @@ A pretrained VLM process the state inputs, and its output features are fed to th
 \textbf{Flow matching action expert.} Similarly to $\pi_0$, the action expert $\mathbf{v}_\theta$ is trained to predict an action chunk starting from VLM features $\mathbf{A}_t = [a_t,a_{t+1},\ldots,a_{t+n}]$.
 \begin{dashlist}
     \item $\mathbf{o}_t$ VLM features extracted from an observation $o_t$.
-    \item Noisy action: $\mathbf{A} _t^\tau=\tau \mathbf{A}_t+(1-\tau),\epsilon\qquad
-    \epsilon\sim\mathcal{N}(0,I),$.
+    \item Noisy action: $\mathbf{A} _t^\tau=\tau \mathbf{A}_t+(1-\tau)\epsilon,\qquad
+    \epsilon\sim\mathcal{N}(0,I)$.
     \item $\mathbf{v}$ is trained to match
     $\mathbf{u}(\mathbf{A}_t^\tau|\mathbf{A}_t) = 
         \mathbf{A}_t-\epsilon,$
@@ -960,27 +1073,27 @@ The action expert interacts with the VLM via attention.
     \item (Masked) Self Attention: action tokens attend to each other in a causal fashion (attend only to past tokens).
     \item Cross Attention: action tokens (queries) attend to the VLM's keys and values.
 \end{dashlist}
-In the action expert this two kinds of attention mechanism are interleaved.
+In the action expert these two kinds of attention mechanisms are interleaved.
 
 \subsubsection{Pretraining data collected by the community}
 \begin{dashlist}
-    \item Scaling robotics datasets is difficult for this reasons: (1) differences across datasets; (2) reliace on teleoperation by human experts for data collection; (3) high heterogeneity of robots.
-    \item Community datasets are very diverse in terms of robots, control schemes, camera perspectives, and tasks. They also reflects real-world complexity.
+    \item Scaling robotics datasets is difficult for these reasons: (1) differences across datasets; (2) reliance on teleoperation by human experts for data collection; (3) high heterogeneity of robots.
+    \item Community datasets are very diverse in terms of robots, control schemes, camera perspectives, and tasks. They also reflect real-world complexity.
     \item \textbf{Task annotation with VLM.} A VLM is used to generate task descriptions, since noise in task annotations and ambiguous placeholders were observed.
-    \item \textbf{Camera viewpoint normalization.} Manual mapping of each camera to a standardizes view type, since a variability in the camera naming convention was observed.
+    \item \textbf{Camera viewpoint normalization.} Manual mapping of each camera to a standardized view type, since a variability in the camera naming convention was observed.
 \end{dashlist}
 
 \subsubsection{Asynchronous inference}
 The action expert outputs \textit{action chunks}, sequences $\pi(o_t) = \mathbf{A}_t$ with $\mathbf{A}_t = [a_t,a_{t+1},\ldots,a_{t+n}]$ being a sequence of low-level commands enqueued in an action queue, originating from an environment observation $o_t$. When do we trigger a new prediction $\pi(o_{t+1})$ ?
 
-Let $\mathbf{A}_t$ be the queue of the next action chunks, $n$ the number of action chunks generated by the action expert, and $g$ a threshold. Then we compute $\mathbf{\tilde{A}}_{t+1} \leftarrow \pi(o_{t+1})$ when
+Let $\mathbf{A}_t$ be the queue of the next action chunks, $n$ the number of actions in a chunk generated by the action expert, and $g$ a threshold. Then we compute $\mathbf{\tilde{A}}_{t+1} \leftarrow \pi(o_{t+1})$ when
 \[
 \frac{|\mathbf{A}_t|}{n} < g,
 \]
-and so the new queue will be $\mathbf{A_{t+1}} \leftarrow \text{AGGR}[\mathbf{A}_{t},\; \mathbf{\tilde{A}}_{t+1}]$ Depending on $g$ we have 3 scenarios:
+and so the new queue will be $\mathbf{A_{t+1}} \leftarrow \text{AGGR}[\mathbf{A}_{t},\; \mathbf{\tilde{A}}_{t+1}]$. Depending on $g$ we have 3 scenarios:
 \begin{dashlist}
-    \item \textbf{Sequential limit} ($g=0$). The client drains the entire action chunk before processing a new observation. While we need to compute the next action chunk, the robot is incampable of acting.
-    \item \textbf{Asyncrhonous inference} ($g=0.7$). The client consumes 30\% of the queue before triggering inference for a new action queue (trade-off between $g=0$ or $g=1$).
+    \item \textbf{Sequential limit} ($g=0$). The client drains the entire action chunk before processing a new observation. While we need to compute the next action chunk, the robot is incapable of acting.
+    \item \textbf{Asynchronous inference} ($g=0.7$). The client consumes 30\% of the queue before triggering inference for a new action queue (trade-off between $g=0$ or $g=1$).
     \item \textbf{Compute-intensive limit} ($g=1$). An observation is sent at every timestep, which is the most expensive option. 
 \end{dashlist}
 
@@ -993,8 +1106,8 @@ and so the new queue will be $\mathbf{A_{t+1}} \leftarrow \text{AGGR}[\mathbf{A}
     \item The main metric is the \textbf{success rate (SR)}.
     \item \textbf{Robots}:
         (1) SO-100 / SO-101 low-cost, open-source, 3D-printable robotic arms, 6 DOF;
-        (2) Panda 7-DOF torque-controlled robotic arm (used in the LIBERO simulator);
-        (3)Sawyer A 4-DOF robotic arm (used in the Meta-World simulator).
+        (2) Panda 7-DOF, torque-controlled robotic arm (used in the LIBERO simulator);
+        (3) Sawyer 4-DOF robotic arm (used in the Meta-World simulator).
 
     % \item The experiments are implemented using \textbf{LeRobot}, a PyTorch-based robotics framework.
     % \item \textbf{Pretraining.}
@@ -1035,7 +1148,7 @@ and so the new queue will be $\mathbf{A_{t+1}} \leftarrow \text{AGGR}[\mathbf{A}
         \item Multi-task training with community-data pretraining: \textbf{$78.3\%$}.
     \end{dashlist}
 
-    \item \textbf{Asynchronous inference.} Synchronous inference ($g=0$) gets an higher succes rate but asynchronous ($g=0.7$) gets shorter completion time.
+    \item \textbf{Asynchronous inference.} Synchronous inference ($g=0$) gets a higher success rate but asynchronous ($g=0.7$) gets shorter completion time.
     \begin{dashlist}
         \item Sync: $78.3\%$ SR, $13.75$ s task completion time.
         \item Async: $73.3\%$ SR, $9.70$ s task completion time.
@@ -1048,9 +1161,9 @@ and so the new queue will be $\mathbf{A_{t+1}} \leftarrow \text{AGGR}[\mathbf{A}
 
         \item \textbf{Causal} self-attention in the action expert is better than bidirectional self-attention.
 
-        \item Using the first $16$ VLM layers gives a good trade-off between computational cost and performance
+        \item Using the first $16$ VLM layers gives a good trade-off between computational cost and performance.
         
-        \item Using anc action expert hidden dimension $0.75d$ provides a trade-off, where $d = \text{VLM hidden dimension}$.
+        \item Using an action expert hidden dimension $0.75d$ provides a trade-off, where $d = \text{VLM hidden dimension}$.
 
         \item \textbf{Flow matching} performs better than regression.
 
@@ -1060,7 +1173,7 @@ and so the new queue will be $\mathbf{A_{t+1}} \leftarrow \text{AGGR}[\mathbf{A}
 
         \item Updating the observation every $1$ or $10$ actions gives the best performance. Executing many actions before processing a new observation reduces performance (trade-off btw inference efficiency vs responsiveness to changes in the environment).
         \end{dashlist}
-    \item Summary SmolVLA: small pretrained VLM; VLM layer skipping; reduced number of visual tokens; compact flow-matching action expert; interleaved cross/self-attention; community-driven pretraining data; asynchronous inference;
+    \item Summary SmolVLA: small pretrained VLM; VLM layer skipping; reduced number of visual tokens; compact flow-matching action expert; interleaved cross/self-attention; community-driven pretraining data; asynchronous inference.
     
 \end{dashlist}
 
@@ -1076,18 +1189,118 @@ and so the new queue will be $\mathbf{A_{t+1}} \leftarrow \text{AGGR}[\mathbf{A}
 \end{figure}
 
 \begin{dashlist}
-    \item \textbf{VLM components.} (1) a visual encoder that maps image inputs to embeddings; (2) a projector that takes the output embeddings of the visual encoder and maps them into the input space of a language model; (3) an LLM backbone. See Fig.~\ref{fig:openvla}
+    \item \textbf{VLM components.} (1) a visual encoder that maps image inputs to embeddings; (2) a projector that takes the output embeddings of the visual encoder and maps them into the input space of a language model; (3) an LLM backbone. See Fig.~\ref{fig:openvla}.
     \item Prismatic-7B VLM is used, which uses SigLIP and DinoV2 for the visual encoding, and Llama-2-7b as LLM. 
     \item \textbf{Predict robot actions.}  
     \begin{dashlist}
         \item Action prediction as a “vision-language” task, where an input observation image and a natural language task instruction are mapped to a string of \textbf{predicted robot actions}.
-        \item actions are represented in the output space of the LLM by mapping continuous robot actions to discrete tokens used by the language model's tokenizer. We \textbf{discretize} each dimension of the robot actions separately into one of 256 bins.
+        \item Actions are represented in the output space of the LLM by mapping continuous robot actions to discrete tokens used by the language model's tokenizer. We \textbf{discretize} each dimension of the robot actions separately into one of 256 bins.
         \item We obtain $N$ discrete integers $\in [0 . . . 255]$ for an $N$-dimensional robot action.
         \item The 256 least used tokens are overwritten with the action tokens.
         \item Once the actions are processed as a sequence of tokens, OpenVLA is trained with a standard \textbf{next-token prediction} objective, evaluating the cross-entropy loss on the predicted action tokens.
         \item The predefined action tokens can be easily mapped back to robot action.
     \end{dashlist}
         
+\end{dashlist}
+
+\subsection{\texorpdfstring{$\pi_{0.5}$}{pi\_0.5} - a VLA with Open-World Generalization}
+\label{subsec:pi05}
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=0.75\textwidth]{9.1-pi05.png}
+\caption{$\pi_{0.5}$ at inference, credits \cite{pi05}}
+\label{fig:pi05}
+\end{figure}
+
+Same structure as $\pi_0$ (Sec.~\ref{subsec:pi0}), trained on more varied data so that it works also in homes it has never seen. See Fig.~\ref{fig:pi05}
+\begin{dashlist}
+    \item \textbf{VLM.} PaliGemma, as in $\pi_0$: SigLIP as image encoder (400M parameters) and Gemma as LLM (2B). In the released code each $224\times224$ image becomes 256 tokens and the text is padded to 200 tokens, so with 3 cameras we have $3\cdot256+200=968$ tokens.
+    \item \textbf{Robot state.} It is discretized and written in the prompt as text, while in $\pi_0$ it is an input of the action expert. So the action expert knows the state only through the VLM.
+    \item \textbf{Action expert.} 300M parameters, it denoises a chunk of $H=50$ actions with flow matching. The time $\tau$ enters in each layer through an \textbf{adaptive RMSNorm}: a small MLP computes from $\tau$ the scale used by the normalization. The paper uses 10 denoising steps, we use 5 as in Real-Time Chunking (Sec.~\ref{subsec:rtc}).
+    \item \textbf{High-level and low-level inference.} The same VLM first predicts the next subtask as text (``pick up the pillow''), and then the actions are generated from this subtask. The released code generates the actions directly from the instruction, and this is what we simulate.
+\end{dashlist}
+
+
+\subsection{GR00T N1 - an Open Foundation Model for Humanoid Robots}
+\label{subsec:gr00t}
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=0.8\textwidth]{3.7-gr00t-N1.png}
+\caption{GR00T N1 architecture, credits \cite{gr00tn1}}
+\label{fig:gr00t}
+\end{figure}
+
+NVIDIA's VLA for humanoid robots, 2.2B parameters. The two parts have explicit names: \textbf{System 2} is the VLM that understands the scene and the instruction, \textbf{System 1} is the model that generates the actions. See Fig.~\ref{fig:gr00t}
+\begin{dashlist}
+    \item \textbf{System 2.} The Eagle-2 VLM (1.34B parameters), with SigLIP-2 as image encoder and SmolLM2 as LLM. The features are taken from the 12th layer of the LLM and not from the last one: it is faster and the robot succeeds more often.
+    \item \textbf{Pixel shuffle.} It reduces the number of image tokens between the encoder and the LLM. Each group of $2\times2$ neighboring tokens is concatenated in a single token, which is 4 times longer, and then a linear projection brings it to the dimension of the LLM. No value is thrown away by the shuffle itself. A $224\times224$ image goes from $16\times16=256$ tokens to $8\times8=64$, so the LLM has 4 times fewer image tokens to process.
+    \item \textbf{System 1.} A Diffusion Transformer (DiT), which denoises a chunk of $H=16$ actions in $K=4$ steps. Cross-attention blocks (action tokens attend to the VLM tokens) and self-attention blocks (state and action tokens) are alternated. As in $\pi_{0.5}$, the denoising step enters through an adaptive normalization.
+    \item \textbf{Embodiment-specific modules.} Small MLPs encode the state and the noisy actions, and decode the output. Each type of robot has its own, while the rest of the model is shared.
+    \item \textbf{GR00T N1.7} \cite{isaacgr00t} is the version that we use. Same structure, but the VLM is Cosmos-Reason2-2B (first 16 of 28 layers), the DiT has 32 layers, and a chunk has $H=40$ actions, still in 4 steps.
+\end{dashlist}
+
+
+\subsection{RoboDual}
+\label{subsec:robodual}
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=0.9\textwidth]{9.5-robodual.png}
+\caption{RoboDual architecture, credits \cite{bu2024robodual}}
+\label{fig:robodual}
+\end{figure}
+
+A large and slow model (\textbf{generalist}, System 2) guides a small and fast one (\textbf{specialist}, System 1). The specialist runs several times for each run of the generalist. See Fig.~\ref{fig:robodual}
+\begin{dashlist}
+    \item \textbf{Generalist.} OpenVLA, with 7B parameters (Sec.~\ref{subsec:openvla}). It reads one image and the instruction, and writes a discretized action one token at a time: 7 values and a separator.
+    \item \textbf{Specialist.} A DiT with only 20M trainable parameters. It denoises a chunk of 8 actions in 5 steps. With \textbf{classifier-free guidance} each step runs the model twice, with and without the conditioning, and combines the two results.
+    \item \textbf{Its own inputs.} The specialist has its own ViT encoders for the current images, so it can correct the movement while the generalist is still working on the next output. A \textbf{resampler} (attention with 8 learned queries) reduces the 196 tokens of each input to 8.
+    \item \textbf{Conditioning.} The action of the generalist is concatenated to the noisy actions, and its latent features are the keys and values of the cross-attention, together with the image tokens.
+    \item \textbf{Rates.} On the real robot, one run of the generalist is followed by 8 runs of the specialist, and the control frequency is 15 Hz. OpenVLA alone reaches 3.9 Hz. During training the generalist's output is delayed on purpose, so the specialist learns to use old information.
+\end{dashlist}
+
+
+\subsection{TIC-VLA - Think in Control}
+\label{subsec:ticvla}
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=0.8\textwidth]{9.6-ticvla.png}
+\caption{TIC-VLA architecture, credits \cite{huang2026ticvla}}
+\label{fig:ticvla}
+\end{figure}
+
+A VLA for the navigation of mobile robots among people. The VLM reasons in text, which is slow, and the policy is trained to act with a reasoning that is already old. See Fig.~\ref{fig:ticvla}
+\begin{dashlist}
+    \item \textbf{System 2.} InternVL3-1B: a ViT with 300M parameters and Qwen2.5-0.5B as LLM. It receives 4 images (the current one and 3 from the previous 9 seconds) and the instruction, and writes a short reasoning and the next waypoints, one token at a time.
+    \item \textbf{System 1.} A small transformer with cross-attention only: learned action queries attend to all the inputs, and an MLP returns the actions.
+    \item \textbf{Interface.} System 1 receives the \textbf{KV cache of the last layer} of the LLM, how old it is ($\Delta t$), and how much the robot has moved in the meantime. It also receives the robot state and the current image, encoded with the same ViT as System 2.
+    \item \textbf{Rates.} In simulation System 1 runs at 10 Hz and System 2 at 0.5 Hz, so 20 runs of System 1 for each run of System 2.
+\end{dashlist}
+
+
+\subsection{Real-Time Execution of Action Chunking}
+\label{subsec:rtc}
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=0.75\textwidth]{6.1-rtc.png}
+\caption{Old and new chunk in Real-Time Chunking, credits \cite{black2025rtc}}
+\label{fig:rtc}
+\end{figure}
+
+Real-Time Chunking (RTC) is not a model. It is a way to run a flow matching policy so that the robot never stops to wait for the next chunk. See Fig.~\ref{fig:rtc}
+\begin{dashlist}
+    \item \textbf{Problem.} A chunk has $H$ actions, and the robot executes one of them every $\Delta t$. A new chunk is computed every $s$ actions, while the robot is still executing the old one. If we just switch to the new chunk when it is ready, the two may not agree and the movement is jerky.
+    \item \textbf{Idea.} If the inference takes $d$ actions, the first $d$ actions of the new chunk are already decided, since the robot executes them during the inference. They are \textbf{frozen} to the values of the old chunk, and the rest is generated to be consistent with them (\textit{inpainting}). The following actions are also pulled towards the old chunk, less and less.
+    \item \textbf{Cost.} The guidance needs a backward pass through the action expert at each denoising step. For $\pi_{0.5}$ on an RTX 4090 the inference goes from 76 to 97 ms.
+    \item \textbf{Time limit.} The new chunk must be ready before the old one is finished ($d \le H-s$), and before the next inference starts ($d \le s$). So an inference can take at most
+    \[
+        T_\text{limit} = \min(s,\,H-s)\cdot\Delta t.
+    \]
+    This is the time limit that we use for SmolVLA, GR00T and $\pi_{0.5}$. For example, with $H=50$, $s=25$ and $\Delta t=20$ ms, as for $\pi_{0.5}$, the limit is 500 ms.
 \end{dashlist}
 
 %-------------------------------------------------------------------------
@@ -1105,23 +1318,23 @@ and so the new queue will be $\mathbf{A_{t+1}} \leftarrow \text{AGGR}[\mathbf{A}
 
 \subsubsection{Preliminaries: MolmoAct}
 
-Unlike $\pi_0$ and SmolVLA that directly map multimodal inputs to continuous actions via a vector field, MolmoAct \cite{fang2026molmoact2actionreasoningmodels} is a \textbf{Action Reasoning Model (ARM)}. The inference has three stages:
+Unlike $\pi_0$ and SmolVLA that directly map multimodal inputs to continuous actions via a vector field, MolmoAct \cite{lee2025molmoactactionreasoningmodels} is an \textbf{Action Reasoning Model (ARM)}. The inference has three stages:
 \begin{dashlist}
     \item \textbf{Depth Tokenization.} The Vision-Language Model (VLM) backbone autoregressively outputs discrete spatial depth perception tokens (quantized via VQ-VAE, e.g., 100 tokens per resized $320\times320$ image frame).
-    \item \textbf{Spatial Planning:} Conditioned on the depth tokens, the VLM autoregressively generates 1 to 5 visual waypoint coordinates $(u_t, v_t) \in [0, 255]$ representing target gripper trajectory traces in image space. This is like a "visual Chain-of-thought reasoning", we generate a plan for the action we want to perform.
-    \item \textbf{Action Expert:} Conditioned on the VLM's hidden states and KV-cache generated across the previous stages, a decoder-only flow-matching action expert executes $N_{step}$ ODE integration steps to denoise a continuous action chunk $a_{t:t+k} \in \mathbb{R}^{k \times d_a}$.
+    \item \textbf{Spatial Planning:} Conditioned on the depth tokens, the VLM autoregressively generates 1 to 5 visual waypoint coordinates $(u_t, v_t) \in [0, 255]$ representing target gripper trajectory traces in image space. This is like a ``visual Chain-of-Thought reasoning'', we generate a plan for the action we want to perform.
+    \item \textbf{Action Tokens:} Conditioned on the depth tokens and the waypoints, the VLM autoregressively generates the action, one token for each dimension. Each dimension is discretized into 256 bins, as in OpenVLA. (The successor MolmoAct2 \cite{fang2026molmoact2actionreasoningmodels} uses instead a flow-matching action expert, conditioned on the KV-cache of the VLM.)
 \end{dashlist}
 
 \subsubsection{VLA Models}
 \begin{dashlist}
-    \item \textbf{Vision Encoder.} Get features embeddings by processing raw pixel data. The embeddings are projected to match the embedding space of the next component.
-    \item \textbf{Reasoning.} A decoder-only transformers takes as input the visual and textual tokens and it may generate intermediate outputs such as "Chain-of-Thought" reasoning or spatial waypoint. See Fig.~\ref{fig:bottleneck}.
-    \item \textbf{Action Transformer.} Generate motor-commands
+    \item \textbf{Vision Encoder.} Get feature embeddings by processing raw pixel data. The embeddings are projected to match the embedding space of the next component.
+    \item \textbf{Reasoning.} A decoder-only transformer takes as input the visual and textual tokens and it may generate intermediate outputs such as ``Chain-of-Thought'' reasoning or spatial waypoints. See Fig.~\ref{fig:bottleneck}.
+    \item \textbf{Action Transformer.} Generate motor commands.
 \end{dashlist}
 
 \subsubsection{Methodology}
 \begin{dashlist}
-    \item \textbf{Real hardware characterization.} Profile the MolmoAct model on Nvidia Jetson Orin and Thor, by instrumentnig the PyTorch runtime using NVIDINsight compute to capture kernel-level execution traces.
+    \item \textbf{Real hardware characterization.} Profile the MolmoAct model on Nvidia Jetson Orin and Thor, by instrumenting the PyTorch runtime using NVIDIA Nsight Compute to capture kernel-level execution traces.
     \item \textbf{Performance projection and simulation.} Via an XPU simulator the model is decomposed into stages, each of them is modeled as a multi-layer Transformer backbone (and each layer is decomposed in a sequence of operators). Key features of the simulator:
     \begin{dashlist}
         \item Micro-architectural fidelity: the cost models incorporate specific HW details.
@@ -1134,7 +1347,7 @@ Unlike $\pi_0$ and SmolVLA that directly map multimodal inputs to continuous act
 \begin{dashlist}
     \item The generation phase (auto-regressive decode with reasoning) is the primary bottleneck in VLA models ($\approx75\%$ of the full model latency).
     \item The generation phase is memory-bound. Thor provides $5\times$ the compute of Orin, but the total latency improves by $1.4\times$.
-    \item They simulated the latency if the model scaled up to 100B parameters with scaling laws, and tested with different memory systems. Improved bandwidth from GDDR7 and Process In Memories improves performances.
+    \item They simulated the latency if the model scaled up to 100B parameters with scaling laws, and tested with different memory systems. Improved bandwidth from GDDR7 and Processing In Memory improves performance.
 \end{dashlist}
 
 \subsection{VLA models: Heterogeneous Edge Accelerators}
@@ -1149,11 +1362,11 @@ Unlike $\pi_0$ and SmolVLA that directly map multimodal inputs to continuous act
 \label{fig:spec-vla}
 \end{figure}
 
-Spec-VLA \cite{wang2025specvlaspeculativedecodingvisionlanguageaction} applies Speculative Decoding to \textbf{autoregressive} Vision-Language-Action (VLA) models (such as OpenVLA, not VLA based on conditional flow matching) to accelerate action token prediction without requiring fine-tuning or structural modifications to the target verification model. See Fig.~\ref{fig:spec-vla}
+Spec-VLA \cite{wang2025specvlaspeculativedecodingvisionlanguageaction} applies Speculative Decoding to \textbf{autoregressive} Vision-Language-Action (VLA) models (such as OpenVLA, not VLA based on conditional flow matching) to accelerate action token prediction without requiring fine-tuning or structural modifications to the target verification model. See Fig.~\ref{fig:spec-vla}.
 
 \begin{dashlist}
-    \item \textbf{VLA Action Decoding}: OpenVLA discretize continuous 7-DoF robot actions into 256 discrete bins each, and it generates them sequentially.
-    \item \textbf{Speculative Decoding}: output multiple tokens per step. We use a small auxiliary model to create a draft of the answer, the main model scores the entire sequence of candidates tokens, and we keep tokens that matches ($\hat{a}_i == a_i$) between the draft model and target model.
+    \item \textbf{VLA Action Decoding}: OpenVLA discretizes continuous 7-DoF robot actions into 256 discrete bins each, and it generates them sequentially.
+    \item \textbf{Speculative Decoding}: output multiple tokens per step. We use a small auxiliary model to create a draft of the answer, the main model scores the entire sequence of candidate tokens, and we keep the tokens that match ($\hat{a}_i == a_i$) between the draft model and target model.
     \item In VLA action generation, exact matching yields minimal speedups because predicting exact bins is difficult for draft models.
 \end{dashlist}
 
@@ -1174,7 +1387,7 @@ Spec-VLA \cite{wang2025specvlaspeculativedecodingvisionlanguageaction} applies S
     \[
     D(a_i, \hat{a}_i) = |b - \hat{b}| .
     \]
-    \item \textbf{Relaxation Threshold ($r$)}: acceptable bins satisfies
+    \item \textbf{Relaxation Threshold ($r$)}: acceptable bins satisfy
     \[
     D(a_i, \hat{a}_i) \le r .
     \]
@@ -1186,7 +1399,7 @@ Spec-VLA \cite{wang2025specvlaspeculativedecodingvisionlanguageaction} applies S
     \text{Resample } \hat{a}_i \leftarrow a_i \text{ and reject remaining draft tokens}, & \text{if } D(a_i, \hat{a}_i) > r
     \end{cases}
     \]
-    This allows "synonym" action tokens (physically close actions) to be accepted, increasing the number of accepted tokens.
+    This allows ``synonym'' action tokens (physically close actions) to be accepted, increasing the number of accepted tokens.
 \end{dashlist}
 
 
@@ -1202,13 +1415,13 @@ In robotic control, consecutive visual frames share large static background regi
         % \[
         % \text{Sim}\left(P_{i,j}^t, \, P_{i,j}^{t-1}\right) = \frac{P_{i,j}^t \cdot P_{i,j}^{t-1}}{\|P_{i,j}^t\|_2 \cdot \|P_{i,j}^{t-1}\|_2} .
         % \]
-        \item Patches exceeding a similarity threshold $\tau$ are filtered via top-$k$ selection to obtaining an initial static token pool $P_{\text{static}}$.
+        \item Patches exceeding a similarity threshold $\tau$ are filtered via top-$k$ selection to obtain an initial static token pool $P_{\text{static}}$.
     \end{dashlist}
 
     \item \textbf{2. Task-relevant tokens.}
     \begin{dashlist}
         \item Extracts text-to-vision attention matrices $A_{\text{vis-text}}^{\ell}$ from decoder layer $\ell$.
-        \item Aggregates attention heads and averages across decoder layers to compute a task relevance score $S_{\text{task-relevance}}$ for each vision token; which tells us how much each visual token "is attended" by textual tokens.
+        \item Aggregates attention heads and averages across decoder layers to compute a task relevance score $S_{\text{task-relevance}}$ for each vision token; which tells us how much each visual token ``is attended'' by textual tokens.
         \item Tokens with $S_{\text{task-relevance}} \ge \tau_{\text{task}}$ are classified as $P_{\text{task-relevant}}$ and evicted from the reuse pool:
         \[
         P_{\text{reuse}} = P_{\text{static}} \setminus P_{\text{task-relevant}} .
@@ -1221,7 +1434,7 @@ In robotic control, consecutive visual frames share large static background regi
         \item Measure the ratio in the concentration of the attention between two layers by using the entropy change $R^{\ell} = (E^{\ell-1} - E^{\ell}) / E^{\ell-1}$.
         \item Accumulates entropy ratios to determine $\alpha_{\ell}$:
         \[
-        \alpha_{\ell} = \min\Bigl\{k \sum_{j=1}^{\ell} R^j, \; 1\Bigr\} .
+        \alpha_{\ell} = \min\Bigl\{k \sum_{j=1}^{\ell} R^j, \; 1\Bigr\} ,
         \]
         which is the proportion of static tokens that are reused at layer $\ell$.
     \end{dashlist}
@@ -1256,40 +1469,40 @@ In robotic control, consecutive visual frames share large static background regi
 \subsubsection{Model-HW pairing}
 \textbf{Tiers classification.}
 \begin{dashlist}
-    \item  We have heterogeneous model families and heterogeneous HW, and the pairing may not be trivial when we consider time, cost and latency.
+    \item  We have heterogeneous model families and heterogeneous HW, and the pairing may not be trivial when we consider time, cost and energy.
     \item \textbf{Model tiers.} Small consumers (ACT, Diffusion Policy, SmolVLA). Big consumers (Gr00t, $\pi_0$, $\pi_{0.5}$, OpenVLA).
     \item \textbf{HW tiers.} Basic Producers (11th Gen Intel i7-11700 CPU, Ascend 310B). Standard Producers (Intel B60 Pro, AGX Orin, Ascend 310P). Ultra Producers (Jetson Thor, RTX 4090).
-    \item Compute (FLOPS) and memory capacity (VRAM) pose an hard constraint on the choice of the HW for a given model.
+    \item Compute (FLOPS) and memory capacity (VRAM) pose a hard constraint on the choice of the HW for a given model.
 \end{dashlist}
 
 \textbf{Leaderboard.}
 \begin{dashlist}
-    \item \textbf{CET} (Cost, Energy, and Latency) across <model, XPU> pairs.
+    \item \textbf{CET} (Cost, Energy, and Time) across (model, XPU) pairs.
     \item Latency is fundamental for robot control, since it bounds the control rate (frequency, Hz).
 \end{dashlist}
 
 \subsubsection{VLA Computation Characterization}
 
 \begin{dashlist}
-    \item Model size is not an indicator for latency, smaller models may exhibit an higher latency. We need to perform a fine-granied profiling for measuring the utilization, and doing a roofline analysis.
+    \item Model size is not an indicator for latency, smaller models may exhibit a higher latency. We need to perform a fine-grained profiling for measuring the utilization, and doing a roofline analysis.
     \item VLM backbone shows the highest SM utilization, and the action expert exhibits the lowest SM utilization. Action expert dominates latency.
-    \item \textbf{Tipically\dots}
+    \item \textbf{Typically\dots}
     \begin{dashlist}
         \item \textbf{Autoregressive models} (LLMs, VLMs) are memory bound, due to intense KV-cache for decoding (we have a big I/O traffic due to the loading of precomputed keys and values).
-        \item \textbf{Diffusion models} for content generation are compute bound since they process long input sequences (due to high resolution and frame counts), so the resulting computational complexity saturates compute units (the number of operations increase quadratically with the number of tokens, so with many tokens we have a lot of computations to do -- MVM is memory bound, but big MMM is compute bound, since we reuse a lot).
+        \item \textbf{Diffusion models} for content generation are compute bound since they process long input sequences (due to high resolution and frame counts), so the resulting computational complexity saturates compute units (the number of operations increases quadratically with the number of tokens, so with many tokens we have a lot of computations to do -- MVM is memory bound, but big MMM is compute bound, since we reuse a lot).
     \end{dashlist}
 
-    \item \textbf{In VLAs} ($\pi_0$) instead we have the "opposite":
+    \item \textbf{In VLAs} ($\pi_0$) instead we have the ``opposite'':
     \begin{dashlist}
-        \item The \textbf{VLM Backbone is compute-bound}, when considering $\pi_0$ on the RTX 4090. Because here we are not autoregressively generating a sequence, but instead the VLM acts as an encoder (no loading of cached KV), and the amount of input tokens are enough to get to a compute-bound scenario.
+        \item The \textbf{VLM Backbone is compute-bound}, when considering $\pi_0$ on the RTX 4090. Because here we are not autoregressively generating a sequence, but instead the VLM acts as an encoder (no loading of cached KV), and the amount of input tokens is enough to get to a compute-bound scenario.
         \item The \textbf{Action Expert is memory-bound}. Because here we have a very small number of input tokens, so we have far less reuse of weights.
     \end{dashlist}
 \end{dashlist}
 
 \subsubsection{Acceleration}
 \begin{dashlist}
-    \item Combined usage of \textbf{Cache-VLA}, \textbf{Spec-VLA}, and \textbf{4-bit quantization} on OpenVLA. The combination "speculative + cache" gives the highest speedup, but all of this techniques trade-off latency with success rate.
-    \item \textbf{Compiling.} Performing Just-In-Time compilation for mapping PyTorch operations into optimized kernels gives a speed-up. The efficiency of model compilations exhibits significant HW-dependent vairability.
+    \item Combined usage of \textbf{VLA-Cache}, \textbf{Spec-VLA}, and \textbf{4-bit quantization} on OpenVLA. The combination ``speculative + cache'' gives the highest speedup, but all of these techniques trade-off latency with success rate.
+    \item \textbf{Compiling.} Performing Just-In-Time compilation for mapping PyTorch operations into optimized kernels gives a speed-up. The efficiency of model compilations exhibits significant HW-dependent variability.
     \item \textbf{DP-Cache (Diffusion Policy Cache)}: Reduces latency in iterative action experts by skipping redundant neural network forward passes during diffusion sampling.
     \begin{dashlist}
         \item \textit{Stable Denoising Segment}: Offline profiling shows that relative $L_1$ differences stay consistently low across middle diffusion steps (e.g., steps 20--80).
@@ -1297,19 +1510,71 @@ In robotic control, consecutive visual frames share large static background regi
         \item \textit{Cache Interval ($S$)}: $S$ defines the recomputation frequency (e.g., $S=4$ reuses output for 3 steps and recomputes on the $4^{\text{th}}$ step).
     \end{dashlist}
 
-    \item Efficient acceleration requies jointly optimizing different phases (VLM vs action expert), from different povs (compilation reduces single-step overhead, DP-Cache reduces number of diffusion steps).
+    \item Efficient acceleration requires jointly optimizing different phases (VLM vs action expert), from different povs (compilation reduces single-step overhead, DP-Cache reduces number of diffusion steps).
     
-    \item \textbf{V-AEFusion (VLM-Action Expert pipeline parallelism.)} Exploit temporal coherence.
+    \item \textbf{V-AEFusion (VLM-Action Expert pipeline parallelism).} Exploit temporal coherence.
     \begin{dashlist}
         \item At timestep $t$, while the VLM processes the current observation ($Obs_t$), the action expert concurrently begins its early denoising steps using the \textbf{stale} KV cache from $Obs_{t-1}$. Once the VLM completes its forward pass, the action expert switches to the fresh KV cache of $Obs_t$ for the remaining denoising steps.
         \item \textbf{Stale steps:} denoising iterations relying on previous cycle visual features.
-        \item V-AEFusion is justified by two properties: (1) \textbf{High temporal coherence} (the robot's view changes minimally across this brief window); (2) \textbf{Coarse-to-fine generation} (the first denoising enstablish the coarse action trajectory).
+        \item V-AEFusion is justified by two properties: (1) \textbf{High temporal coherence} (the robot's view changes minimally across this brief window); (2) \textbf{Coarse-to-fine generation} (the first denoising steps establish the coarse action trajectory).
         \item A good trade-off between speedup and accuracy is given by 5 stale steps.
-        \item V-AEFusion tries to balance the computational utilization of the VLM and the action expert, so it's speedup varies across HW platforms.
+        \item V-AEFusion tries to balance the computational utilization of the VLM and the action expert, so its speedup varies across HW platforms.
     \end{dashlist}
 
-    \item "Double serialization" of VLAs: we have a sequential dependence between the VLM and the action expert; and we have an iterative denoising process.
+    \item ``Double serialization'' of VLAs: we have a sequential dependence between the VLM and the action expert; and we have an iterative denoising process.
 \end{dashlist}
+
+%-------------------------------------------------------------------------
+% SIMULATORS
+%-------------------------------------------------------------------------
+\subsection{NPU Simulators: SCALE-Sim and PyTorchSim}
+\label{subsec:simulators}
+
+A simulator gives the execution time of a model on an NPU that doesn't exist. These are the two that we use.
+
+\subsubsection{SCALE-Sim}
+\begin{dashlist}
+    \item Cycle-accurate simulator of a \textbf{systolic array} \cite{samajdar2020scalesim}. We use it only for matrix multiplications.
+    \item \textbf{Inputs:} a configuration file (array height and width, size of the SRAMs, dataflow) and a table with the shape of each layer. It doesn't need the model itself.
+    \item \textbf{Outputs:} cycles, utilization of the array, and the traces of the accesses to SRAM and DRAM.
+    \item \textbf{Dataflows:} weight, output and input stationary.
+    \item \textbf{Memory:} three SRAMs, one each for ifmaps, filters and ofmaps. They are double buffered: while the array uses one half, the other half is loaded.
+    \item \textbf{SCALE-Sim v3} \cite{scalesimv3} adds multiple cores, sparsity, a detailed DRAM model (Ramulator), the data layout, and the energy (Accelergy).
+\end{dashlist}
+
+\subsubsection{PyTorchSim}
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=1\textwidth]{6.1-pytorchsim-overview.jpg}
+\caption{PyTorchSim overview, credits \cite{pytorchsim}}
+\label{fig:pytorchsim}
+\end{figure}
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=0.6\textwidth]{6.2-pytorchsim-npu-core.jpg}
+\caption{NPU core of PyTorchSim, credits \cite{pytorchsim}}
+\label{fig:pytorchsim-core}
+\end{figure}
+
+It simulates an entire PyTorch model \cite{pytorchsim}, also the operations that don't run on the array (softmax, normalizations, activation functions). See Fig.~\ref{fig:pytorchsim}.
+\begin{dashlist}
+    \item \textbf{Compiler.} It is a backend of the PyTorch compiler. It fuses some operations, divides each one into tiles that fit in the scratchpad, and generates the machine code (RISC-V with vector instructions).
+    \item \textbf{Tile-Level Simulation.} The data is in the scratchpad before the computation starts, so the compute time of a tile is always the same. It is measured once with a detailed simulator (gem5) and then reused.
+    \item \textbf{Tile Operation Graph (TOG).} The compiler describes each operation as a graph of loads, computations and stores of the tiles, with their dependencies. \textbf{TOGSim} executes the graph. It simulates in detail only what is shared and changes over time: the DRAM (Ramulator 2) and the interconnect (BookSim).
+    \item \textbf{Functional simulator} (Spike). Optional, it executes the generated code for checking that the results are right.
+    \item \textbf{NPU core} (Fig.~\ref{fig:pytorchsim-core}).
+    \begin{dashlist}
+        \item \textit{Vector units:} $N$ lanes, each one with its functional units (VFU), its registers (VRF) and its part of the scratchpad.
+        \item \textit{Systolic array:} it receives inputs and weights from the vector registers, and writes the outputs back to them. It is weight stationary.
+        \item \textit{DMA:} it moves the data between the DRAM and the scratchpad.
+    \end{dashlist}
+    \item \textbf{Limits for us.} Our models only work in fp32, each operation writes its result to the DRAM and the next one reads it back, and a single inference may take more than one hour to simulate. For this reason we use an analytical cost model for the design space exploration, and we validate it with PyTorchSim.
+\end{dashlist}
+
+\subsubsection{Main difference}
+SCALE-Sim loads the weights in the array, then passes the inputs, and only when the outputs are finished loads the next weights. PyTorchSim loads the next weights while the current ones are being used. With many tokens the difference is small, but with the 50 tokens of an action expert SCALE-Sim needs up to $3.8\times$ the cycles of PyTorchSim. With the same tiles and the same way of loading the weights, the cycles of the array differ by less than 1\% from 241 tokens on. With 50 tokens a difference of up to 24\% remains, because PyTorchSim loads the 64 rows of weights in only 50 cycles.
 
 % \begin{figure}[tb]
 % \centering
