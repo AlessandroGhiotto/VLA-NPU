@@ -25,9 +25,9 @@ Layers (built from the same modules as src/p2_workloads/record_{groot,pi07}.py):
                          128, MLP 11008, causal mask as an additive float mask)
   robodual_llama_256     the same at 256 tokens (at 281 PyTorchSim's cat template fails, as for pi07_vlm at 833)
   robodual_llama_decode  the same layer in one decode step: 1 query token, K/V cache of 312 positions concatenated
-                         with the new token (313, the mean decode context), no mask: matrix-vector products
+                         with the new token (313, the mean decode context of the first recording; today 285), no mask: matrix-vector products
   robodual_denoise       one whole forward of RoboDual's DiT specialist (resamplers, adapters, 8 DiT blocks): one
-                         of the 20 spec_denoise runs (fails in PyTorchSim's template fusion: "Index names
+                         of the 10 spec_denoise runs (fails in PyTorchSim's template fusion: "Index names
                          length mismatch")
   robodual_dit           one DiT block of the specialist (8 action tokens, width 256, 8 heads of 32, RoPE on 16
                          channels, cross-attention to 40 resampled observation latents + 88 generalist latents)
@@ -51,7 +51,7 @@ Layers (built from the same modules as src/p2_workloads/record_{groot,pi07}.py):
                          reports them in results/p3_quant/spot_conversions.csv.
   *_attn      the attention block of a layer without its norms (q/k/v/o projections, RoPE, softmax attention), and
   *_mlp       the MLP block without its norm: these have no norm, so they also run in fp16 (--dtype fp16; norms
-              fail in PyTorchSim's fp16 lowering, internal/progress.md section 6). Ops are recorded in fp32 (the cost
+              fail in PyTorchSim's fp16 lowering, internal/archive/progress.md section 6). Ops are recorded in fp32 (the cost
               model scales bytes by the element size).
 Each run records the module's ops on CPU (record_ops, the attention routing of record_common) into
 results/<config stem>/p2_spot/<layer>/ops.csv and then times it on PyTorchSim (TOGSim stats in stdout.log). The

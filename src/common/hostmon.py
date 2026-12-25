@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Host monitor for crash diagnosis: every 10 s append memory, swap, load, temperatures, fans and the top
-processes to logs/hostmon.log, fsync'd so the last lines survive a hard freeze (journald syncs only every ~5 min)."""
+processes to hostmon.log next to this file, fsync'd so the last lines survive a hard freeze (journald syncs only every ~5 min)."""
 import os, subprocess, time
 from pathlib import Path
 

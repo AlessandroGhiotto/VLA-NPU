@@ -1,4 +1,4 @@
-"""SmolVLA on CPU for the part-4 feasibility tests (spec internal/superpowers/specs/2026-12-12-part4-revised-design.md,
+"""SmolVLA on CPU for the part-4 feasibility tests (spec internal/archive/superpowers/specs/2026-12-12-part4-revised-design.md,
 Track B). Run with external/venv-p4/bin/python (lerobot 0.7.1, torch 2.15.0+cpu, transformers 5.22.2, installed
 2026-12-12 with `pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu` and
 `pip install "lerobot[smolvla,dataset]"`).
@@ -81,7 +81,7 @@ class PrefixCache:
     prefix_pad_masks: object         # (1, prefix_len) bool
 
 
-def load_policy(path: str = "smolvla_base", repo_id: str = DEFAULT_REPO):
+def load_policy(path: str = "external/smolvla_base", repo_id: str = DEFAULT_REPO):
     """SmolVLA in eval mode on CPU, fp32, with its pre / post processors attached as policy.pre / policy.post.
 
     smolvla_base stores its normalizer stats only under robot-specific names (`so100-blue.buffer.action.*`, ...),

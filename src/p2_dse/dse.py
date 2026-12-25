@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Design-space exploration of edge NPUs for the three VLAs (phase D), on the calibrated cost model (host).
+"""Design-space exploration of edge NPUs for the five VLAs (phase D), on the calibrated cost model (host).
 
 Knobs (one weight-stationary N x N array with N vector lanes, as in PyTorchSim):
   array N            32 ... 512                 PEs = N^2

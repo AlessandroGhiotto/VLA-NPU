@@ -13,7 +13,7 @@ for p in (ROOT / "src" / "p4_ideas", ROOT / "src" / "common", ROOT / "src" / "p4
 try:
     import torch  # noqa: F401
     import lerobot  # noqa: F401
-    HAVE_TORCH = (ROOT / "smolvla_base" / "model.safetensors").exists()
+    HAVE_TORCH = (ROOT / "external" / "smolvla_base" / "model.safetensors").exists()
 except ImportError:
     HAVE_TORCH = False
 

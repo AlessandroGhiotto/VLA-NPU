@@ -1,7 +1,7 @@
 # hw/: part 4a RTL tile
 
 SystemVerilog in `rtl/`, cocotb testbenches in `tb/`, synthesis configs in `syn/`.
-Plan: `internal/superpowers/plans/2026-12-03-part4a-rtl-tile.md` (local).
+Plan: `internal/archive/superpowers/plans/2026-12-12-part4a-tile-revised.md` (local).
 
 ## Toolchain (installed 2026-12-03)
 

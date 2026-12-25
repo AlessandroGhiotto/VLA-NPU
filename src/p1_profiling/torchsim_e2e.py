@@ -39,7 +39,7 @@ def main():
     ap.add_argument("--config", default=DEFAULT_CONFIG)
     ap.add_argument("--no-sync", action="store_true",
                     help="queue all launches without a barrier (the simulator then loads every tile graph up "
-                         "front: ~3 GB after 10 minutes for a full chunk, which exhausts the 6 GB container cap)")
+                         "front: ~3 GB after 10 minutes for a full chunk, which exhausts the container cap)")
     ap.add_argument("--outdir", help="default: results/<config stem>/torchsim_e2e")
     a = ap.parse_args()
     a.config = str(Path(a.config).resolve())        # TOGSim resolves relative paths against its own dir

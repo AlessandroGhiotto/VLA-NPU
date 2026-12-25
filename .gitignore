@@ -1,82 +1,60 @@
-# FOLDERS
-/papers/
-/papers/**
-/papers-intro/
-/papers-intro/**
-/smolvla_base/
-/smolvla_base/**
-/PyTorchSim/
-/PyTorchSim/**
-/SCALE-Sim/
-/SCALE-Sim/**
+# Local only: downloaded code, models and virtual environments (versions in ENVIRONMENT.md), papers, notes
 /external/
-/external/**
-*build-temp*/**
-*build-temp*/
-/logs/**
+/papers*/
+/internal/
+/feedbacks/
+/prompt*
 /logs/
 CLAUDE.md
-# logs, plans and research notes written by Claude: kept locally
-/internal/
-/.claude/
-/prompt*.md
-/prompt*.txt
-__pycache__/
 
-# Results: keep summary CSVs and meta.json; raw TOGSim logs (*.log, below) and superseded runs stay local
-/results/archive/
-/results/**/*.trace
-
-# LaTeX build artifacts
-*.aux
+# Results: only summary CSVs and meta.json are committed. The full search spaces are large, dse*.py writes them again
 *.log
+*.trace
+/results/archive/
+/results/**/space.csv
+!/results/p2_dse/space.csv
+/results/p4_ideas/raw/
+
+# RTL builds, stimulus, synthesis runs (part 4a)
+/hw/build/
+/hw/stim/
+/hw/syn/runs/
+/hw/fpga/runs/
+.venv/
+
+# LaTeX builds. The generated plots stay in git
+*.pdf
+!/figures/plots/**/*.pdf
+*.aux
+*.bbl
+*.bcf
+*.blg
+*-blx.bib
+*.fdb_latexmk
+*.fls
 *.nav
 *.out
-*.snm
-*.toc
-*.fls
-*.fdb_latexmk
-*.synctex.gz
-*.bbl
-*.blg
 *.run.xml
-*.bcf
+*.snm
+*.synctex.gz
+*.toc
 *.vrb
-*blx.bib
 
-*.pdf
-# generated plots are included by the report
-!/figures/plots/**/*.pdf
-
-
-# OS and Editor artifacts
+# Python, editor, operating system, coding agents
+__pycache__/
+.pytest_cache/
+.vscode/
+.idea/
 .DS_Store
 *.swp
 *.swo
 *~
-.vscode/
-.idea/
-
-# agent workspace
-.superpowers/
-
-# agent skills installed with npx skills (local only)
+*build-temp*/
+.claude/
 .agents/
+.superpowers/
 skills-lock.json
-results/p3_quant/space.csv
-results/p3_mem/space.csv
 
-# bounded part-3b sweeps: the full space is large
-results/p3_mem_*/space.csv
-# part-4 DSE reruns (main, reference, capped): the full spaces are large
-results/p4_rtl/**/space.csv
-# professor feedback: kept locally, not on GitHub
-feedbacks/
-
-# part 4a RTL: builds, stimulus, ORFS runs, venv
-/hw/build/
-/hw/stim/
-/hw/syn/runs/
-/hw/.venv/
-/results/p4_ideas/raw/
-/hw/fpga/runs/
+# Exceptions: files the documents and the tests need
+!/figures/polimi/*.pdf
+!/tests/data/**

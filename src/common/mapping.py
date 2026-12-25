@@ -30,7 +30,7 @@ PRELOAD; each MATMUL adds only T), i.e. a fold costs T: optimistic by R/T on thi
 Dataflows (`array_cycles`): a GEMM has three dimensions and the array two, so each dataflow puts two of them on the
 array and streams the third (SCALE-Sim's convention for a GEMM, checked against its three compute models):
   ws  weights stay: K on the rows, N on the columns, M streamed   folds ceil(K/R) ceil(N/C), 2R + C + M - 2 each
-  os  outputs stay: M on the rows, N on the columns, K streamed   folds ceil(M/R) ceil(N/C), K + R + C - 2 each
+  os  outputs stay: M on the rows, N on the columns, K streamed   folds ceil(M/R) ceil(N/C), K + 2R + C - 2 each
   is  inputs stay:  K on the rows, M on the columns, N streamed   folds ceil(K/R) ceil(M/C), 2R + C + N - 2 each
 SCALE-Sim runs the folds of every dataflow in sequence; only ws has the double-buffered variant (our patch).
 Double-buffered os / is (`os_db`, `is_db`; closed forms only, SCALE-Sim has no such option): os keeps a second

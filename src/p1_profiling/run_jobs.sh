@@ -5,7 +5,7 @@
 # Output goes to results/<config stem>/torchsim/<phase>/timing/ or results/<config stem>/torchsim_e2e/<stage>/timing/;
 # "replay" re-runs a finished stage's trace at instruction level (replay_trace.py) and writes into that same dir.
 # Put the longest jobs (e2e, vision) first. Budget ~2-3 GB per Python runner plus TOGSim (up to ~11 GB for
-# edge 32x32 vision/e2e, ~2-3 GB for 64x64): see CLAUDE.md "Memory and CPU".
+# edge 32x32 vision/e2e, ~2-3 GB for 64x64): see CLAUDE.md, section on simulations.
 # A watchdog kills this queue's simulations if the HOST's MemAvailable drops below $MIN_AVAIL_MB (default
 # 1500): the container's /proc/meminfo shows host memory, and a swap-thrashing host froze the laptop on 10-23.
 set -u

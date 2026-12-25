@@ -52,9 +52,22 @@ def main():
     f = S.freq_ghz(sm[cfg]) * 1e6
     rows = kernels(cfg)
     fig, ax = plt.subplots(figsize=(7.6, 2.4))
+    # most kernels are shorter than one pixel: each slot of 0.5 ms gets the colour of the class that fills most of it
+    slot = 0.5
     for i, s in enumerate(S.STAGES):
+        use = {}
+        for r in rows:
+            if r["stage"] != s:
+                continue
+            t, end = r["start"] / f, (r["start"] + r["cycles"]) / f
+            while t < end:
+                n = int(t / slot + 1e-9)
+                step = min(end, (n + 1) * slot) - t
+                use.setdefault(n, {}).setdefault(r["class"], 0)
+                use[n][r["class"]] += step
+                t += max(step, 1e-9)
         for c in S.CLASSES:
-            spans = [(r["start"] / f, max(r["cycles"] / f, 0.05)) for r in rows if r["stage"] == s and r["class"] == c]
+            spans = [(n * slot, slot) for n, u in use.items() if max(u, key=u.get) == c]
             if spans:
                 ax.broken_barh(spans, (i - 0.32, 0.64), facecolors=S.CLASS_COLOR[c], linewidth=0)
     ax.set_yticks(range(len(S.STAGES)), [S.STAGE_LABEL[s] for s in S.STAGES])

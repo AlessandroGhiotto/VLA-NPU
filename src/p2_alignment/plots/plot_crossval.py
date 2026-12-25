@@ -4,7 +4,7 @@
 
 One panel, one column per simulated hardware configuration, y = cost model time / PyTorchSim time.
 SmolVLA: one square per configuration, the whole action chunk (hollow: the two runs the parameters were fitted on).
-GR00T and π0.7: one dot per layer run (the layers of these models were never used in the fit; hollow: fp16).
+GR00T, π0.7, RoboDual and TIC-VLA: one dot per layer run (the layers of these models were never used in the fit; hollow: fp16).
 Last three columns: the chosen int8 designs run in fp32 (same elements per cycle and per scratchpad), never fitted.
 
   python3 src/p2_alignment/plots/plot_crossval.py  -> figures/plots/p2/cost_model_crossval.{pdf,png}
@@ -29,7 +29,7 @@ COLS = {  # config -> x label (array, scratchpad, GB/s, tiling)
     "sweep_sa_128x128_spad4m": "128×128\n4 MB\n51", "p2v_128x128_ch16_s16m": "128×128\n16 MB\n205",
     "p2v_128x128_ch16_s16m_mt": "128×128\n16 MB\n205\nmin-tr.", "p2v_256x256_ch16": "256×256\n8 MB\n205",
     "p2d_smolvla": "design\nSmolVLA", "p2d_groot": "design\nGR00T", "p2d_pi07": "design\nπ0.7"}
-COLOR = {"SmolVLA": "#eb6834", "GR00T": "#1baf7a", "π0.7": "#2a78d6"}
+COLOR = {"SmolVLA": "#eb6834", "GR00T": "#1baf7a", "π0.7": "#2a78d6", "RoboDual": "#8a63c4", "TIC-VLA": "#eda100"}
 
 
 def main():
@@ -71,10 +71,10 @@ def main():
     ax.set_xticks(range(len(cols)), [COLS[c] for c in cols], fontsize=7)
     ax.set_xlim(-0.7, len(cols) - 0.4)
     ax.text(1.0, -0.02, "GB/s", transform=ax.transAxes, fontsize=7, color=S.INK2, ha="left", va="top")
-    ax.set_ylim(0.6, 1.4)
+    ax.set_ylim(0.6, 1.5)
     ax.set_ylabel("cost model time / PyTorchSim time")
-    ax.text(len(cols) - 3.4, 1.37, "chosen int8 designs,\nrun in fp32", fontsize=7, color=S.INK2, va="top")
-    ax.text(-0.6, 1.37, "below 1: the cost model is too fast;  band: ±10%;  dashed: ±20%", fontsize=7,
+    ax.text(len(cols) - 3.4, 1.47, "chosen int8 designs,\nrun in fp32", fontsize=7, color=S.INK2, va="top")
+    ax.text(-0.6, 1.47, "below 1: the cost model is too fast;  band: ±10%;  dashed: ±20%", fontsize=7,
             color=S.INK2, va="top")
     ax.grid(axis="x", visible=False)
     H = plt.Line2D
@@ -82,6 +82,8 @@ def main():
                H([], [], marker="s", ls="", color=COLOR["SmolVLA"], mfc="white", label="SmolVLA run used in the fit"),
                H([], [], marker="o", ls="", color=COLOR["GR00T"], label="GR00T, one layer"),
                H([], [], marker="o", ls="", color=COLOR["π0.7"], label="π0.7, one layer"),
+               H([], [], marker="o", ls="", color=COLOR["RoboDual"], label="RoboDual, one layer"),
+               H([], [], marker="o", ls="", color=COLOR["TIC-VLA"], label="TIC-VLA, one layer"),
                H([], [], marker="o", ls="", color=S.MUTED, mfc="white", label="fp16 layer"),
                H([], [], marker="*", ls="", color=S.MUTED, ms=10, label="chosen design"),
                H([], [], marker="x", ls="", color=S.INK2, label="simulator artifact (not fitted)")]

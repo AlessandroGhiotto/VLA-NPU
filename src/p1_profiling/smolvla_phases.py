@@ -9,7 +9,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-CKPT = "/workspace/3-MDP/smolvla_base"
+CKPT = "/workspace/3-MDP/external/smolvla_base"
 
 # SmolVLA (SmolVLM2-500M) shapes, see results/ and lerobot config.
 N_CAMERAS = 3

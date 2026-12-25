@@ -13,7 +13,7 @@ configs/p2/models/*.json and the part-2 recorders:
   pi05         224, 14, 1   pad centred (openpi resize_with_pad)     -> 256 tokens
   groot        256, 16, 2   centre crop to square, resize (shortest_image_edge 256) -> 256 patches, 64 tokens
   robodual_gen 224, 14, 1   stretch (OpenVLA resize-naive)           -> 256 tokens (DINOv2 and SigLIP same grid)
-  robodual_spec 224, 16, 1  stretch (specialist DINO ViT, 197 = 196 + CLS) -> 196 tokens; System-1 encoder, 20 Hz
+  robodual_spec 224, 16, 1  stretch (specialist DINO ViT, 197 = 196 + CLS) -> 196 tokens; System-1 encoder, 15 Hz (20 Hz in the committed results)
   ticvla       448, 14, 2   stretch (InternVL, one 448 tile)         -> 1024 patches, 256 tokens; S2 and the
                                                                          System-1 `policy_encode` (10 Hz) use it
 CLI (external/venv-p4/bin/python, needs video decoding): writes results/p4_ideas/static_fraction.csv.

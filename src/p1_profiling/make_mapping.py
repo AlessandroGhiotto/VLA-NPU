@@ -9,7 +9,9 @@ dividing the padded dims; double-buffered scratchpad, total and per lane; src/co
 shape, the tile with the least modelled DRAM traffic:
     W * ceil(M / TILE_M) + X * ceil(N / TILE_N) + Y            (output-stationary over K, as the MLIR template)
 ties broken by fewer K steps. The epilogue/prologue buffers are not known here, so an extra output-sized buffer is
-reserved (n_extra_node = 2, more than the 0-1 of these kernels).
+reserved (n_extra_node = 2, more than the 0-1 of these kernels). Those 2 buffers are too many (review of 2026-12-24):
+for 1024x768x768 and 241x960x960 the chosen tile moves more data than the heuristic one. Kept, because the
+simulations of part 1 used these tiles; parts 2 and 3 use 0.
 
 The result is the JSON read by mlir_gemm_template.py select_tile under codegen_mapping_strategy
 "external-then-heuristic" (keys "M_N_K"; shapes absent from it fall back to the heuristic). Only mm/addmm use it:

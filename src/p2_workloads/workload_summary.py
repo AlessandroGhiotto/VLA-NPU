@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Workload table of the three VLAs per stage and per action chunk, from the recorded op graphs (host, stdlib).
+"""Workload table of the VLAs per stage and per action chunk, from the recorded op graphs (host, stdlib).
 
   python3 src/p2_workloads/workload_summary.py  -> results/p2_workloads/workload_summary.csv
 

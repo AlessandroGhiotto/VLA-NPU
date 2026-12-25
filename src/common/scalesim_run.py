@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Run SCALE-Sim v3 (the user's clone in SCALE-Sim/, patched with patches/scalesim_dbws.patch) on a GEMM topology.
+"""Run SCALE-Sim v3 (the user's clone in external/SCALE-Sim/, patched with patches/scalesim_dbws.patch) on a GEMM topology.
 
-SCALE-Sim needs numpy<2: this script re-executes itself with SCALE-Sim/.venv/bin/python (create it with
-`python3 -m venv SCALE-Sim/.venv && SCALE-Sim/.venv/bin/pip install "numpy<2" -r SCALE-Sim/requirements.txt`).
+SCALE-Sim needs numpy<2: this script re-executes itself with external/SCALE-Sim/.venv/bin/python (ENVIRONMENT.md says
+how to create it).
 The CLI's `-s N` is ignored by scale.py (save_disk_space is hard-coded False, ~2 GB of traces for six GEMMs), so this
 calls the Python API with save_disk_space=True. Each GEMM runs in its own process (--jobs in parallel; a large GEMM
 holds its demand matrices in memory, ~1 GB for 1024x3072x768 on 64x64) and the reports are merged in topology order.
@@ -21,7 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-SCALESIM = REPO / "SCALE-Sim"
+SCALESIM = REPO / "external" / "SCALE-Sim"
 VENV_PY = SCALESIM / ".venv" / "bin" / "python"
 REPORTS = ("COMPUTE_REPORT.csv", "BANDWIDTH_REPORT.csv", "DETAILED_ACCESS_REPORT.csv")
 
@@ -56,7 +56,7 @@ def main():
         os.execv(str(VENV_PY), [str(VENV_PY), __file__] + sys.argv[1:])
 
     header, layers = read_topology(a.topology)
-    cfg = str(Path(a.config).resolve())                        # the workers run with cwd=SCALE-Sim/
+    cfg = str(Path(a.config).resolve())                        # the workers run with cwd=external/SCALE-Sim/
     out = Path(a.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix="scalesim_", dir=out))

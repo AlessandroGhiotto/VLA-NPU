@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Part-1-style characterisation of the three VLAs on one reference edge NPU, with the cost model (host, stdlib).
+"""Part-1-style characterisation of the VLAs on one reference edge NPU, with the cost model (host, stdlib).
 
 Reference NPU: part 1's edge 64x64 (one 64x64 WS array, 64 vector lanes, 4 MB scratchpad, 1 GHz, LPDDR5 x4 =
 51.2 GB/s), fp32, PyTorchSim's heuristic tiling, and a physical weight preload (max(T, R) per fold). The parameters
