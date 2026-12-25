@@ -24,7 +24,7 @@ The areas are for a 7 nm chip and use published constants. The execution times c
 - `presentations/`: the slides, `0` (literature) to `3b` (memory).
 - `proposal.md`: the project proposal (in Italian).
 
-These are LaTeX sources; they need TeX Live with `latexmk`. To build one: `cd briefs && latexmk -pdf status.tex`. The [released PDF](https://github.com/AlessandroGhiotto/VLA-NPU/releases/latest/download/report.pdf) is an earlier version of the report.
+These are LaTeX sources; they need TeX Live with `latexmk`. To build one: `cd briefs && latexmk -pdf status.tex`. The report on parts 1 to 3 is also available as a [PDF](https://github.com/AlessandroGhiotto/VLA-NPU/releases/latest/download/report.pdf).
 
 ## Folders
 
