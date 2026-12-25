@@ -1,0 +1,443 @@
+% Source of the rules: Stuart Sutherland, "RTL Modeling with SystemVerilog for Simulation and Synthesis", 2017
+% (PDF outside the repository, not to be committed). \g{5-8}{189} = the book's guideline 5-8, printed page 189.
+% The code examples are ours. Checked on 2026-12-25 with OSS CAD Suite 2026-12-02 (Verilator 5.055, slang, Yosys
+% 0.71, Icarus Verilog). Results marked "we checked" come from those runs. hw/rtl was linted as it is in 90389f9.
+\documentclass[10.5pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage[top=1.9cm,bottom=1.8cm,left=2.4cm,right=2.4cm]{geometry}
+\usepackage{xcolor,tikz,booktabs,tabularx,titlesec,microtype,caption,needspace,enumitem,listings}
+\usepackage[scaled=0.8]{beramono}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{bluePoli}{cmyk}{0.4,0.1,0,0.4}
+\definecolor{cblue}{HTML}{2A78D6}
+\definecolor{corange}{HTML}{EB6834}
+\usepackage[colorlinks=true,urlcolor=blue!70!black]{hyperref}
+\titleformat{\section}{\color{bluePoli}\normalfont\large\bfseries}{}{0pt}{}
+\titlespacing*{\section}{0pt}{1.9ex}{0.5ex}
+\captionsetup{labelfont={color=bluePoli,bf},font=small,skip=5pt}
+\setlength\parindent{0pt}
+\setlength\parskip{4pt plus 1pt}
+\setlist[itemize]{leftmargin=1.2em,itemsep=1.5pt,topsep=2pt,parsep=0pt}
+\setlist[enumerate]{leftmargin=1.6em,itemsep=1.5pt,topsep=2pt,parsep=0pt}
+\lstdefinestyle{sv}{language=Verilog,basicstyle=\ttfamily\small,columns=fullflexible,keepspaces=true,
+  keywordstyle=\color{cblue!75!black},commentstyle=\color{black!55},showstringspaces=false,upquote=true,
+  morekeywords={logic,always_comb,always_ff,always_latch,typedef,enum,struct,packed,package,endpackage,import,
+    interface,endinterface,modport,unique,int,automatic,return,localparam,assert,signed,genvar,inside},
+  frame=leftline,framerule=1.6pt,rulecolor=\color{cblue!60},framesep=6pt,xleftmargin=9pt,
+  aboveskip=5pt,belowskip=5pt,literate={~}{{\textasciitilde}}1}
+\lstdefinestyle{cmd}{basicstyle=\ttfamily\small,columns=fullflexible,keepspaces=true,upquote=true,xleftmargin=9pt,aboveskip=5pt,belowskip=5pt}
+\lstdefinestyle{bad}{style=sv,rulecolor=\color{corange}}
+\DisableLigatures{encoding=T1,family=tt*}
+\newcommand{\g}[2]{{\footnotesize\color{black!55}[#1,\,p.\,#2]}}
+\newcommand{\p}[1]{{\footnotesize\color{black!55}[p.\,#1]}}
+\newcommand{\sv}[1]{\texttt{#1}}
+\begin{document}
+
+{\Large\bfseries\color{bluePoli} How should we write SystemVerilog for hardware?}\\[2pt]
+{\small Guidelines from Stuart Sutherland, \emph{RTL Modeling with SystemVerilog for Simulation and Synthesis} (2017), in our own words, 25 December 2026. In the brackets: the number of the guideline in the book and its page. The code examples are ours; we ran them through two simulators, two lint tools and a synthesis tool. Blue line: correct code. Orange line: code with a bug.}
+
+\section{The rules that prevent most bugs}
+RTL code is read by two programs. The simulator executes it, and the synthesis tool turns it into gates. Most of the rules exist so that both give the same behaviour, and so that a mistake becomes an error message and does not stay hidden in the chip.
+
+\begin{enumerate}
+\item Declare every signal as \sv{logic}.
+\item Use \sv{always\_comb} with \sv{=} for combinational logic, and \sv{always\_ff} with \sv{<=} for registers. Never use the plain \sv{always}.
+\item In \sv{always\_comb}, give every output a value on every path. Otherwise the tool adds a latch, a memory element that you did not ask for.
+\item Assign each signal in one block only.
+\item Keep the same width on both sides of an assignment. When you want to cut or extend, write the cast.
+\item Do not mix signed and unsigned operands. One unsigned operand makes the whole operation unsigned.
+\item Connect ports and parameters by name.
+\item Put shared types and constants in a package.
+\item Use an \sv{enum} for the states of a state machine, and three separate blocks: state register, next state, outputs.
+\item Run the lint tools before the simulation, and read every warning.
+\end{enumerate}
+
+\section{Files, names and packages}
+\begin{itemize}
+\item Choose one naming convention and keep it in the whole project \p{50}. Ours: \sv{clk}; \sv{rst\_n}, where \sv{\_n} means active low; constants and parameters in capitals; types end in \sv{\_t}; packages end in \sv{\_pkg}. The book writes \sv{rstN} for the same reset. The polarity of the reset is also the same everywhere \g{8-6}{289}.
+\item Shared types and constants go in a package \g{1-1}{22}. Never declare them outside a module or package: that space (called \sv{\$unit}) depends on the order in which the files are compiled, and simulator and synthesis tool may see different contents \g{4-2}{114}.
+\item Constants in a package are \sv{localparam}, because nobody can override them from outside \g{4-1}{104}.
+\item Comments start with \sv{//}. Keep \sv{/* */} for the file header, so that you can still use it to disable a piece of code while debugging \g{2-1}{41}.
+\item If a module contains delays, set the time unit inside it with \sv{timeunit}. The old \sv{\textasciigrave{}timescale} also changes the files compiled after it \g{1-2}{25}.
+\item When old Verilog files and SystemVerilog files are compiled together, surround each module with \sv{\textasciigrave{}begin\_keywords "1800-2017"} and \sv{\textasciigrave{}end\_keywords}. Otherwise a signal called \sv{priority} or \sv{do}, legal in old Verilog, is an error \g{2-2}{46}.
+\end{itemize}
+
+\begin{lstlisting}[style=sv]
+package npu_pkg;
+  localparam int DATA_W = 8;
+  typedef logic signed [DATA_W-1:0] data_t;
+  typedef enum logic [1:0] {OP_ADD = 2'b00, OP_SUB = 2'b01, OP_MAX = 2'b10} op_t;
+endpackage : npu_pkg
+\end{lstlisting}
+
+An \sv{enum} always gets its type, its width and its values, as \sv{op\_t} above. Without them it is a 32-bit \sv{int} \g{4-3}{115}. Import the package with \sv{import npu\_pkg::*;}, because importing only \sv{op\_t} does not bring in the labels \sv{OP\_ADD}, \sv{OP\_SUB} and \sv{OP\_MAX} \p{117}.
+
+\section{Modules: ports, parameters, instances}
+\begin{itemize}
+\item Write direction, type and width of each port inside the port list, one port per line, inputs and outputs as \sv{logic} \g{3-9}{88}.
+\item Connect ports by name \g{2-3}{56}. \sv{.clk} alone means \sv{.clk(clk)}. It also checks that the signal exists and has the same width \p{58}. With \sv{.*} all the equal names are connected, but the reader cannot see which ones.
+\item Override parameters by name as well, in the instance: \sv{\#(.ROWS(16))}. Never by position, never with \sv{defparam} \g{3-10}{99}.
+\item A name with a typing mistake in an instance creates a new 1-bit wire without any error \p{82}. Put \sv{\textasciigrave{}default\_nettype none} at the top of the file to forbid this, and \sv{\textasciigrave{}default\_nettype wire} at the end, because the setting also reaches the next files \g{3-8}{82}.
+\end{itemize}
+
+\begin{lstlisting}[style=sv]
+loader #(.ROWS(16)) u_loader (
+    .clk,                             // same name inside and outside
+    .rst_n,
+    .start,
+    .w_valid (wv),
+    .w_ready (wr),
+    .done
+);
+\end{lstlisting}
+
+\section{Signals and types}
+\begin{itemize}
+\item \sv{logic} has four values: 0, 1, Z (not driven) and X (unknown). Before the reset a register is X, and the X shows you that something reads it too early. Types with two values, such as \sv{bit} and \sv{int}, start at 0 and hide the problem. Use \sv{int} only as a loop counter \g{3-3}{68}.
+\item A \sv{logic} variable accepts one driver, so connecting two outputs to it by mistake is an error \g{3-7}{78} \g{7-1}{253}. Use \sv{wire} or \sv{tri} only for a bus that really has several drivers.
+\item When a vector is always read in pieces of the same size, declare the pieces: \sv{logic [3:0][7:0] w} is four bytes, and \sv{w[2]} is the third \g{3-4}{74}.
+\item Write constants in binary or hexadecimal, with their width: \sv{4\textquotesingle{}b0010}, \sv{8\textquotesingle{}hFF} \g{3-1}{64}. \sv{\textquotesingle{}0} and \sv{\textquotesingle{}1} fill a vector of any width, so they are the right values for resets and for modules with parameters \p{65}.
+\item Group signals that travel together in a \sv{struct}. If it is \sv{packed}, it can also be used as one vector \p{127}. If you need a \sv{union}, only the packed one can be synthesised by most tools \g{4-4}{132}.
+\item Do not give an initial value to a variable in its declaration, use the reset. The exception is an FPGA register whose value at power-up matters \g{3-5}{76}. In that case write it in the declaration and not in an \sv{initial} block \g{3-6}{76}.
+\end{itemize}
+
+\section{Widths and signs}
+This is where arithmetic circuits like ours go wrong most easily, because the language converts widths and signs without any error. Two rules explain almost everything:
+\begin{itemize}
+\item If one operand is unsigned, the whole operation is unsigned \p{145}. The result of a slice \sv{a[7:0]} or of a concatenation \sv{\{a, b\}} is always unsigned, even when \sv{a} is signed \p{72, 204}.
+\item The width of an addition or of a multiplication is the largest width among the operands and the left-hand side \p{145}.
+\end{itemize}
+
+\begin{lstlisting}[style=bad]
+assign gt  = s > u;                // s = -3, u = 5: gives 1, because -3 is read as 253
+assign p   = s * u;                // s = -3, u = 5: gives 1265 and not -15
+assign a   = (x+z)>>1;             // 8 bits, 200 and 100: gives 22 and not 150, the carry is lost
+assign a   = {x,x}<<n;             // rotate left: the bits we need are the ones cut off
+\end{lstlisting}
+
+\begin{lstlisting}[style=sv]
+assign prod = a * w;                      // both signed: 8 x 8 -> 16 bits
+assign acc  = 32'(prod);                  // the cast shows that the extension is wanted
+assign sum  = x + z;                      // 9 bits keep the carry
+assign avg  = 8'(sum >> 1);               // 150
+assign lt   = 9'(s) < signed'({1'b0, u}); // one more bit, so u stays positive
+assign rot  = 8'({x, x} >> n);            // the cast shows that the cut is wanted
+\end{lstlisting}
+
+\begin{itemize}
+\item Same width on both sides of every assignment \g{7-2}{253}. A cast like \sv{8\textquotesingle{}(...)} says that the cut is intended, and it also removes the lint warning, so the warnings that remain are real \p{204}.
+\item In a comparison both operands are signed or both are unsigned \g{5-4}{166}. To compare a signed with an unsigned value, add a 0 in front of the unsigned one, as in \sv{lt} above. A cast without the extra bit is wrong for large values.
+\item \sv{!}, \sv{\&\&} and \sv{||} are for true or false, \sv{\textasciitilde}, \sv{\&} and \sv{|} are for bits \g{5-1}{162}. With \sv{sel = 2\textquotesingle{}b01}, \sv{!sel} is false but \sv{\textasciitilde sel} is \sv{2\textquotesingle{}b10}, which counts as true.
+\item Do not use a vector as a condition \g{5-2}{162} \g{6-1}{217}. Write \sv{if (cnt != \textquotesingle{}0)} and not \sv{if (cnt)}.
+\item Compare with \sv{==} and \sv{!=}. The operators \sv{===} and \sv{!==} also compare X and Z, and are only for testbenches \g{5-5}{169}.
+\item Multiply and divide by powers of 2 with shifts. In the other cases, one operand should be constant or the operands should be small, such as 8 bits. A wide multiplication or a division needs a pipeline, a state machine or a ready block of the chip \g{5-7}{185}.
+\item Shift and rotate by a variable amount with \sv{<<} and \sv{>>}, not with a loop \g{5-6}{180}.
+\end{itemize}
+
+\section{Combinational logic}
+\begin{itemize}
+\item Use \sv{always\_comb} \g{7-4}{257}. It finds by itself all the signals it must react to, while \sv{always @*} misses the signals read inside a function \g{7-5}{259}. For one simple expression, \sv{assign} is enough.
+\item Assign with \sv{=}, so that each line sees the result of the previous line \g{7-6}{261}. No delays \g{7-3}{257}.
+\item To avoid latches, give the outputs a value for every case: with a \sv{default} branch, or with an assignment before the \sv{case} \g{9-3}{331} \g{9-6}{344}. The two ways give similar circuits. The second is shorter when there are many outputs, but keep a \sv{default} there too: Verilator with \sv{-Wall} warns about every \sv{case} that does not list all the values.
+\end{itemize}
+
+\needspace{9\baselineskip}
+\begin{minipage}[t]{0.47\textwidth}
+\begin{lstlisting}[style=bad]
+always_comb begin
+  case (sel)          // 2'b11 is missing:
+    2'b00: y = a;     // y keeps its value,
+    2'b01: y = b;     // so y is a latch
+    2'b10: y = c;
+  endcase
+end
+\end{lstlisting}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\textwidth}
+\begin{lstlisting}[style=sv]
+always_comb begin
+  case (sel)
+    2'b00:   y = a;
+    2'b01:   y = b;
+    2'b10:   y = c;
+    default: y = '0;  // all other values
+  endcase
+end
+\end{lstlisting}
+\end{minipage}
+
+\begin{itemize}
+\item \sv{unique case} tells the synthesis tool two things: exactly one branch is true, and the values you did not list never happen. The tool then removes gates. If one of the two is not true, the simulator reports it: Verilator stops with an error, while Icarus Verilog ignores \sv{unique} (we checked). Use it only when you want those gates removed \g{7-9}{269} \g{9-4}{331} \g{9-5}{341}. A normal \sv{case} with different constants is already parallel without it \p{226}.
+\item The good use of \sv{unique} is the one-hot decoder of the section on state machines. With \sv{unique}, an 8-bit one-hot decoder went from 24 gates to none, only wires (we checked).
+\item To ignore some bits of the value, use \sv{case (...) inside} with \sv{?} for the ignored bits. \sv{casex} and \sv{casez} can also match when the input is unknown \g{6-2}{225}.
+\item Never use the comments \sv{// synthesis full\_case} and \sv{parallel\_case}. They change the circuit, but the simulator does not see them \g{7-11}{270} \g{9-8}{350}. Do not assign \sv{\textquotesingle{}x} to unused cases either: \sv{unique} does the same job and is checked in simulation \g{9-7}{345}.
+\item The book advises against \sv{unique0}, because few tools supported it in 2017 \g{7-10}{269}. Verilator, \sv{slang} and Yosys accept it today, but we have not tried Vivado.
+\item If you really want a latch, write \sv{always\_latch} with \sv{<=}, so that everybody sees that it is intended \g{9-1}{324} \g{9-2}{324}.
+\end{itemize}
+
+\section{Loops and functions}
+In hardware a loop does not take time. The tool copies the body once per iteration, all in the same clock cycle. The number of iterations must therefore be known at compile time \g{6-3}{231} \g{6-4}{232}, and a long chain of iterations makes a long, slow path \p{235}.
+\begin{itemize}
+\item Use \sv{for} or \sv{repeat}, not \sv{while} \g{6-5}{235}. To stop early, use a flag as below, or \sv{break} and \sv{continue}, but not \sv{disable} \g{6-6}{241}.
+\item \sv{i++} works like \sv{=}. Use it for loop counters and in combinational logic, never for a register \g{5-9}{191}.
+\item Declare functions \sv{automatic}. Without this word a function remembers the values of the previous call, which is not combinational logic \g{6-8}{244} \g{7-7}{263}.
+\item A function changes only its result and its own variables \g{5-3}{164}, and has only \sv{input} and \sv{output} arguments \g{6-10}{246}. In place of a \sv{task}, use a \sv{void} function, which cannot contain delays \g{6-9}{245}.
+\item Write \sv{a * b} and let the tool choose the multiplier. Do not build it with loops \g{7-8}{264}.
+\item Do not leave a branch with only a semicolon \g{6-7}{243}.
+\end{itemize}
+
+\needspace{13\baselineskip}
+\begin{minipage}[t]{0.47\textwidth}
+\begin{lstlisting}[style=sv]
+always_comb begin
+  pos   = '0;
+  found = 1'b0;
+  for (int i = 0; i < N; i++) begin
+    if (d[i] && !found) begin
+      pos   = $clog2(N)'(i);
+      found = 1'b1;
+    end
+  end
+end
+\end{lstlisting}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.5\textwidth}
+\begin{lstlisting}[style=sv]
+function automatic logic signed [7:0] sat8(
+    input logic signed [15:0] v);
+  if (v > 16'sd127)       return 8'sd127;
+  else if (v < -16'sd128) return -8'sd128;
+  else                    return 8'(v);
+endfunction
+\end{lstlisting}
+\end{minipage}
+
+The loop finds the lowest bit that is 1. The function limits a 16-bit value to the range of 8 bits.
+
+\section{Registers and reset}
+\begin{itemize}
+\item Use \sv{always\_ff} \g{8-1}{276} and assign with \sv{<=} \g{8-2}{279}. All the right-hand sides are read first, then all the registers change together, as real registers do. With \sv{=} each line already sees the new value of the line before, and the registers in the middle disappear.
+\end{itemize}
+
+\begin{center}
+\begin{tikzpicture}[font=\small,ff/.style={draw,thick,minimum width=8mm,minimum height=9mm,fill=cblue!12},>={Stealth[length=2mm]}]
+\begin{scope}
+\node[ff](a){r1};\node[ff,right=9mm of a](b){r2};\node[ff,right=9mm of b](c){q};
+\draw[->](-1.4,0)node[left]{d}--(a);\draw[->](a)--(b);\draw[->](b)--(c);\draw[->](c)--++(1.1,0);
+\node[above=3mm of b]{\sv{r1 <= d;\ \ r2 <= r1;\ \ q <= r2;}};
+\end{scope}
+\begin{scope}[xshift=8.6cm]
+\node[ff,fill=corange!20](a){q};
+\draw[->](-1.4,0)node[left]{d}--(a);\draw[->](a)--++(1.3,0)node[right]{r1 = r2 = q};
+\node[above=3mm of a,xshift=5mm]{\sv{r1 = d;\ \ r2 = r1;\ \ q = r2;}};
+\end{scope}
+\end{tikzpicture}
+\captionof{figure}{The same three lines in an \sv{always\_ff}, with \sv{<=} (left) and with \sv{=} (right). The synthesis tool builds three registers in the first case and one in the second (we checked).}
+\end{center}
+
+\begin{itemize}
+\item Compute intermediate values in an \sv{always\_comb} or an \sv{assign}, and leave only the storage in the \sv{always\_ff} \g{8-3}{283}. If you need a temporary variable inside, declare it inside the block, so that nobody else can read it \g{8-4}{285}.
+\item Choose one kind of reset for the whole project, and let the tool adapt it to the chip \g{8-5}{286}. A synchronous reset is not in the sensitivity list: \sv{@(posedge clk)}. An asynchronous one is there with its active edge only: \sv{@(posedge clk or negedge rst\_n)} \p{288}. If the asynchronous reset comes from outside, its end must first pass through two registers, so that it does not fall too close to a clock edge \p{294}.
+\item Use a reset or a set, not both on the same register \g{8-7}{291}.
+\item An enable is an \sv{if} inside the block. Do not put gates on the clock \p{290}.
+\item One clock per module \g{8-8}{295}. A 1-bit signal that comes from another clock passes through two registers in a row before you use it \p{296}. This is not enough for a vector, whose bits can arrive in different cycles: there, keep the data stable and synchronise a request and an acknowledge.
+\item If you add a delay to see the registers better in the waveforms, use only \sv{q <= \#1 d} \g{8-9}{298}.
+\end{itemize}
+
+\begin{lstlisting}[style=sv]
+always_ff @(posedge clk) begin
+  if (!rst_n) out_valid <= 1'b0;
+  else        out_valid <= in_valid;
+end
+
+always_ff @(posedge clk) begin
+  if (in_valid) y <= y_next;          // data needs no reset: out_valid protects it
+end
+\end{lstlisting}
+
+\section{State machines}
+\begin{itemize}
+\item One module for the state machine, together with the small counters that only it uses \g{8-10}{299}.
+\item The states are an \sv{enum} with a \sv{logic} base type and a width \g{8-11}{303}. An \sv{enum} variable accepts only its own labels, so a wrong value is an error. With parameters it is not \g{8-12}{303}.
+\item Choose the encoding (binary, one-hot) in the RTL, so that you verify what will be built \g{8-13}{304}.
+\item Write three blocks: state register, next state, outputs \g{8-14}{305}. If the outputs depend only on the state (a Moore machine), they cannot change in the middle of a cycle because of an input. If they also depend on the inputs (a Mealy machine), they react to an input in the same cycle \p{301}.
+\end{itemize}
+
+\begin{center}
+\begin{tikzpicture}[font=\small,b/.style={draw,thick,align=center,minimum height=10mm,minimum width=25mm},>={Stealth[length=2mm]}]
+\node[b,fill=gray!12](n){next state\\\sv{always\_comb}};
+\node[b,fill=cblue!12,right=16mm of n](s){state register\\\sv{always\_ff}};
+\node[b,fill=gray!12,right=16mm of s](o){outputs\\\sv{always\_comb}};
+\draw[->](n)--node[above,font=\footnotesize]{\sv{state\_next}}(s);
+\draw[->](s)--node[above,font=\footnotesize]{\sv{state}}coordinate[midway](m)(o);
+\draw[->](-2.6,0)node[left]{inputs}--(n);\draw[->](o)--++(2.1,0);
+\draw[->](m)--++(0,-0.95)-|(n.south);
+\draw[->,dashed](-2.0,0)--++(0,0.95)-|node[pos=0.25,above,font=\footnotesize]{only in a Mealy machine}(o.north);
+\end{tikzpicture}
+\captionof{figure}{The three blocks of a state machine.}
+\end{center}
+
+This module receives \sv{ROWS} rows of weights with a valid/ready handshake, then signals that it has finished. In simulation, with \sv{w\_valid} changing at random, three loads took exactly $3\times 8$ rows.
+
+\begin{lstlisting}[style=sv]
+module loader #(
+    parameter int  ROWS  = 8,
+    localparam int CNT_W = $clog2(ROWS)
+) (
+    input  logic clk,
+    input  logic rst_n,
+    input  logic start,
+    input  logic w_valid,               // a row of weights is available
+    output logic w_ready,               // we take it in this cycle
+    output logic done
+);
+  typedef enum logic [1:0] {IDLE = 2'b00, LOAD = 2'b01, DONE = 2'b10} state_t;
+  state_t state, state_next;
+  logic [CNT_W-1:0] cnt;
+  logic             last_row;
+
+  assign last_row = w_valid && (cnt == CNT_W'(ROWS - 1));
+
+  // 1. state register
+  always_ff @(posedge clk) begin
+    if (!rst_n) state <= IDLE;
+    else        state <= state_next;
+  end
+
+  // 2. next state
+  always_comb begin
+    state_next = state;                 // default: stay
+    case (state)
+      IDLE:    if (start)    state_next = LOAD;
+      LOAD:    if (last_row) state_next = DONE;
+      DONE:                  state_next = IDLE;
+      default:               state_next = IDLE;
+    endcase
+  end
+
+  // 3. outputs, from the state only (Moore)
+  assign w_ready = (state == LOAD);
+  assign done    = (state == DONE);
+
+  // counter used only by this state machine
+  always_ff @(posedge clk) begin
+    if (!rst_n || state == IDLE) cnt <= '0;
+    else if (w_valid && w_ready) cnt <= cnt + CNT_W'(1);
+  end
+endmodule : loader
+\end{lstlisting}
+
+For a one-hot machine, where each state is one bit, write the \sv{case} the other way round, so that the tool tests single bits \g{8-15}{313}. Here the book does recommend \sv{unique} \p{269}:
+
+\begin{lstlisting}[style=sv]
+unique case (1'b1)
+  state[0]: grant = REQ_A;
+  state[1]: grant = REQ_B;
+  state[2]: grant = REQ_C;
+endcase
+\end{lstlisting}
+
+\section{Memories}
+Keep each memory in its own module, so that it can be replaced with the memory block of the chip \g{8-16}{317}. For the book this module is only a model for the simulation. On an FPGA the synthesis tool recognises the code below and uses a block RAM: with the default sizes, Yosys used one \sv{RAMB18E2} of the UltraScale+ family, the family of the KV260 (we checked). For this the read must be registered, and the contents must have no reset.
+
+\begin{lstlisting}[style=sv]
+logic [WIDTH-1:0] mem [DEPTH];
+always_ff @(posedge clk) begin
+  if (wr_en) mem[wr_addr] <= wr_data;
+  if (rd_en) rd_data <= mem[rd_addr];
+end
+\end{lstlisting}
+
+\section{Interfaces}
+An interface groups the signals of a bus, so a module has one port in place of many. A \sv{modport} gives the directions seen from one side.
+\begin{itemize}
+\item Name the interface and the modport in the port list of the module \g{10-2}{367} \g{10-3}{370}. Without a modport every signal becomes bidirectional \p{371}.
+\item Give the port a short name, since you repeat it at every use, as in \sv{s.valid} \g{10-1}{365}.
+\item Inside an interface put only signals, modports and functions. No \sv{always}, \sv{initial}, \sv{assign} or tasks, because the synthesis tools treat them in different ways \g{10-4}{375} \g{10-5}{377} \g{10-6}{381}.
+\end{itemize}
+
+\needspace{8\baselineskip}
+\begin{minipage}[t]{0.5\textwidth}
+\begin{lstlisting}[style=sv]
+interface stream_if #(parameter int W = 32);
+  logic         valid, ready;
+  logic [W-1:0] data;
+  modport src (output valid, data, input ready);
+  modport dst (input valid, data, output ready);
+endinterface : stream_if
+\end{lstlisting}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.44\textwidth}
+\begin{lstlisting}[style=sv]
+module stream_reg (
+    input logic   clk, rst_n,
+    stream_if.dst s,
+    stream_if.src m
+);
+\end{lstlisting}
+\end{minipage}
+
+\section{Checking the code}
+The simulator accepts almost all the mistakes above, so the book asks for a lint tool, a program that looks for suspicious code, before every synthesis \g{3-2}{65}. We have two, and neither finds everything:
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}Xcc@{}}
+\toprule
+Mistake & \sv{verilator -Wall} & \sv{slang -Weverything}\\
+\midrule
+missing case, latch in \sv{always\_comb} & found & found\\
+signal assigned in two \sv{always\_ff} & found & found\\
+wrong name that creates a wire & found & found\\
+different widths, vector used as a condition & found & found\\
+\sv{=} in \sv{always\_ff} & found & not found\\
+signed and unsigned operands mixed & \textbf{not found} & found\\
+lost carry, sign cast without the extra bit & \textbf{not found} & \textbf{not found}\\
+two 1-bit ports exchanged in a connection by position & \textbf{not found} & \textbf{not found}\\
+\bottomrule
+\end{tabularx}
+\captionof{table}{What the two lint tools say about small modules with one mistake each. Both are in \sv{external/oss-cad-suite/bin}.}
+\end{center}
+
+Our RTL tests use only Verilator, so today a signed operand mixed with an unsigned one would pass. On our tile, Verilator gives no warnings and \sv{slang} gives 35, of which 19 are about signs. We read those 19 and none is a bug: the widths are equal or the values are positive. Yosys is not a replacement for lint: it built the latch of the example above as a loop of gates, with a warning but without an error. To run the two tools on our tile, from \sv{hw/rtl}:
+
+\begin{lstlisting}[style=cmd]
+source ../../external/oss-cad-suite/environment
+verilator --lint-only -Wall -Wno-DECLFILENAME -Wno-UNUSEDPARAM --top ws_tile *.sv
+slang -Weverything --top ws_tile *.sv
+\end{lstlisting}
+
+\needspace{11\baselineskip}
+\textbf{Unknown values.} An \sv{if} whose condition is X takes the \sv{else} branch, as if the condition were 0, so the simulation continues and the bug is hidden \p{406}. The book asks for a check at the place where it happens \p{433}:
+
+\begin{lstlisting}[style=sv]
+always_comb begin
+  assert (!$isunknown(sel)) else $error("%m: sel is X");
+  if (sel) y = a;
+  else     y = b;
+end
+\end{lstlisting}
+
+Verilator works with 0 and 1 only, so this check never fails there. In Icarus Verilog the same code reports the error. To look for registers that are read before they have a value, simulate the module with Icarus as well.
+
+\section{Where we do it differently from the book}
+\begin{itemize}
+\item The book says to use unsigned types everywhere, because signed and unsigned operations give the same gates \g{5-8}{189}. This is true for an addition, or for a multiplication whose result has the width of the operands. It is false when the result is wider: 8 $\times$ 8 $\rightarrow$ 16 bits gives $-15$ or $1265$ in the example above. Our weights and activations are signed 8-bit numbers, so we declare \sv{signed} all the operands of the data path.
+\item The book uses mostly asynchronous resets, our RTL uses a synchronous one. Both are fine for the rules above.
+\item We do not use \sv{timeunit} and \sv{\textasciigrave{}begin\_keywords}: our modules have no delays, and all our files are SystemVerilog. The second becomes useful if we modify an accelerator written in old Verilog.
+\item The controller of our tile (\sv{ws\_core.sv}) is one large \sv{always\_ff} with flags, without an \sv{enum} and without the three blocks. It passes its tests, so there is no reason to rewrite it, but a new controller should follow the example above.
+\end{itemize}
+
+\section{Mistakes in the printed examples}
+We found these while reading. Do not copy the code of these pages as it is:
+\begin{itemize}
+\item p.~191: \sv{count\_ones} has 4 bits but counts up to 16, so 16 ones give 0. It needs 5 bits.
+\item p.~207: the comparison between signed and unsigned uses \sv{signed\textquotesingle{}(u)}. With 8 bits, $s=1$ and $u=200$, it says that $s$ is greater. The correct form is \sv{lt} in our section on widths and signs.
+\item p.~281: four \sv{always\_ff} blocks all reset the whole \sv{cnt}. This breaks the rule of one block per signal, and \sv{slang} rejects it. Each block should reset only its own bit.
+\item p.~303: the ``Gray code'' example is the normal binary count. In a Gray code only one bit changes at each step: 00, 01, 11, 10.
+\item p.~313: the two choices in the states \sv{WAITE} and \sv{LOAD} are exchanged. The complete example on p.~311 is correct.
+\item p.~434: the condition of the macro that looks for X is inverted, so it reports an error when the value is good. It needs \sv{!==} in place of \sv{===}. In the \sv{case} below it, the label \sv{2\textquotesingle{}b01} is repeated three times.
+\end{itemize}
+
+\end{document}
