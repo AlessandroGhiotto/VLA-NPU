@@ -4,6 +4,7 @@
 Reads results/p2_workloads/{analysis_stages,analysis_classes}.csv and <model>/timeline.csv
 (src/p2_workloads/analyze_models.py) and writes figures/plots/p2/:
   models_roofline     roofline per stage: compulsory FLOP/B (ideal) vs FLOP/B of the modelled traffic
+  models_roofline_main  deck version: one point per model, one panel per system
   models_classes      where the action chunk goes, per stage and kernel class
   models_timeline     the kernel sequence of one action chunk, coloured by kernel class
   models_time         where the time goes: array / vector / exposed DRAM / per-kernel latency, vs roofline ideal
@@ -81,6 +82,36 @@ def roofline(stages):
     fig.suptitle(f"Roofline per stage: hollow = ideal (compulsory traffic only), filled = modelled. {SUBTITLE}",
                  fontsize=8.5, color=S.INK2, y=1.02)
     S.save(fig, "models_roofline")
+
+
+def roofline_main(stages):
+    """Deck version: one point per model (modelled traffic and time), one panel per system."""
+    system = {(r["model"], r["stage"]): r["system"] for r in S.read("p2_workloads/workload_summary.csv")}
+    fig, axes = plt.subplots(1, 2, figsize=(8.2, 3.4), sharey=True, gridspec_kw={"wspace": 0.08})
+    x = [1, PEAK_TFLOPS * 1e3 / BW, 1e3]
+    right = {("SmolVLA", "S1"): -5, ("GR00T N1.7", "S1"): 6, ("RoboDual", "S1"): -5}   # label shift (points)
+    for ax, (sysname, lab, c) in zip(axes, (("S2", "System 2", "#2a78d6"), ("S1", "System 1", "#eda100"))):
+        ax.plot(x, [min(PEAK_TFLOPS, BW * v / 1e3) for v in x], color=S.INK2, lw=1.4)
+        for model in MODELS[:5]:
+            rs = [r for r in stages if r["model"] == model and system[model, r["stage"]] == sysname]
+            tot = {k: sum(r[k] * r["per_chunk"] for r in rs) for k in ("gflop", "bytes_mb", "ms")}
+            px, py = tot["gflop"] * 1e3 / tot["bytes_mb"], tot["gflop"] / tot["ms"]
+            print(f"{model} {sysname}: {px:.1f} FLOP/B, {py:.2f} TFLOP/s")
+            ax.scatter(px, py, s=60, color=c, zorder=4)
+            side = -1 if (model, sysname) == ("SmolVLA", "S1") else 1
+            dy = {("SmolVLA", "S1"): 6}.get((model, sysname), right.get((model, sysname), 0))
+            ax.annotate(model, (px, py), xytext=(8 * side, dy), textcoords="offset points", fontsize=9.5,
+                        ha="left" if side > 0 else "right", va="center")
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        ax.set_xlim(3, 1e3)
+        ax.set_ylim(0.2, 14)
+        ax.set_title(lab, loc="left", fontsize=11)
+        ax.set_xlabel("FLOP per DRAM byte", fontsize=10)
+        ax.text(170, 8.8, "limit of the array", fontsize=9, color=S.INK2, va="bottom")
+        ax.text(45, 3.0, "limit of\nthe DRAM", fontsize=9, color=S.INK2, ha="right", va="bottom")
+    axes[0].set_ylabel("TFLOP/s", fontsize=10)
+    S.save(fig, "models_roofline_main")
 
 
 def classes(cls_rows):
@@ -195,6 +226,7 @@ def stacked_panels(stages, parts, colors, ref, xlabel, name, title):
 def main():
     stages = rows("analysis_stages.csv")
     roofline(stages)
+    roofline_main(stages)
     classes(rows("analysis_classes.csv"))
     timeline()
     stacked_panels(stages, TIME, TIME_COLOR, "ideal_ms", "time / roofline ideal", "models_time",

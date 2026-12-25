@@ -1,3 +1,10 @@
+% Part 2, one deck: merges the first version (three VLAs, git tag p2a) and 2b-reuse (System 2 once every k runs).
+% SOURCES (recomputed 2026-12-24, results after the review; "int8 allowed" rows unless noted)
+%   areas, sizes, one NPU / two NPUs: results/p2_dse/designs.csv; margin: designs_margin10.csv; limits: results/p2_realtime/budgets.csv
+%   time on the 64x64 NPU: results/p2_dse/bounds.csv; GFLOP, tokens: results/p2_workloads/workload_summary.csv
+%   simulators: results/p2_alignment/{gemm_alignment,dataflow_gemms,dataflow_systems,chunk_validation,spot_layers,validate_all}.csv
+%   other numbers (refit, weight order, area constants x2 and /2): comment at the top of the part 2 brief in briefs/
+%   plots: src/p2_dse/plots/plot_dse.py (dse_knobs_main, dse_k_main), src/p2_workloads/plots/plot_models.py (models_roofline_main)
 \documentclass[light]{theme-beamer}
 
 \usepackage[english]{babel}
@@ -5,12 +12,12 @@
 \usepackage{booktabs, tabularx, array}
 \usepackage{graphicx}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta}
-% stage colours of the plots (src/p1_profiling/plots/style.py), used by the workload figures
-\definecolor{visc}{HTML}{2A78D6}
-\definecolor{conc}{HTML}{EB6834}
-\definecolor{prec}{HTML}{1BAF7A}
-\definecolor{denc}{HTML}{EDA100}
+\usetikzlibrary{arrows.meta, positioning, decorations.pathreplacing}
+% colours of the two systems in the diagrams (same as the plots)
+\definecolor{sysii}{HTML}{2A78D6}
+\definecolor{sysi}{HTML}{EDA100}
+\definecolor{cblue}{HTML}{2A78D6}
+\definecolor{corange}{HTML}{EB6834}
 
 % Outline
 \AtBeginSection[]
@@ -31,10 +38,10 @@
 
 % Project Metadata
 \title[Edge NPU for VLAs]{Workload-Driven Exploration of Edge NPU Architectures for Vision-Language-Action Models}
-\subtitle{02 --- Three VLAs, Real-Time Constraints and Design-Space Exploration}
+\subtitle{02: Five Models, Real-Time Limits and the Smallest NPU}
 \author{Alessandro Ghiotto}
-\institute{Politecnico di Milano --- MSc in High Performance Computing Engineering}
-\date{November 2026}
+\institute{Politecnico di Milano, MSc in High Performance Computing Engineering}
+\date{December 2026}
 \setdepartment{}
 
 \begin{document}
@@ -46,20 +53,14 @@
 % =================================================
 \section{Overview}
 % =================================================
-\begin{frame}{Overview}
-    \small
-    \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
-        \toprule
-        Feedback on part 1 & What part 2 did \\
-        \midrule
-        - Make PyTorchSim and SCALE-Sim compatible & - Found why they disagree; patched SCALE-Sim \\
-        - A mapping that does not depend on the tool & - One tiling module used by every tool; dataflows compared \\
-        - Look at $\pi_{0.7}$ and GR00T & - Recorded both; repeated the part 1 analysis \\
-        - A constraint on the execution time & - A latency budget for one inference, from Real-Time Chunking \\
-        - Different frequencies for VLM and expert & - Two ways to run them at different rates; a clock per system \\
-        - Precision, mapping, best NPU per phase & - Design-space exploration: one NPU or two engines \\
-        \bottomrule
-    \end{tabularx}
+\begin{frame}{What Part 2 Does}
+    \begin{itemize}
+        \item Makes PyTorchSim and SCALE-Sim agree, and builds a \textbf{cost model} of the whole NPU.
+        \item Adds four larger models to SmolVLA. Each has a slow \textbf{System 2} (vision and language) and a fast \textbf{System 1} (actions).
+        \item Turns the pace of the robot into a time limit for the NPU.
+        \item Runs System 2 only once every $k$ runs of System 1, as newer models do.
+        \item Searches the \textbf{smallest NPU} that meets the limit: one for both systems, or one for each.
+    \end{itemize}
 \end{frame}
 
 % =================================================
@@ -67,15 +68,13 @@
 % =================================================
 \begin{frame}{Why the Two Simulators Disagreed}
     \begin{itemize}
-        \item A weight-stationary array holds one $R\times C$ block of weights at a time (a \textbf{fold}).
-        \item Each fold: load the weights ($R$ cycles), stream the $M$ tokens, empty the array.
+        \item A weight-stationary array holds one $R\times C$ block of weights at a time (a \textbf{fold}). For each fold it loads the weights, streams the $M$ tokens and empties.
         \vspace{0.4em}
         \item \textbf{SCALE-Sim} does these steps one after the other: $2R + C + M - 2$ cycles per fold.
         \item \textbf{PyTorchSim} loads the next weights while the current fold runs (double buffering), and charges only $M$ cycles per fold.
-        \item With few tokens ($M = 50$, action expert) the loading dominates: SCALE-Sim is $4$--$5\times$ slower.
+        \item With few tokens ($M = 50$, action expert) the loading dominates: SCALE-Sim needs up to $3.8\times$ the cycles of PyTorchSim.
         \vspace{0.4em}
-        \item \textbf{Tiling}: PyTorchSim splits a GEMM into tiles that fit its scratchpad and reloads the weights for every tile of rows. SCALE-Sim does not split.
-        \item SCALE-Sim has no vector unit, no DRAM bandwidth limit and no kernel start-up time.
+        \item \textbf{Tiling}: PyTorchSim splits a GEMM into tiles that fit its scratchpad. SCALE-Sim does not.
     \end{itemize}
 \end{frame}
 
@@ -86,8 +85,8 @@
                 \item Both tools now use the same tiling (one Python module).
                 \item SCALE-Sim now double-buffers the weights (our patch).
                 \item They agree within 1\% when $M \geq R$.
-                \item \textbf{Action expert} ($M = 50 < R = 64$): PyTorchSim charges 50 cycles per fold, as if 64 rows of weights entered the array in 50 cycles. A real array needs 64.
-                \item The DSE uses the real cost: $\max(M,R)$ per fold.
+                \item \textbf{Action expert} ($M = 50 < R = 64$): PyTorchSim loads 64 rows of weights in 50 cycles. A real array needs 64.
+                \item Our cost model uses the real cost: $\max(M,R)$ per fold.
             \end{itemize}
         \end{column}
         \begin{column}{0.58\textwidth}
@@ -99,344 +98,341 @@
     \end{columns}
 \end{frame}
 
-\begin{frame}{Weight-, Output- or Input-Stationary?}
-    \begin{itemize}
-        \item A GEMM has three dimensions, the array two. The dataflow chooses what stays in the array: weights (WS), outputs (OS) or inputs (IS). The third dimension is streamed.
-        \item Array cycles divided by the ideal $MNK/(RC)$, $64\times64$ array. $^*$: from our formulas (SCALE-Sim does not have them).
-    \end{itemize}
-    \begin{center}
-    \small
-    \begin{tabular}{l c c c c c c}
-        \toprule
-        & \multicolumn{3}{c}{serial} & \multicolumn{3}{c}{double-buffered} \\
-        \cmidrule(lr){2-4}\cmidrule(lr){5-7}
-        GEMM & WS & OS & IS & WS & OS$^*$ & IS$^*$ \\
-        \midrule
-        Vision ($M = 1024$ tokens) & 1.19 & 1.16 & 1.25 & 1.00 & 1.00 & 1.00 \\
-        VLM MLP ($M = 64$) & 3.97 & 1.13 & 1.07 & 1.00 & 1.00 & 1.00 \\
-        Expert MLP up ($M = 50$) & 5.12 & 1.50 & 1.49 & 1.38 & 1.29 & 1.38 \\
-        \bottomrule
-    \end{tabular}
-    \end{center}
-    \begin{itemize}
-        \item \textbf{Double buffering gives better results} for all three dataflows: close to the ideal.
-        \item Expert: OS d.b.\ is up to 7\% faster, because it does not wait for weights.
-        \item Latency of a whole system: less than 3\% apart. We keep WS d.b., which PyTorchSim implements.
-    \end{itemize}
-\end{frame}
-
 \begin{frame}{A Cost Model of the Whole NPU}
     \begin{itemize}
-        \item \textbf{Record} every operation and the tensors it reads and writes. Shapes are enough: no weights needed.
-        \item \textbf{Group} the operations into kernels, as PyTorchSim's compiler does.
+        \item \textbf{Record} every operation of the model and \textbf{group} them into kernels, as PyTorchSim's compiler does.
         \item \textbf{Time of a kernel} = the larger of compute time and DRAM time, plus a fixed start-up time.
-        \item Fitted on 2 PyTorchSim runs of SmolVLA, checked on 5 others: chunk within 2--5\% ($32\times32$ array: 16\%). Checked later on 80 more runs (see ``Checking the Cost Model'').
+        \item Fitted on 2 PyTorchSim runs of SmolVLA (``cal.''), checked on 5 others: within 5\% on four, 16\% too fast on the $32\times32$ array.
     \end{itemize}
     \begin{figure}
         \centering
-        \includegraphics[width=\textwidth,height=0.42\textheight,keepaspectratio]{p2/cost_model_validation.pdf}
+        \includegraphics[width=\textwidth,height=0.44\textheight,keepaspectratio]{p2/cost_model_validation.pdf}
     \end{figure}
 \end{frame}
 
 % =================================================
-\section{Three VLAs}
+\section{Five Models}
 % =================================================
-\begin{frame}{Two Systems}
+\begin{frame}{Two Systems in Every Model}
     \begin{itemize}
-        \item \textbf{System 2} (vision + VLM): encodes the images and the instruction, once per inference.
-        \item \textbf{System 1} (action expert): computes the actions, in several denoising steps.
+        \item \textbf{System 2} (vision encoder and language model) reads the images and the instruction.
+        \item \textbf{System 1} (action expert or small policy) computes the actions.
     \end{itemize}
-    \vspace{0.3em}
     \begin{center}
-    \small
-    \begin{tabular}{l l l l}
+    \footnotesize
+    \begin{tabular}{l l r r r l r}
         \toprule
-        & SmolVLA & GR00T N1.7 & $\pi_{0.7}$ \\
+        & \multicolumn{4}{c}{System 2} & \multicolumn{2}{c}{System 1} \\
+        \cmidrule(lr){2-5}\cmidrule(lr){6-7}
+        Model & LLM & images & tokens in / out & GFLOP & output & GFLOP \\
         \midrule
-        Parameters & 0.45B & 3B & 5B \\
-        Images per inference & 3 & 2 & 3 (minimal) or 21 (full) \\
-        VLM tokens & 241 & 149 & 833 or 1606 \\
-        Actions / steps & 50 / 10 & 40 / 4 & 50 / 5 \\
-        Source & lerobot & NVIDIA code & paper + Gemma3 + $\pi_0$ code \\
+        SmolVLA & half of 0.5B & 3 & 241 / 0 & 725 & 50 actions, 10 steps & 114 \\
+        GR00T N1.7 & half of 2B & 2 & 149 / 0 & 653 & 40 actions, 4 steps & 400 \\
+        $\pi_{0.5}$ & 2B & 3 & 968 / 0 & 4,635 & 50 actions, 5 steps & 194 \\
+        RoboDual & 7B & 1 & 281 / 8 & 4,195 & next actions & 41 \\
+        TIC-VLA & 1B & 4 & 1,421 / 200 & 9,048 & next actions & 733 \\
         \bottomrule
     \end{tabular}
     \end{center}
     \begin{itemize}
-        \item $\pi_{0.7}$ is not released. We estimated the expert width from its 860M parameters. The full context (history frames, subgoal images) is an upper bound.
-        \item GR00T: NVIDIA's benchmark inputs, the cheapest documented configuration.
-    \end{itemize}
-\end{frame}
-
-\begin{frame}{GR00T N1.7 as a Workload}
-    \begin{figure}
-        \centering
-        \resizebox{0.95\textwidth}{!}{\input{../report/sections/fig_groot_workload}}
-    \end{figure}
-    \begin{itemize}
-        \item Small images and only the first 16 VLM layers: \textbf{System 2 is small}.
-        \item Action expert: a 1.1B-parameter DiT; all its weights are read at every step.
-    \end{itemize}
-\end{frame}
-
-\begin{frame}{$\pi_{0.7}$ (Full Context) as a Workload}
-    \begin{figure}
-        \centering
-        \resizebox{0.95\textwidth}{!}{\input{../report/sections/fig_pi07_workload}}
-    \end{figure}
-    \begin{itemize}
-        \item 21 images and 1606 tokens through a 4B VLM: \textbf{System 2 is large}.
-        \item The action expert is of the same kind as in the other models.
+        \item All five have released code, so every shape comes from it. RoboDual and TIC-VLA also give the current image to System 1.
     \end{itemize}
 \end{frame}
 
 \begin{frame}{What They Have in Common}
-    \begin{itemize}
-        \item \textbf{Action expert}: memory-bound in all three models (23--28 FLOP per byte). It costs about as much in GR00T as in $\pi_{0.7}$.
-        \item \textbf{System 2}: its cost varies $50\times$ between models, depending on how many images and tokens they use.
-    \end{itemize}
     \begin{figure}
         \centering
-        \includegraphics[width=\textwidth,height=0.55\textheight,keepaspectratio]{p2/models_roofline.pdf}
+        \includegraphics[width=\textwidth,height=0.48\textheight,keepaspectratio]{p2/models_roofline_main.pdf}
     \end{figure}
+    \begin{itemize}
+        \item On the edge NPU of part 1 ($64\times64$, 51.2~GB/s, fp32) every system is limited by the DRAM.
+        \item \textbf{System 1} computes little for each byte: an action expert reads all its weights at every step, for about 50 tokens.
+        \item \textbf{System 2} computes more per byte, except in the two models that write text. Why?
+    \end{itemize}
 \end{frame}
 
-\begin{frame}{Time per Stage and Kernel Class (Part 1 Edge NPU)}
+\begin{frame}{Writing Text: One Token at a Time}
     \begin{itemize}
-        \item GR00T spends most of the time in the \textbf{action expert}; $\pi_{0.7}$ in \textbf{vision}.
+        \item RoboDual and TIC-VLA write their answer one token at a time (decode).
+        \item Each token reads every weight of the language model to do very little work.
+        \item On a weight-stationary array, each block of weights is loaded and then used for one cycle.
     \end{itemize}
-    \begin{figure}
-        \centering
-        \includegraphics[width=\textwidth,height=0.68\textheight,keepaspectratio]{p2/models_classes.pdf}
-    \end{figure}
-\end{frame}
-
-\begin{frame}{Kernel Timeline}
-    \begin{itemize}
-        \item Same order in every model: System 2 once, then the denoising steps of System 1.
-    \end{itemize}
-    \begin{figure}
-        \centering
-        \includegraphics[width=\textwidth,height=0.66\textheight,keepaspectratio]{p2/models_timeline.pdf}
-    \end{figure}
-\end{frame}
-
-\begin{frame}{Time of Each Stage by Cause}
-    \begin{itemize}
-        \item In fp32 with PyTorchSim's tiling (the part 1 setting), most of the time is spent waiting for DRAM.
-        \item In int8 with the min-traffic tiling, System 2 is limited by the array instead (see later).
-    \end{itemize}
-    \begin{figure}
-        \centering
-        \includegraphics[width=\textwidth,height=0.49\textheight,keepaspectratio]{p2/models_time.pdf}
-    \end{figure}
-\end{frame}
-
-\begin{frame}{DRAM Traffic by Cause}
-    \begin{itemize}
-        \item \textbf{Many tokens}: the tiles do not fit in the scratchpad, so weights and attention K/V are read from DRAM several times.
-        \item \textbf{Few tokens} (GR00T, every action expert): traffic close to the minimum; most of it is weights.
-    \end{itemize}
-    \begin{figure}
-        \centering
-        \includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{p2/models_traffic.pdf}
-    \end{figure}
-\end{frame}
-
-% =================================================
-\section{Real-Time Constraints}
-% =================================================
-\begin{frame}{When Is the Robot Fast Enough?}
-    \begin{itemize}
-        \item A chunk has $H$ actions. The robot executes the first $s$, one every $\Delta t$, then moves to the next chunk.
-        \item \textbf{Synchronous}: the robot stops while the next chunk is computed.
-        \item \textbf{Real-Time Chunking (RTC)}: the next chunk is computed while the robot executes the current one. The inference time $\delta$ must satisfy
-        \[
-            \delta \le \min(s,\ H - s,\ d_{\max})\,\Delta t
-        \]
-        \item Small $s$: the robot reacts sooner, but each inference has less time.
-    \end{itemize}
+    \vspace{0.5em}
     \begin{center}
     \small
-    \begin{tabular}{l c c c}
+    \begin{tabular}{l r r}
         \toprule
-        & SmolVLA & GR00T N1.7 & $\pi_{0.7}$ \\
+        On the edge NPU of part 1 & tokens written & share of the time \\
         \midrule
-        Control rate & 30 Hz & 30 Hz & 50 Hz \\
-        Budget & 500 ms & 267 ms (target: 100 ms) & 240 ms \\
+        RoboDual & 8 & 70\% \\
+        TIC-VLA & 200 & 56\% \\
         \bottomrule
     \end{tabular}
     \end{center}
-\end{frame}
-
-\begin{frame}{One Inference: System 2, Then System 1}
+    \vspace{0.5em}
     \begin{itemize}
-        \item Every released model runs both systems at each inference: the budget applies to the \textbf{sum} of the two.
-        \item SmolVLA and GR00T fit; $\pi_{0.7}$ does not fit on any of these three NPUs.
+        \item The time is set by the weight bytes and the bandwidth, as in the action experts, but more so.
     \end{itemize}
-    \begin{figure}
-        \centering
-        \includegraphics[width=\textwidth,height=0.55\textheight,keepaspectratio]{p2/realtime_latency.pdf}
-    \end{figure}
-\end{frame}
-
-\begin{frame}{Two Ways to Run the Systems at Different Rates}
-    \begin{itemize}
-        \item \textbf{Pipelined, on two engines}
-        \begin{itemize}
-            \item One engine runs System 2 on the next observation while the other runs System 1 on the previous one.
-            \item The delay is still System 2 + System 1, but each engine has a whole replan period.
-            \item Works with the existing models. Helps only when $s$ is small (GR00T at 10 Hz).
-        \end{itemize}
-        \vspace{0.5em}
-        \item \textbf{Dual-rate} (what-if)
-        \begin{itemize}
-            \item System 2 runs once per second and its output is stored. System 1 runs at every replan and uses the stored output. Only System 1 counts in the budget.
-            \item \textbf{No released model works like this}: System 1 would plan from an observation up to one second old.
-            \item GR00T's ``10 Hz / 120 Hz'' are the measured VLM rate and the action output rate. Its code always runs both systems together.
-            \item Needs a model trained for it (e.g.\ Helix).
-        \end{itemize}
-    \end{itemize}
-\end{frame}
-
-\begin{frame}{A Clock for Each System}
-    \begin{itemize}
-        \item A higher clock speeds up computation, not DRAM transfers.
-        \item Above about 1 GHz neither system gets faster on these NPUs.
-        \item Meeting a deadline with a higher clock costs a lot of power.
-    \end{itemize}
-    \begin{figure}
-        \centering
-        \includegraphics[width=\textwidth,height=0.52\textheight,keepaspectratio]{p2/realtime_clock.pdf}
-    \end{figure}
 \end{frame}
 
 % =================================================
-\section{Design-Space Exploration}
+\section{Real-Time Limits}
 % =================================================
-\begin{frame}{Search Space and Cost}
+\begin{frame}{How a Chunk Is Executed (RTC)}
     \begin{itemize}
-        \item \textbf{Knobs}: array size, scratchpad, DRAM bandwidth, precision (fp32 / bf16 / int8), clock, tiling.
-        \item \textbf{Cost}: area (PEs, SRAM, DRAM interface) and power (MACs, SRAM and DRAM bytes, scaled with $V^2$).
-        \item \textbf{Constraint}: System 2 + System 1 within the budget.
-        \item \textbf{Designs}: one NPU, two pipelined engines, or dual-rate (what-if: System 2 at 1 Hz).
+        \item Real-Time Chunking: every $s$ steps a new inference starts. Its chunk arrives $d$ steps later.
+    \end{itemize}
+    \begin{center}
+    \resizebox{!}{0.42\textheight}{\input{../report/sections/fig_rtc_timing}}
+    \end{center}
+    \begin{itemize}
+        \item The first $d$ actions of the new chunk are fixed to what the robot already executed.
+        \item The inference must end before the next one starts, and before the chunk of $H$ actions runs out:
+        \[ T \le \min(s,\, H - s)\,\Delta t \]
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Limit of Each Model}
+    \begin{center}
+    \small
+    \begin{tabular}{l l r r r}
+        \toprule
+        Model & New inference every & Time limit & Trained $k$ & Time needed / limit \\
+        \midrule
+        SmolVLA & 15 actions at 30 Hz & 500 ms & 1 & 0.5 \\
+        GR00T N1.7 & 8 actions at 30 Hz & 267 ms & 1 & 1.0 \\
+        $\pi_{0.5}$ & 25 actions at 50 Hz & 500 ms & 1 & 1.7 \\
+        RoboDual & 1 action at 15 Hz & 67 ms & 8 & 3.9 \\
+        TIC-VLA & 1 action at 10 Hz & 100 ms & 20 & 4.4 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \vspace{0.3em}
+    \begin{itemize}
+        \item Last column: the edge NPU of part 1 in int8, with the best tiling. Above 1 it is too slow.
+        \item GR00T is also searched at 100~ms, the pace NVIDIA advises.
+        \item Trained $k$: how many times System 1 runs for each run of System 2.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Running System 2 Less Often}
+    \begin{itemize}
+        \item System 2 runs once and its output is kept. System 1 runs $k$ times on it, each time with new inputs of its own (the robot state, sometimes the current image).
+    \end{itemize}
+    \vspace{0.6em}
+    \begin{center}
+    \begin{tikzpicture}[x=1.1cm, y=1cm, font=\small]
+        \foreach \i in {0,...,7} {
+            \draw[fill=sysi!70, draw=sysi!80!black] (\i*1.25, 0) rectangle ++(0.5, 0.5);
+        }
+        \draw[fill=sysii!70, draw=sysii!80!black] (0, 1) rectangle ++(9.5, 0.5);
+        \node[anchor=east] at (-0.1, 1.25) {System 2};
+        \node[anchor=east] at (-0.1, 0.25) {System 1};
+        \foreach \i in {0,...,7} { \draw[-{Stealth}, gray] (\i*1.25+0.25, 0.95) -- (\i*1.25+0.25, 0.55); }
+        \draw[decorate, decoration={brace, mirror, amplitude=4pt}] (0, -0.15) -- (9.5, -0.15)
+            node[midway, below=5pt] {$k = 8$ periods: System 2 has all of them to compute its next output};
+    \end{tikzpicture}
+    \end{center}
+    \vspace{0.3em}
+    \begin{itemize}
+        \item Only System 1 has to meet the limit of each period.
+        \item With $k = 1$ both systems run at every inference and share one period.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Which Models Are Trained for It}
+    \begin{itemize}
+        \item Reusing System 2 is safe only if System 1 has fresh inputs and was trained with an old System-2 output.
+    \end{itemize}
+    \vspace{0.5em}
+    \small
+    \begin{tabularx}{\textwidth}{l l >{\raggedright\arraybackslash}X}
+        \toprule
+        Group & Models & What System 1 sees \\
+        \midrule
+        Trained & RoboDual, TIC-VLA & Current image and state; trained with delays \\
+        What-if, state fresh & SmolVLA, GR00T N1.7 & State directly; images only through System 2 \\
+        What-if, state stale & $\pi_{0.5}$ & State is inside System 2's input, so it would be old too \\
+        \bottomrule
+    \end{tabularx}
+    \vspace{0.5em}
+    \begin{itemize}
+        \item For the what-if models the results show what the hardware would gain, not what the released models do.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{How Old Is the System-2 Output?}
+    \begin{itemize}
+        \item System 2 runs in the background: it computes the next output while System 1 uses the current one.
+    \end{itemize}
+    \begin{center}
+    \resizebox{0.9\textwidth}{!}{\input{../report/sections/fig_reuse_timing}}
+    \end{center}
+    \begin{itemize}
+        \item RoboDual at $k = 8$: images up to 1.0~s old. SmolVLA would reach 1.5~s already at $k = 2$.
+        \item Helix, HiRT, TIC-VLA and DuoCore-FS run it this way and train System 1 for these delays.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{One NPU or One per System}
+    \begin{center}
+    \resizebox{0.9\textwidth}{!}{%
+    \begin{tikzpicture}[x=1.0cm, y=1cm, font=\small]
+        % one NPU
+        \node[anchor=west, font=\small\bfseries] at (-1.4, 4.1) {One NPU, System 1 first};
+        \foreach \i in {0,...,3} {
+            \draw[fill=sysi!70, draw=sysi!80!black] (\i*2.5, 3) rectangle ++(0.9, 0.5);
+            \draw[fill=sysii!70, draw=sysii!80!black] (\i*2.5+0.9, 3) rectangle ++(1.6, 0.5);
+            \draw[gray] (\i*2.5, 2.9) -- (\i*2.5, 3.6);
+        }
+        \draw[gray] (10, 2.9) -- (10, 3.6);
+        \node[anchor=east] at (-0.1, 3.25) {NPU};
+        \node[below] at (1.25, 2.9) {$P$};
+        \node[anchor=west] at (10.4, 3.25) {$T_{S1} + \dfrac{T_{S2}}{k} \le P$};
+        % two NPUs
+        \node[anchor=west, font=\small\bfseries] at (-1.4, 1.75) {Two NPUs, one per system};
+        \foreach \i in {0,...,3} {
+            \draw[fill=sysi!70, draw=sysi!80!black] (\i*2.5, 0) rectangle ++(1.6, 0.5);
+            \draw[gray] (\i*2.5, -0.1) -- (\i*2.5, 0.6);
+        }
+        \draw[gray] (10, -0.1) -- (10, 0.6);
+        \draw[fill=sysii!70, draw=sysii!80!black] (0, 0.8) rectangle ++(9.6, 0.5);
+        \node[anchor=east] at (-0.1, 1.05) {NPU 2};
+        \node[anchor=east] at (-0.1, 0.25) {NPU 1};
+        \node[anchor=west] at (10.4, 0.65) {$T_{S1} \le P, \quad T_{S2} \le k\,P$};
+        % legend
+        \node[fill=sysi!70, minimum width=0.4cm, minimum height=0.3cm] at (2.5, -0.8) {};
+        \node[anchor=west] at (2.75, -0.8) {System 1};
+        \node[fill=sysii!70, minimum width=0.4cm, minimum height=0.3cm] at (5.5, -0.8) {};
+        \node[anchor=west] at (5.75, -0.8) {System 2};
+    \end{tikzpicture}}
+    \end{center}
+    \begin{itemize}
+        \item $P$: one period, equal to the time limit in all our cases. $T_{S1}$, $T_{S2}$: the time of one run of each system.
+        \item Two NPUs exchange little data: at most 18~MB per run of System 2.
+    \end{itemize}
+\end{frame}
+
+% =================================================
+\section{The Smallest NPU}
+% =================================================
+\begin{frame}{What We Sweep}
+    \begin{center}
+    \footnotesize
+    \begin{tabular}{ll}
+        \toprule
+        Knob & Values \\
+        \midrule
+        Array & $32\times32$ to $512\times512$ (5 sizes) \\
+        Scratchpad & 32 to 256~KB per lane (4 sizes) \\
+        DRAM bandwidth & 12.8 to 409.6~GB/s, 1 to 32 LPDDR5-6400 channels (6) \\
+        Clock & 0.5 to 1.5~GHz (4) \\
+        Number format & fp32, bf16, int8 (3) \\
+        Tiling rule & PyTorchSim's, or the fewest DRAM bytes (2) \\
+        $k$ & 1, 2, 4, 8, 16, 24, 32 and the trained one \\
+        Layout & one NPU, or one per system \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \small
+    \begin{itemize}
+        \item 2,880 NPUs for each system, all timed with the cost model.
+        \item We keep the \textbf{smallest area} that meets the limit: PEs, vector lanes, SRAM and DRAM interface.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Which Knob Helps Which System}
+    \begin{figure}
+        \centering
+        \includegraphics[width=\textwidth,height=0.46\textheight,keepaspectratio]{p2/dse_knobs_main.pdf}
+    \end{figure}
+    \begin{itemize}
+        \item One change at a time from a $128\times128$ NPU in bf16. Bars: median of the five models. Lines: smallest to largest.
+        \item \textbf{System 1} gains almost only from bandwidth. \textbf{System 2} also uses a larger array and scratchpad.
+        \item int8 halves the bytes and helps about as much as twice the bandwidth.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Reuse Makes the NPU Smaller}
+    \begin{itemize}
+        \item Smallest area of one NPU, int8 (mm$^2$):
+    \end{itemize}
+    \begin{center}
+    \small
+    \begin{tabular}{l r r r}
+        \toprule
+        & $k = 1$ & $k = 2$ & $k = 8$ \\
+        \midrule
+        SmolVLA (500 ms) & 2.6 & 1.5 & 1.5 \\
+        GR00T N1.7 (267 ms) & 4.4 & 4.4 & 3.3 \\
+        GR00T N1.7 (100 ms) & 14.6 & 9.8 & 6.8 \\
+        $\pi_{0.5}$ (500 ms) & 7.4 & 4.4 & 2.1 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item System 2 no longer has to finish inside one period, so a slower NPU is enough.
+        \item SmolVLA stops at 1.5~mm$^2$, the smallest NPU we try.
+        \item These models are not trained for $k > 1$: this is what the hardware would gain.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Two Models Trained for Reuse}
+    \begin{figure}
+        \centering
+        \includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{p2/dse_k_main.pdf}
+    \end{figure}
+    \begin{itemize}
+        \item RoboDual at $k = 8$: 16.1~mm$^2$ with two NPUs, 23.6 with one.
+        \item TIC-VLA at $k = 20$: 23.6~mm$^2$ with one NPU, 24.5 with two.
+        \item Both need 205~GB/s of DRAM, to read the weights again for each written token.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{One NPU or Two?}
+    \begin{itemize}
+        \item For SmolVLA, GR00T and $\pi_{0.5}$ \textbf{one NPU is smaller} at every $k$.
+        \begin{itemize}
+            \item A second NPU adds its own array, scratchpad and DRAM interface.
+        \end{itemize}
         \vspace{0.6em}
-        \item 2880 design points per model and system, all from the cost model (no simulator in the loop). It takes seconds: the cost of each kernel is computed once, then bandwidth and clock are applied with formulas.
-    \end{itemize}
-\end{frame}
-
-\begin{frame}{Which Knob Helps Which Phase}
-    \begin{columns}[c]
-        \begin{column}{0.3\textwidth}
-            \begin{itemize}
-                \item \textbf{Action expert}: only more bandwidth and fewer bytes (int8) help.
-                \item \textbf{Vision, VLM}: a larger array, more scratchpad and a better tiling also help.
-                \item \textbf{Clock}: small gain, more energy.
-            \end{itemize}
-        \end{column}
-        \begin{column}{0.7\textwidth}
-            \begin{figure}
-                \centering
-                \includegraphics[width=\textwidth,height=0.8\textheight,keepaspectratio]{p2/dse_knobs.pdf}
-            \end{figure}
-        \end{column}
-    \end{columns}
-\end{frame}
-
-\begin{frame}{Execution Time as a Knob}
-    \begin{itemize}
-        \item Each line: for every latency, the smallest one-NPU area that reaches it (one line per precision). Stars: the chosen designs.
-        \item $\pi_{0.7}$ with the full context: no design of the grid reaches 240 ms.
-    \end{itemize}
-    \begin{figure}
-        \centering
-        \includegraphics[width=\textwidth,height=0.55\textheight,keepaspectratio]{p2/dse_pareto.pdf}
-    \end{figure}
-\end{frame}
-
-\begin{frame}{Least-Area Designs}
-    \begin{itemize}
-        \item Each bar: the smallest design of that type that meets the budget (label: its power).
-        \item Systems run one after the other: \textbf{one NPU is the cheapest}.
-        \item Two engines are cheaper only as a pipeline with a small $s$ (GR00T at 10 Hz).
-        \item Right half, ``S2 at 1 Hz'': the dual-rate what-if. Less area, but needs retrained models.
-    \end{itemize}
-    \begin{figure}
-        \centering
-        \includegraphics[width=\textwidth,height=0.49\textheight,keepaspectratio]{p2/dse_designs.pdf}
-    \end{figure}
-\end{frame}
-
-\begin{frame}{What Limits the Chosen Designs}
-    \begin{itemize}
-        \item The designs are the stars of ``Execution Time as a Knob'' (cheapest one NPU, int8, min-traffic tiling). Share of the time of each system:
-    \end{itemize}
-    \begin{center}
-    \small
-    \begin{tabular}{l c c c c}
-        \toprule
-        & \multicolumn{2}{c}{System 2} & \multicolumn{2}{c}{System 1} \\
-        \cmidrule(lr){2-3}\cmidrule(lr){4-5}
-        & array & DRAM & array & moving weights \\
-        \midrule
-        SmolVLA (500 ms) & 57\% & 25\% & 8\% & 82\% \\
-        GR00T (267 ms) & 74\% & 10\% & 29\% & 64\% \\
-        $\pi_{0.7}$ minimal (240 ms) & 62\% & 10\% & 17\% & 56\% \\
-        \bottomrule
-    \end{tabular}
-    \end{center}
-    \begin{itemize}
-        \item \textbf{System 2}: its time depends on its FLOPs; the array is the limit.
-        \item \textbf{System 1}: its time depends on steps $\times$ expert weight bytes. ``Moving weights'' = DRAM time + time the array waits for the next weights.
-    \end{itemize}
-\end{frame}
-
-\begin{frame}{Similar or Ad-Hoc Architectures?}
-    \begin{itemize}
-        \item \textbf{System 1 engine: same structure for every model}
+        \item Two NPUs are smaller only at some $k$ of RoboDual and TIC-VLA, when sharing would force one NPU to be much faster.
         \begin{itemize}
-            \item small array, 1--4 MB of scratchpad, bandwidth sized by the expert's weight bytes;
-            \item about 90\% of its energy is DRAM traffic.
+            \item RoboDual, $k = 8$: a $128\times128$ NPU is fast enough for System 2, but with System 1 added it misses the limit by 0.6\%. The next size takes 23.6~mm$^2$.
+            \item A separate $32\times32$ NPU for System 1 costs only 1.5~mm$^2$.
+        \end{itemize}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Checking the Cost Model}
+    \begin{itemize}
+        \item 80 PyTorchSim runs of single layers, not used in the fit: half are within 8\%, 72 within 20\%.
+        \item \textbf{SmolVLA's chosen NPU}, simulated: 558~ms instead of the 499 predicted, so it misses its 500~ms limit.
+        \begin{itemize}
+            \item With all times 10\% longer, 51 of 71 designs stay the same, 19 grow and 1 is lost. Read each area as a minimum.
         \end{itemize}
         \vspace{0.4em}
-        \item \textbf{System 2 engine: depends on the model}
+        \item \textbf{RoboDual's decode}: the cost model is 25\% too fast.
         \begin{itemize}
-            \item from $32\times32$ (SmolVLA) to $256\times256$ ($\pi_{0.7}$);
-            \item array and scratchpad grow with the number of tokens.
+            \item PyTorch's weight order makes PyTorchSim read small pieces far apart, at 62\% of the DRAM bandwidth.
+            \item The cost model assumes that the weights are stored in the order the NPU reads them.
         \end{itemize}
-        \item \textbf{On one NPU}: System 2 decides the array and the scratchpad; the bandwidth serves both.
-        \item \textbf{Mapping, precision}: every chosen design uses the min-traffic tiling; int8 halves area and power (accuracy not evaluated).
-        \item \textbf{Clock per system}: at most 15\% less power.
     \end{itemize}
 \end{frame}
 
-\begin{frame}{Checking the Cost Model on PyTorchSim}
+\begin{frame}{Conclusions and Limits}
+    \begin{enumerate}
+        \item The two systems need different things: System 1 bandwidth and fewer weight bytes, System 2 also a larger array.
+        \item Running System 2 less often makes the NPU smaller, but only models trained for it can do it safely.
+        \item One NPU for both systems is usually smaller than two.
+        \item Writing text one token at a time sets the cost of the two trained models.
+    \end{enumerate}
+    \vspace{0.5em}
+    \textbf{Limits}
     \begin{itemize}
-        \item Layers of GR00T and $\pi_{0.7}$ on 8 NPUs ($32\times32$ to $256\times256$), fp16 MLPs, and the chosen int8 designs run in fp32 with the same elements per cycle.
-        \item Most runs are within 20\%. The model is a little optimistic on the SmolVLA and $\pi_{0.7}$ designs (8--11\%): sized with a 10\% margin, 7 of 20 designs grow by one step; no conclusion changes.
-    \end{itemize}
-    \begin{figure}
-        \centering
-        \includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{p2/cost_model_crossval.pdf}
-    \end{figure}
-\end{frame}
-
-% =================================================
-\section{Takeaways}
-% =================================================
-\begin{frame}{Takeaways and Next Steps}
-    \begin{itemize}
-        \item \textbf{The tools agree} once they use the same mapping. Double buffering gives better results for every dataflow.
-        \item \textbf{The two systems need different things}: System 1 needs bandwidth and fewer weight bytes; System 2 needs an array sized by its FLOPs.
-        \item \textbf{The budget applies to the whole inference}: one NPU for both systems is the cheapest design.
-        \item \textbf{Different rates} need either a pipeline (small gain) or models trained for it (up to $2.4\times$ less area).
-        \vspace{0.8em}
-        \item \textbf{Next}
-        \begin{itemize}
-            \item Encode the images in parallel (several arrays); reuse the features of past frames.
-            \item Compute cross-attention K/V once per chunk; an array shaped for System 1.
-            \item Compare the GEMM shapes and the chosen tiles across models.
-            \item Accuracy in int8; a compiler model beyond PyTorchSim's.
-        \end{itemize}
+        \item int8 is free here: no conversions between formats and no accuracy check. Part 3a adds the conversions.
+        \item Every kernel reads from DRAM and writes to DRAM. Part 3b models the memory hierarchy.
+        \item Area and power come from literature constants for a 7~nm chip.
     \end{itemize}
 \end{frame}
 
@@ -454,267 +450,231 @@
 
 \appendix
 % =================================================
-\section{Notes}
+\section{Notes: Method}
 % =================================================
-% Answers to the questions raised while reviewing part 2, kept as a record of the project.
-
-\begin{frame}{Note: the Cost Model in Formulas}
+\begin{frame}{The Cost Model in Formulas}
     \small
-    Per kernel, in cycles ($b$ = bytes per element, $f$ = clock, BW = DRAM bandwidth, $L$ = fixed cost of every kernel: start, DMA set-up, wait for the previous kernel):
+    Per kernel, in cycles ($b$ = bytes per element, $f$ = clock, BW = DRAM bandwidth, $L$ = fixed start-up cost):
     \[
         t = \max\!\left(\text{compute},\ \frac{\text{bytes}}{\eta\,\text{BW}/f}\right) + L
     \]
     \begin{itemize}
-        \item \textbf{GEMM}, tile $(T_M, T_N, T_K)$, $F = \lceil K/R\rceil\lceil N/C\rceil$ folds, $m$ rows per $M$ tile:
+        \item \textbf{GEMM}, tile $(T_M, T_N, T_K)$, $F = \lceil K/R\rceil\lceil N/C\rceil$ folds, $m$ tokens per tile:
         \[
             \text{compute} = \lceil M/T_M\rceil\,\big[(F-1)\max(m,R) + 2R + C + m - 2\big]
         \]
         \[
             \text{bytes} = b\,\big(KN\lceil M/T_M\rceil + MK\lceil N/T_N\rceil + MN\big)
         \]
-        \item \textbf{Attention}: PyTorchSim's flash schedule. Per (query tile, key tile) pair: two small matmuls $+\ c_{sm}$ vector cycles, overlapped by a fraction $o$.
+        \item \textbf{Attention} follows PyTorchSim's flash schedule: small matmuls plus $c_{sm}$ vector cycles per pair of tiles, overlapped by a fraction $o$.
         \item \textbf{Vector}: compute $= c_{vec} \cdot \text{elements} / \text{lanes}$; bytes = bytes read + written.
-        \item Stage = sum of its kernels. Fitted: $\eta = 0.80$ ($0.66$ vector), $L = 2312$, $c_{vec} = 0.88$, $c_{sm} = 398$, $o = 0.65$.
+        \item Fitted: $\eta = 0.80$ ($0.66$ for vector kernels), $L = 2312$, $c_{vec} = 0.88$, $c_{sm} = 398$, $o = 0.65$.
     \end{itemize}
 \end{frame}
 
-\begin{frame}{Note: Folds and Double Buffering}
+\begin{frame}{Weight-, Output- or Input-Stationary?}
     \small
     \begin{itemize}
-        \item WS array $R\times C$, GEMM $M\times N\times K$: $F = \lceil K/R\rceil\lceil N/C\rceil$ folds. One fold = load $R$ weight rows, stream $M$ tokens, fill and drain ($R + C - 2$).
+        \item The dataflow chooses what stays in the array: weights (WS), outputs (OS) or inputs (IS). The third dimension is streamed.
+        \item Array cycles divided by the ideal $MNK/(RC)$, $64\times64$ array:
     \end{itemize}
     \begin{center}
-    \begin{tabular}{l l}
+    \begin{tabular}{l c c c c c c}
         \toprule
-        Model of the array & Cycles of one GEMM \\
+        & \multicolumn{3}{c}{no double buffering} & \multicolumn{3}{c}{double buffering} \\
+        \cmidrule(lr){2-4}\cmidrule(lr){5-7}
+        GEMM & WS & OS & IS & WS & OS & IS \\
         \midrule
-        SCALE-Sim (serial) & $F\,(2R + C + M - 2)$ \\
-        Double-buffered, real array & $(F-1)\max(M,R) + 2R + C + M - 2$ \\
-        PyTorchSim (weights loaded for free) & $(F-1)\,M + 2R + C + M - 2$ \\
+        Vision ($M = 1024$ tokens) & 1.19 & 1.25 & 1.25 & 1.00 & 1.00 & 1.00 \\
+        VLM MLP ($M = 64$) & 3.97 & 1.20 & 1.07 & 1.00 & 1.00 & 1.00 \\
+        Expert MLP up ($M = 50$) & 5.12 & 1.62 & 1.49 & 1.38 & 1.29 & 1.38 \\
         \bottomrule
     \end{tabular}
     \end{center}
     \begin{itemize}
-        \item Double-buffered: the next weights are loaded while the current fold streams. Loading takes $R$ cycles, streaming $M$: a new fold starts every $\max(M,R)$ cycles.
-        \item Example, expert MLP up ($50\times2048\times720$, $64\times64$): $F = 12 \times 32 = 384$; ideal 18\,000 cycles.
-        \begin{itemize}
-            \item serial: $384 \times 240 = 92\,160$; real double-buffered: $383\times64 + 240 = 24\,752$; PyTorchSim: $383\times50 + 240 = 19\,390$.
-        \end{itemize}
-        \item PyTorchSim's free loading is optimistic by up to $R/M$ when $M < R$. It changes nothing in part 1 (the expert waits for DRAM there), but would make int8, high-bandwidth designs look up to $1.26\times$ too fast.
+        \item Time of a whole system, five models on three NPUs, against WS with double buffering: at most 1.1\% longer for OS and IS with double buffering; without it, up to 28\% (WS), 57\% (OS) and 12\% (IS).
+        \item We keep WS with double buffering, which PyTorchSim implements.
+        \item SCALE-Sim leaves out $R$ cycles per fold for OS. The table includes them.
     \end{itemize}
 \end{frame}
 
-\begin{frame}{Note: Dataflows, Double-Buffered}
+\begin{frame}{How the Tiling Is Chosen}
+    \begin{itemize}
+        \item A tile $(T_M, T_N, T_K)$ is allowed if its inputs, weights and outputs, double-buffered, fit half of the scratchpad.
+        \item \textbf{PyTorchSim's rule}: the tile that fills the most scratchpad. It ignores the traffic.
+        \item \textbf{Our rule}: try every allowed tile and keep the one with the fewest DRAM bytes. Every chosen design uses it.
+        \vspace{0.6em}
+        \item Example: for the vision MLP (1,024 tokens, 4~MB, fp32), PyTorchSim's rule takes 128 tokens at a time, so all the weights are read 8 times.
+        \item Both rules depend only on the GEMM, the array, the scratchpad and the format, never on the tool.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{RoboDual, TIC-VLA and $\pi_{0.5}$ in Detail}
     \small
+    \begin{itemize}
+        \item \textbf{RoboDual}: System 2 is OpenVLA-7B, 6.6~GB of int8 weights. It writes one action (8 tokens, 7 decode steps), as on the paper's robot.
+        \begin{itemize}
+            \item The released CALVIN evaluation writes 8 actions (63 decode steps). Reading the weights alone would take 1.0~s at 410~GB/s, and $k = 8$ leaves 0.53~s.
+            \item The code waits for System 2 at the first of every 8 runs, so its images are at most 7 periods old.
+        \end{itemize}
+        \item \textbf{TIC-VLA}: a navigation model with InternVL3-1B, which writes a short reasoning text.
+        \begin{itemize}
+            \item Its code runs the language model a second time only to recover keys and values it already had. Without this pass, and with 130 tokens instead of 200, the area at $k = 20$ falls from 23.6 to 14.6~mm$^2$.
+            \item $k = 20$ is the pace in simulation. On the real robot one run of System 2 took 34 to 48 periods.
+        \end{itemize}
+        \item \textbf{$\pi_{0.5}$}: the robot state is text inside the prompt, so System 1 sees only the state that System 2 saw.
+        \begin{itemize}
+            \item SR-VLA: with inputs 5 control steps old, $\pi_{0.5}$ succeeded in 45\% of the tasks instead of 98\%.
+        \end{itemize}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Where the Time Limits Come From}
+    \footnotesize
     \begin{center}
-    \begin{tabular}{l l l l}
+    \begin{tabular}{l r r r r l}
         \toprule
-        & In the array & Streamed & Folds \\
+        Model & $\Delta t$ & $H$ & $s$ & limit & source \\
         \midrule
-        WS & weights ($K$ rows, $N$ columns) & $M$ tokens & $\lceil K/R\rceil\lceil N/C\rceil$ \\
-        OS & outputs ($M$ rows, $N$ columns) & $K$ operand pairs & $\lceil M/R\rceil\lceil N/C\rceil$ \\
-        IS & inputs ($K$ rows, $M$ columns) & $N$ weight columns & $\lceil K/R\rceil\lceil M/C\rceil$ \\
+        SmolVLA & 33 ms & 50 & 15 & 500 ms & paper: new chunk when 35 actions remain \\
+        GR00T N1.7 & 33 ms & 40 & 8 & 267 ms & NVIDIA's documentation (100~ms: advised 10~Hz) \\
+        $\pi_{0.5}$ & 20 ms & 50 & 25 & 500 ms & RTC paper, 5 denoising steps \\
+        RoboDual & 67 ms & & & 67 ms & paper: 15~Hz on the real robot \\
+        TIC-VLA & 100 ms & & & 100 ms & paper: policy at 10~Hz \\
         \bottomrule
     \end{tabular}
     \end{center}
     \begin{itemize}
-        \item Serial cycles per fold (SCALE-Sim): WS $2R+C+M-2$, OS $K+R+C-2$, IS $2R+C+N-2$.
-        \item \textbf{OS and IS can also be double-buffered}. OS: each PE keeps a second accumulator, so the finished outputs are shifted out while the next fold accumulates. IS: a second input register, as WS keeps a second weight.
-        \[
-            \text{OS d.b.} = (F-1)\max(K,R) + K + R + C - 2 \qquad
-            \text{IS d.b.} = (F-1)\max(N,R) + 2R + C + N - 2
-        \]
-        \item Table values = cycles / ideal $MNK/(RC)$; 1.00 = the array is never idle.
-        \item OS d.b.\ beats WS d.b.\ on the expert because it streams $K$ (720 or 2048), not $M = 50$: it never waits for a load.
+        \item $d \le s$: one inference ends before the next starts. $d \le H - s$: the new chunk arrives before the current one runs out.
+        \item If an inference is longer than $s\,\Delta t$, the robot replans less often but keeps moving. Above $H/2$ steps it stops.
+        \item SmolVLA's own asynchronous inference only needs $d \le H - s$ (1.17~s), so our 500~ms is stricter.
+        \item Assumptions on one NPU: System 1 can interrupt System 2 between two kernels, the wait for the running kernel is not counted, and the clock can change at every switch.
     \end{itemize}
 \end{frame}
 
-\begin{frame}{Note: How the Tiling Is Chosen}
+\begin{frame}{Why Not a Pipeline}
+    \begin{itemize}
+        \item Pipeline: NPU 2 starts System 2 on the next observation while NPU 1 runs System 1 on the previous one.
+        \item Each chunk still waits for both systems on its own observation, so the \textbf{delay does not change}.
+        \item The two systems take very different times, so one NPU waits most of the time.
+        \item It helps only when the period is shorter than the two systems together: GR00T at 100~ms and $k = 1$ would need 11.3 instead of 14.6~mm$^2$.
+        \vspace{0.6em}
+        \item Reusing System 2 removes it from the delay, but needs a model trained for it. We keep this option and drop the pipeline.
+    \end{itemize}
+\end{frame}
+
+% =================================================
+\section{Notes: Results}
+% =================================================
+\begin{frame}{Where the Time Goes in int8}
+    \begin{center}
+    \resizebox{!}{0.62\textheight}{%
+    \begin{tikzpicture}[font=\small, x=0.082cm, y=0.44cm]
+      \foreach \y/\n/\a/\v/\w/\d/\s/\t in {
+        0/{SmolVLA, System 2}/72.9/22.1/0/3.9/1.1/{180 ms},
+        -1/{System 1}/28.6/16.1/6.8/31.7/16.8/{56 ms},
+        -2.3/{GR00T, System 2}/73.7/13.6/0/10.2/2.5/{130 ms},
+        -3.3/{System 1}/39.9/6.1/20.8/29.3/3.9/{138 ms},
+        -4.6/{$\pi_{0.5}$, System 2}/81.7/11.8/0/6.0/0.5/{745 ms},
+        -5.6/{System 1}/21.1/15.5/13.7/43.4/6.3/{115 ms},
+        -6.9/{RoboDual, System 2}/33.2/2.9/38.3/24.9/0.7/{1,864 ms},
+        -7.9/{System 1}/32.0/16.9/7.3/9.4/34.4/{25 ms},
+        -9.2/{TIC-VLA, System 2}/25.1/16.8/29.7/23.6/4.8/{5,083 ms},
+        -10.2/{System 1}/53.0/38.9/0.1/7.5/0.5/{181 ms}} {
+        \node[anchor=east] at (-1.5,\y) {\n};
+        \fill[cblue] (0,\y-0.37) rectangle (\a,\y+0.37);
+        \fill[cblue!35] (\a,\y-0.37) rectangle (\a+\v,\y+0.37);
+        \fill[corange!50] (\a+\v,\y-0.37) rectangle (\a+\v+\w,\y+0.37);
+        \fill[corange] (\a+\v+\w,\y-0.37) rectangle (\a+\v+\w+\d,\y+0.37);
+        \fill[gray!55] (\a+\v+\w+\d,\y-0.37) rectangle (\a+\v+\w+\d+\s,\y+0.37);
+        \node[anchor=east] at (120,\y) {\t};}
+      \draw[gray] (0,-10.8)--(100,-10.8);
+      \foreach \x in {0,25,50,75,100} {\draw[gray] (\x,-10.8)--(\x,-10.95); \node[anchor=north, font=\footnotesize] at (\x,-10.9) {\x};}
+      \node[anchor=north] at (50,-11.7) {share of the time of one run (\%)};
+      \begin{scope}[font=\footnotesize]
+      \fill[cblue] (0,1.75) rectangle +(2.5,0.42); \node[anchor=west] at (3,1.96) {array working};
+      \fill[cblue!35] (31,1.75) rectangle +(2.5,0.42); \node[anchor=west] at (34,1.96) {only vector unit};
+      \fill[gray!55] (64,1.75) rectangle +(2.5,0.42); \node[anchor=west] at (67,1.96) {kernel start-up};
+      \fill[corange!50] (0,0.85) rectangle +(2.5,0.42); \node[anchor=west] at (3,1.06) {array waiting for its next weights};
+      \fill[corange] (64,0.85) rectangle +(2.5,0.42); \node[anchor=west] at (67,1.06) {only waiting for DRAM};
+      \node[anchor=east] at (120,1.96) {one run};
+      \end{scope}
+    \end{tikzpicture}}
+    \end{center}
     \small
     \begin{itemize}
-        \item A tile $(T_M, T_N, T_K)$ is feasible if the X, W and Y tiles, double-buffered, fit half the scratchpad. Sizes: multiples of the lane count.
-        \item DRAM bytes of a tiling: W read once per row tile, X once per column tile, Y written once:
-        \[
-            b\,\big(KN\lceil M/T_M\rceil + MK\lceil N/T_N\rceil + MN\big)
-        \]
-        \item \textbf{Heuristic} (PyTorchSim's): the feasible tile that uses the most scratchpad. It ignores the traffic.
-        \item \textbf{Min-traffic} (ours): try every feasible tile, keep the one with the fewest DRAM bytes.
-        \item Both depend only on the GEMM shape, the array, the scratchpad and the precision, never on the tool.
-        \item Every design chosen by the DSE uses min-traffic.
-        \vspace{0.4em}
-        \item \textbf{Example of the heuristic going wrong}: $\pi_{0.7}$ VLM, fp32, 4 MB. For $M = 833$ (padded to $14\times64$) it fills the scratchpad with wide $N$ and $K$ tiles and keeps $T_M = 64$: the weights are read 14 times. For $M = 1606$ it picks $T_M = 832$: read twice. So the minimal context's prefix (5.0 s) is slower than the full one (3.4 s).
+        \item $64\times64$ array, 4~MB, 51.2~GB/s, 1~GHz, our tiling rule. With int8 the array, no longer the DRAM, limits System 2 of the first three models.
     \end{itemize}
 \end{frame}
 
-\begin{frame}{Note: Why These Bandwidths}
-    \begin{itemize}
-        \item Grid: 12.8, 25.6, 51.2, \ldots, 409.6 GB/s $= 12.8 \times 2^k$.
-        \item 12.8 GB/s is one LPDDR5-6400 x16 channel: 6400 MT/s $\times$ 2 bytes.
-        \item So the grid is 1, 2, 4, \ldots, 32 channels: powers of 2 in the number of channels.
-        \item Same unit as the part 1 configurations (LPDDR5 x1 to x16 in Ramulator).
-        \item The area model charges the DRAM interface per 12.8 GB/s (per channel).
-    \end{itemize}
-\end{frame}
-
-\begin{frame}{Note: the Latency Budget}
+\begin{frame}{The Smallest NPUs at the Trained $k$}
     \footnotesize
-    \begin{itemize}
-        \item $\delta$ = time of one inference, from the observation to the new chunk; $d = \lceil\delta/\Delta t\rceil$ in control steps. RTC fixes the $d$ actions executed meanwhile in the new chunk.
-        \item Three conditions:
-        \begin{itemize}
-            \item $d \le s$: one inference ends before the next starts (replan every $s$ actions);
-            \item $d \le H - s$: the new chunk arrives before the current one runs out;
-            \item $d \le d_{\max}$: $\pi_{0.7}$ was trained only with delays up to 12 steps.
-        \end{itemize}
-        \item The budget is at most $H/2 \cdot \Delta t$. If $\delta > s\Delta t$ the robot replans less often but keeps moving; above $H/2$ or $d_{\max}$ it stops.
-    \end{itemize}
     \begin{center}
-    \begin{tabular}{l c c c c c}
+    \begin{tabular}{l r l l l r r}
         \toprule
-        & $\Delta t$ & $H$ & $s$ & $d_{\max}$ & budget \\
+        Model and limit & $k$ & Array & Scratchpad & DRAM & Area & Power \\
+        & & & (MB) & (GB/s) & (mm$^2$) & (W) \\
         \midrule
-        SmolVLA & 33 ms & 50 & 15 & -- & 500 ms \\
-        GR00T N1.7 & 33 ms & 40 & 8 (3) & -- & 267 ms (100 ms) \\
-        $\pi_{0.7}$ & 20 ms & 50 & 15 & 12 & 240 ms \\
+        SmolVLA, 500 ms & 1 & $64\times64$ & 2 & 12.8 & 2.6 & 0.4 \\
+        GR00T N1.7, 267 ms & 1 & $64\times64$ & 2 & 51.2 & 4.4 & 1.2 \\
+        GR00T N1.7, 100 ms & 1 & $128\times128$ & 4 & 204.8 & 14.6 & 3.2 \\
+        $\pi_{0.5}$, 500 ms & 1 & $128\times128$ & 4 & 51.2 & 7.4 & 1.3 \\
+        RoboDual, 67 ms & 8 & $128\times128$ + $32\times32$ & 4 + 1 & 204.8 + 12.8 & 16.1 & 4.6 \\
+        TIC-VLA, 100 ms & 20 & $256\times256$ & 8 & 204.8 & 23.6 & 4.6 \\
         \bottomrule
     \end{tabular}
     \end{center}
-    The budget applies to System 2 + System 1, because both run at each inference.
+    \begin{itemize}
+        \item All in int8 with our tiling rule. RoboDual uses two NPUs, the first for System 2.
+        \item With bf16 instead of int8, the area grows by 1.3 to $2.5\times$ and the power by 2.0 to $3.2\times$.
+        \item Area (mm$^2$): $0.00012$ per int8 PE, $0.01$ per vector lane, $0.45$ per MB of SRAM, $0.6$ per 12.8~GB/s of DRAM. The clock does not change it.
+    \end{itemize}
 \end{frame}
 
-\begin{frame}{Note: SmolVLA's Asynchronous Inference vs RTC}
-    \footnotesize
+\begin{frame}{Smallest Area for Every $k$}
+    \small
     \begin{center}
-    \begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+    \begin{tabular}{l r r r r r r r}
         \toprule
-        & SmolVLA (paper, §3.3) & RTC (our model) \\
+        Model and limit & $k = 1$ & 2 & 4 & 8 & 16 & 24 & 32 \\
         \midrule
-        When to start & when fewer than $g\,n$ actions remain ($g = 0.7$, $n = 50$: after 15); observations too similar to the previous one are skipped & every $s$ actions \\
-        Joining chunks & averages the actions of the overlapping steps; the new chunk does not know what was executed meanwhile & the $d$ executed actions are fixed in the new chunk \\
-        Where it runs & possibly a remote server (network in the latency) & NPU on the robot \\
-        Condition & queue never empty: $d \le H - s$ (1.17 s) & also $d \le s$: 500 ms \\
-        Extra cost & none & none ($\pi_{0.7}$, GR00T); test-time RTC adds a backward pass \\
+        SmolVLA, 500 ms & 2.6 & 1.5 & 1.5 & 1.5 & 1.5 & 1.5 & 1.5 \\
+        GR00T N1.7, 267 ms & 4.4 & 4.4 & 4.4 & 3.3 & 3.2 & 3.2 & 3.2 \\
+        GR00T N1.7, 100 ms & 14.6 & 9.8 & 6.8 & 6.8 & 6.8 & 6.8 & 6.8 \\
+        $\pi_{0.5}$, 500 ms & 7.4 & 4.4 & 3.2 & 2.1 & 2.1 & 2.1 & 1.5 \\
+        RoboDual, 67 ms & -- & -- & 34.7$^*$ & 16.1$^*$ & 8.3$^*$ & 6.8 & 5.9$^*$ \\
+        TIC-VLA, 100 ms & -- & -- & -- & 43.1$^*$ & 24.5$^*$ & 19.7$^*$ & 14.6 \\
         \bottomrule
-    \end{tabularx}
+    \end{tabular}
     \end{center}
     \begin{itemize}
-        \item Our 500 ms is stricter than SmolVLA's own condition. Both stop the robot above $H/2$ (833 ms).
+        \item mm$^2$, int8. $^*$: two NPUs, the smaller choice there. --: no NPU of the grid is fast enough.
+        \item When System 1 alone sets the size of the NPU, a larger $k$ no longer helps: GR00T at 100~ms from $k = 4$.
     \end{itemize}
 \end{frame}
 
-\begin{frame}{Note: Pipelining and the Next Observation}
+% =================================================
+\section{Notes: Checks}
+% =================================================
+\begin{frame}{How Well Is the Cost Model Validated?}
     \small
     \begin{itemize}
-        \item The robot never waits for an inference: it always executes actions of the latest chunk it has. A chunk has $H$ actions, a new one is needed only after $s$, and $H - s$ are kept as reserve.
-        \item Observation $k$ is taken every $s\Delta t$, whatever the NPU is doing. Between two observations the robot executes $s$ actions of the chunk it already has, so observation $k+1$ is different from observation $k$.
-        \item GR00T, 30 Hz, $H = 40$, replan every 100 ms (3 actions), $T_{S2} = T_{S1} = 90$ ms:
+        \item \textbf{Whole SmolVLA inferences}: fitted on 2 PyTorchSim runs, checked on 5: $+4$, $-4$, $-4$, $+2$ and $-16\%$ ($32\times32$ array). Single stages are off by 9\% on average, at most 35\% (the connector, 1\% of the time).
+        \item \textbf{Single layers of the other models}, 80 runs on 8 NPUs: median error 8\%, 72 within 20\%.
         \begin{itemize}
-            \item Start-up: the robot stands still; obs$_0$ goes through System 2 then System 1 (180 ms) and gives chunk$_0$. The robot starts moving at $t = 0$. This wait happens once.
-            \item $t = 0$: obs$_1$ to engine A (System 2). The robot executes chunk$_0$.
-            \item $t = 100$ ms: obs$_2$ to engine A; engine B runs System 1 on obs$_1$'s features. The robot still executes chunk$_0$.
-            \item $t = 180$ ms: chunk$_1$ (planned from obs$_1$) is ready. Its first $d = 6$ actions are for time already passed: RTC fixes them to what chunk$_0$ executed, and the robot continues with action 7 of chunk$_1$.
-            \item $t = 200$ ms: obs$_3$ to engine A, obs$_2$ to engine B; chunk$_2$ is ready at 280 ms.
+            \item TIC-VLA: decode $+5\%$, prefill $-3\%$, vision $+13\%$. RoboDual: prefill $+2\%$, decode $-25\%$, specialist block $+42\%$ (a tiny block, where the start-up cost dominates).
         \end{itemize}
-        \item The cost: every chunk is planned from an observation $T_{S2} + T_{S1}$ old, as on one NPU. The pipeline does not shorten this delay; it only lets the next observation start before the previous chunk is finished.
+        \item \textbf{SmolVLA's chosen NPU}: 11\% too fast. In PyTorchSim, compute and DRAM transfers do not overlap fully, and at a lower clock this costs more than the model thinks.
+        \item \textbf{int8} does not run on PyTorchSim, so we run fp32 with $4\times$ the scratchpad and the bandwidth: same tiles and same elements per cycle. SCALE-Sim counts elements, so its cycles do not depend on the format.
     \end{itemize}
 \end{frame}
 
-\begin{frame}{Note: Pipelined vs Dual-Rate, an Example}
-    \small
-    GR00T, $s = 8$ at 30 Hz: one replan every 267 ms (3.75 per second).
+\begin{frame}{How Sure Are the Designs?}
     \begin{itemize}
-        \item \textbf{Today (one NPU)}: at every replan, System 2 then System 1 on the same observation. $T_{S2} + T_{S1} \le 267$ ms.
-        \item \textbf{Pipelined (two engines)}: engine A runs System 2 on observation $k+1$ while engine B runs System 1 on observation $k$.
-        \begin{itemize}
-            \item Each engine: $\le 267$ ms. Total delay still $T_{S2} + T_{S1}$, within $(H-s)\Delta t$.
-            \item Useful when the replan period is shorter than $T_{S2} + T_{S1}$: GR00T at 100 ms.
-        \end{itemize}
-        \item \textbf{Dual-rate (what-if)}: System 2 once per second instead of 3.75 times; System 1 at every replan, from the stored System 2 output.
-        \begin{itemize}
-            \item Only $T_{S1} \le 267$ ms. System 2 has a whole second.
-            \item Problem: System 1 plans from images up to 1 s old. Needs its own fresh inputs (robot state, a small vision encoder, as in Helix) and a model trained that way.
-        \end{itemize}
-    \end{itemize}
-\end{frame}
-
-\begin{frame}{Note: Are Two Engines Wasted?}
-    \small
-    \begin{itemize}
-        \item \textbf{It depends on the setting.}
-        \begin{itemize}
-            \item fp32, PyTorchSim's tiling (part 1 setting): both systems spend 66--83\% of their time on DRAM.
-            \item int8, min-traffic tiling (chosen designs): System 2 spends 57--74\% on the array; System 1 spends 45--82\% moving weights.
-        \end{itemize}
-        \item \textbf{One inference never gets faster with two engines}: System 1 needs System 2's output, so while one engine works the other waits. Splitting the bandwidth $BW$ into $x$ and $BW - x$:
-        \[
-            \frac{B_2}{x} + \frac{B_1}{BW - x} \;\ge\; \frac{B_2 + B_1}{BW}
-        \]
-        \item Two engines help only as a pipeline, when the replan period is shorter than $T_{S2} + T_{S1}$ (GR00T at 10 Hz: 11.3 instead of 14.7 mm$^2$).
-        \item What the two systems would want from separate hardware: System 2 a larger array; System 1 bandwidth, fewer weight bytes, and an array that does not wait for weights ($M < R$).
-    \end{itemize}
-\end{frame}
-
-\begin{frame}{Note: Where the DSE Numbers Come From}
-    \footnotesize
-    \begin{itemize}
-        \item \textbf{All of the DSE results come from the cost model} (\texttt{dse.py}). No simulator runs in the sweep.
-        \item Its array cycles use the closed forms, equal to the patched SCALE-Sim within one cycle. Its constants were fitted to the part 1 PyTorchSim runs.
-        \item PyTorchSim is used only to check the model (Notes on validation).
-        \item \textbf{``Execution Time as a Knob''}: every hardware point (array, scratchpad, bandwidth, precision, tiling) is evaluated at 1.5 GHz; latency = $T_{S2} + T_{S1}$. Each line = for every latency, the smallest area reached (the lower-left edge of all the points), one per precision. Stars use the clock the design chose, so a star can be to the right of the line.
-        \item \textbf{``Least-Area Designs''} and Table 5 of the report: for each model, operating point, design type and precision set, the smallest design that meets the deadlines. Table 5 lists the int8 bars: top = best of one NPU and two engines; bottom = dual-rate, one NPU (``S2 at 1 Hz'').
-        \item \textbf{Area} (mm$^2$): $N^2 \cdot A_{PE} + 0.01\,N + 0.45 \cdot \text{SRAM}_{MB} + 0.6 \cdot BW/12.8$, with $A_{PE}$ = 0.00012 (int8), 0.0005 (bf16), 0.0015 (fp32). Rough 7 nm values (Horowitz, TPUv1). The clock does not change the area.
-        \item Example, SmolVLA ($64\times64$ int8, 2 MB, 12.8 GB/s): $0.49 + 0.64 + 0.90 + 0.60 = 2.6$ mm$^2$.
-    \end{itemize}
-\end{frame}
-
-\begin{frame}{Note: How Well Is the Cost Model Validated? (1)}
-    \scriptsize
-    \begin{itemize}
-        \item \textbf{First check}: fitted on 2 PyTorchSim runs of SmolVLA (64$\times$64 at 51.2 and 204.8 GB/s), checked on 5 others. All fp32, all SmolVLA. These are the parameters the DSE uses.
-        \item \textbf{Second check} (\texttt{spot\_layers.py}, \texttt{validate\_all.py}), never used to fit them:
-        \begin{itemize}
-            \scriptsize
-            \item one layer of each part of GR00T and $\pi_{0.7}$ (vision, VLM, expert) on 8 NPUs: $32\times32$ to $256\times256$, 51.2 and 204.8 GB/s, 2--16 MB, PyTorchSim's tiles and min-traffic tiles: 58 fp32 runs, median error 8\%, 93\% within 20\%, range $-14\%$ to $+31\%$;
-            \item fp16: only the MLP blocks (PyTorchSim fails on norms and softmax in 16 bits): 9 runs, median 9\%;
-            \item 3 more SmolVLA runs replayed: 25.6 and 102 GB/s within 3\%; $32\times32$ with 4 MB 16\% too fast, like $32\times32$ with 2 MB (flash attention on 32 lanes);
-            \item \textbf{the chosen designs}: an int8 design in fp32 with 4$\times$ its scratchpad and 4$\times$ its bandwidth holds and moves the same elements per cycle, so it has the same tiles and times. GR00T: 2\%. $\pi_{0.7}$: 8\% too fast. SmolVLA: 499 ms predicted, 558 ms simulated (11\% too fast, deadline 500 ms).
-        \end{itemize}
-        \item \textbf{Refit on all runs}: the parameters change little, the error on held-out runs does not drop (median 9\%), 19 of 20 designs are the same.
-    \end{itemize}
-\end{frame}
-
-\begin{frame}{Note: How Well Is the Cost Model Validated? (2)}
-    \scriptsize
-    \begin{itemize}
-        \setlength{\itemsep}{1pt}
-        \item \textbf{Why SmolVLA's design is too fast}: its vision stage. Model / simulator: 1.00 on the part-1 NPU at 1 GHz, 0.89 on the design's hardware at 1 GHz, 0.81 at the design's 0.75 GHz. In PyTorchSim, compute and DRAM transfers do not overlap fully, so a lower clock costs more than the model thinks
-        \item \textbf{A seventh parameter} (the part of the shorter of compute and DRAM time that is not hidden, fitted 0.16) captures part of this: SmolVLA predicted from the other two models goes from 10\% to 6\% error. With it, 18 of 20 designs are the same; the two that change are pipelined two-engine designs that get dearer.
-        \item \textbf{10\% margin}: if every design must meet its deadline with all times 10\% longer, 13 of 20 int8 designs are the same and 7 move up one bandwidth or array step (SmolVLA one NPU 2.6 $\to$ 3.2 mm$^2$). None becomes infeasible; the ranking of the design types is the same.
-        \item \textbf{Simulator artifacts, not fitted}: one $\pi_{0.7}$ expert run stores the scaled, transposed keys element by element (the old 0.67); the grouped-query K/V copy of the written-out attention is slow in PyTorchSim, absent from the fused attention the DSE uses.
-        \item \textbf{Workarounds needed}: flash template rejects head dim 48 and 72; the \texttt{cat} template fails for 833 tokens (Gemma layer run with 832 or 768); a layer must return its hidden state, or its MLP is removed as dead code.
-    \end{itemize}
-\end{frame}
-
-\begin{frame}{Note: int8 and bf16 in SCALE-Sim and PyTorchSim}
-    \footnotesize
-    \begin{itemize}
-        \item \textbf{SCALE-Sim} counts words, not bytes: its array cycles are the same for every precision. Precision changes only the tiles (more elements fit in the scratchpad), which we give it.
-        \item So we ran the patched SCALE-Sim on all 94 GEMMs the chosen designs run, with their int8 and bf16 tiles, on $32\times32$ to $256\times256$: equal to our closed form within one cycle.
-        \item \textbf{PyTorchSim} has no int8 path, and bf16 fails in its compiler; fp16 works only without norms and softmax.
-        \item What precision changes in time is bytes and tiles. An int8 design is run in fp32 with 4$\times$ the scratchpad bytes and 4$\times$ the bandwidth: same elements stored, same elements per cycle, same tiles (checked for all 43 GEMM shapes), same array and DRAM time.
-        \item Not covered: the vector unit is not faster per element in fp16 in PyTorchSim, while the model halves the bytes; int8 accuracy.
-    \end{itemize}
-\end{frame}
-
-\begin{frame}{Note: Opportunities Not Yet Explored}
-    \footnotesize
-    \begin{itemize}
-        \item \textbf{Encode the images in parallel.} The images are independent until the VLM. In int8 vision is limited by the array, so several arrays, each encoding some images, divide its time. $\pi_{0.7}$ full context: 21 images take 285 ms even on a $512\times512$ int8 NPU. (One batch of images does not help: the weights are read as many times.)
-        \item \textbf{Reuse the features of past frames.} Encode each history frame once, when it arrives, and keep its features. Each inference then encodes only the new frames. (Only if the encoder processes each frame on its own, as we assume.)
-        \item \textbf{Cross-attention K/V once per chunk} in GR00T's expert (30\% of a step's FLOPs, the same at every step).
-        \item \textbf{Fewer weight bytes for System 1}: fewer steps, a smaller expert, int4. Expert weights in int8: 0.1 GB (SmolVLA), 0.86 GB ($\pi_{0.7}$), 1.1 GB (GR00T).
-        \item \textbf{An array shaped for System 1} ($M \approx 50$ tokens) and a vector unit sized on its own (14--25\% of System 2's time).
-        \item \textbf{Study the tiling}: GEMM shapes per model, weighted by time; the tile each policy picks; weight re-reads; share of time with $M < R$.
+        \item \textbf{All times 10\% longer}: 51 of the 71 designs of the five models are unchanged, 19 are larger (SmolVLA 3.2 instead of 2.6~mm$^2$), one is lost (RoboDual, $k = 4$, one NPU).
+        \item \textbf{Cost model fitted on all the simulations}: 77 of 80 cases unchanged. RoboDual at $k = 8$ then fits in one NPU of 14.6~mm$^2$, so its two NPUs are a fragile choice.
+        \item \textbf{Weights in PyTorch's order}: RoboDual's decode runs at 62\% of the DRAM bandwidth. At $k = 8$ it would need 24.2~mm$^2$ with one NPU and 25.1 with two. TIC-VLA is not affected.
+        \item \textbf{Each area constant doubled or halved}: one or two NPUs changes at 4 of 34 points at most. $k = 8$ still needs a smaller NPU than $k = 1$ for every model.
     \end{itemize}
 \end{frame}
 

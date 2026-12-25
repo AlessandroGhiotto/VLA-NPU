@@ -4,6 +4,7 @@
   dse_designs  least-area design per model, operating point and design (one NPU at k = 1, one and two NPUs at k = 8), with power
   dse_k        least area against k (S2 runs once every k S1 runs), one NPU and two NPUs, per model
   dse_knobs    speed-up of each single knob move per stage, from a 128x128 bf16 base point
+Deck versions: dse_knobs_main (per system, median and range over the five models), dse_k_main (RoboDual and TIC-VLA only).
 """
 import csv
 import sys
@@ -188,8 +189,61 @@ def knobs():
     S.save(fig, "dse_knobs")
 
 
+def knobs_main():
+    """Deck version of knobs: speed-up of a whole system, median over the five models (line: smallest to largest)."""
+    per = {(r["model"], r["stage"]): (r["system"], float(r["per_chunk"])) for r in S.read("p2_workloads/workload_summary.csv")}
+    rows = [r for r in read("knobs.csv") if "130 CoT" not in r["model"]]
+    moves = [("array 2x", "array side ×2"), ("scratchpad 4x", "scratchpad ×4"), ("bandwidth 2x", "DRAM bandwidth ×2"),
+             ("clock 1.5x", "clock ×1.5")]
+    fig, ax = plt.subplots(figsize=(8, 3.4))
+    for j, (sysname, lab, c) in enumerate((("S2", "System 2", "#2a78d6"), ("S1", "System 1", "#eda100"))):
+        for i, (mv, _) in enumerate(moves):
+            vals = []
+            for model in dict.fromkeys(r["model"] for r in rows):
+                rs = [r for r in rows if r["model"] == model and per[model, r["stage"]][0] == sysname]
+                old = sum(r["base_ms"] * per[model, r["stage"]][1] for r in rs)
+                new = sum(r["base_ms"] / r[f"{mv} speedup"] * per[model, r["stage"]][1] for r in rs)
+                vals.append(old / new)
+            med, x = float(np.median(vals)), i + (j - 0.5) * 0.36
+            print(f"{sysname} {mv}: median {med:.2f}, {min(vals):.2f} to {max(vals):.2f}")
+            ax.bar(x, med - 1, bottom=1, width=0.34, color=c, label=lab if i == 0 else None)
+            ax.plot([x, x], [min(vals), max(vals)], color=S.INK, lw=1.2)
+    ax.axhline(1, color=S.INK2, lw=1)
+    ax.set_xticks(range(len(moves)), [m for _, m in moves], fontsize=10)
+    ax.set_ylabel("speed-up", fontsize=10)
+    ax.set_ylim(0.9, 2.05)
+    ax.grid(axis="x", visible=False)
+    ax.legend(loc="upper left", fontsize=10)
+    S.save(fig, "dse_knobs_main")
+
+
+def k_main():
+    """Deck version of plot_k: the two models trained with S2 reuse, one NPU against two."""
+    ds = [d for d in read("designs.csv") if d["precisions"] == "int8 allowed" and d["feasible"] in (True, "True")]
+    fig, axes = plt.subplots(1, 2, figsize=(8.2, 3.2), sharey=True, gridspec_kw={"wspace": 0.08})
+    for ax, (name, kt) in zip(axes, (("RoboDual", 8), ("TIC-VLA", 20))):
+        for design, lab, c in (("one NPU, S2 every k", "one NPU", "#2a78d6"), ("two NPUs, S2 every k", "two NPUs", "#eb6834")):
+            pts = sorted((d["k"], d["area_mm2"]) for d in ds if d["model"] == name and d["design"] == design)
+            ax.plot(*zip(*pts), color=c, lw=1.8, marker="o", ms=5, label=lab)
+        ax.axvline(kt, color=S.INK2, lw=1, ls=(0, (3, 2)))
+        ax.text(kt * (1.04 if kt == 8 else 0.97), 1, f"trained for k = {kt}", ha="left" if kt == 8 else "right", va="bottom", fontsize=9, color=S.INK2)
+        ax.set_xscale("log", base=2)
+        ks = [4, 8, 16, 24, 32]
+        ax.set_xticks(ks, [str(k) for k in ks], fontsize=10)
+        ax.minorticks_off()
+        ax.set_xlim(3.5, 36)
+        ax.set_ylim(0, 48)
+        ax.set_title(name, loc="left", fontsize=11)
+        ax.set_xlabel("k: runs of System 1 per run of System 2", fontsize=10)
+    axes[0].set_ylabel("smallest area (mm²)", fontsize=10)
+    axes[0].legend(loc="upper right", fontsize=10)
+    S.save(fig, "dse_k_main")
+
+
 if __name__ == "__main__":
     pareto()
     designs()
     plot_k()
     knobs()
+    knobs_main()
+    k_main()
