@@ -73,6 +73,15 @@ def stages():
     return {(r["config"], r["stage"]): {k: _num(v) for k, v in r.items()} for r in read("sweep_stages.csv")}
 
 
+def ideal(config):
+    """({stage: % of the chunk}, chunk ms) of the ideal time: per stage the longest of FLOPs / peak, compulsory bytes /
+    bandwidth and the vector unit's busy time (attribution_stages.csv). sweep_summary.csv leaves the vector unit out."""
+    t = {r["stage"]: int(r["multiplier"]) * max(float(r[c]) for c in ("ideal_compute_ms", "ideal_mem_ms", "vu_busy_ms"))
+         for r in read("attribution_stages.csv") if r["config"] == config}
+    tot = sum(t.values())
+    return {s: 100 * t[s] / tot for s in STAGES}, tot
+
+
 def freq_ghz(row):
     """Core clock from a sweep_summary row: peak = arrays x dim^2 MACs x 2 FLOP per cycle."""
     n, d, _ = (int(x) for x in row["array"].split("x"))

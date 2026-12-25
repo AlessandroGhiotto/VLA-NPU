@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Part 3b figures from the committed CSVs in results/p3_mem/ (host matplotlib) -> figures/plots/p3b/:
+"""Part 3b figures from the committed CSVs in results/p3_mem/ (host matplotlib) -> figures/plots/p3b/. The designs are the
+ones with evidence on accuracy (*_supported.csv, formats.SUPPORTED), at most 102.4 GB/s of DRAM and 8 MB of L2.
   mem_ablation    least area at hierarchy level off / checked / all, per model (main operating points)
-  mem_l2          least feasible area with the L2 size fixed, per model and design kind (l2_curve.csv)
+  mem_l2          least feasible area with the L2 size fixed, per model and design kind (l2_curve_supported.csv)
   mem_contention  slowdown of the two engines on one chip (model) and the two-core PyTorchSim check
   mem_checks      PyTorchSim checks: per-tile error of the old and the new model; L2 block cycles
   mem_intensity   MACs per DRAM byte of one pass of every stage, against the ridge of the 64x64 edge NPU
   mem_tensor_map  L2 candidates by size and reads per second, with the largest L2 and the break-even rates
   mem_objective   least-area against least-power design per point (level checked), L2 marked
 stage_intensity.csv, tensor_map.csv and breakeven.json are written by src/p3_mem/insights.py.
-l2_curve.csv is written by src/p3_mem/l2_curve.py (runs the dse_mem sweep, about 2 min).
+l2_curve_supported.csv is written by src/p3_mem/l2_curve.py (runs the dse_mem sweep, about 2 min).
 """
 import csv
 import sys
@@ -27,7 +28,7 @@ BLUE, ORANGE, GREEN, YELLOW, GREY = "#2a78d6", "#eb6834", "#1baf7a", "#eda100", 
 plt.rcParams.update({"font.size": 11, "axes.titlesize": 12, "axes.labelsize": 11})
 
 MAIN = [("SmolVLA", "s = 15", "SmolVLA"), ("GR00T N1.7", "s = 8", "GR00T"), ("π0.5", "s = 25", "π0.5"),
-        ("RoboDual", "P1 = 50 ms", "RoboDual"), ("TIC-VLA", "P1 = 100 ms", "TIC-VLA"),
+        ("RoboDual", "P1 = 66.7 ms", "RoboDual"), ("TIC-VLA", "P1 = 100 ms", "TIC-VLA"),
         ("TIC-VLA (130 CoT tokens, no K/V pass)", "P1 = 100 ms", "TIC-VLA lean")]
 
 
@@ -48,7 +49,7 @@ def num(x):
 
 
 def fig_ablation():
-    rows = rd("ablation.csv")
+    rows = rd("ablation_supported.csv")
     panels = [("one NPU, k = 1", "1", "one NPU, k = 1"), ("one NPU, S2 every k", "8", "one NPU, k = 8"),
               ("two engines, one chip, S2 every k", "8", "two engines on one chip, k = 8\n(off: two NPUs)")]
     levels = [("area_off", "off (part 3a)", GREY), ("area_checked", "checked", BLUE),
@@ -80,11 +81,12 @@ def fig_ablation():
 
 
 def fig_l2():
-    """Least feasible area with the L2 size fixed, through dse_mem's selection (l2_curve.csv), level all."""
-    rows = [r for r in rd("l2_curve.csv") if r["level"] == "all"]
+    """Least feasible area with the L2 size fixed, through dse_mem's selection (l2_curve_supported.csv), level all."""
+    rows = [r for r in rd("l2_curve_supported.csv") if r["level"] == "all"]
     kinds = [("one NPU, S2 every k", "one NPU"), ("two engines, one chip, S2 every k", "two engines on one chip")]
     cols = [BLUE, ORANGE, GREEN, YELLOW, "#e87ba4", GREY]
     grid = sorted({float(r["l2_mb"]) for r in rows})
+    none = {}                                                    # models without a design at any L2 size
     fig, axes = plt.subplots(1, 2, figsize=(12.5, 4.6), sharey=True)
     for ax, (dsn, title) in zip(axes, kinds):
         for (m, p, short), col in zip(MAIN, cols):
@@ -93,28 +95,31 @@ def fig_l2():
                 continue
             k = next(iter(r.values()))["k"]
             xs = [g for g in grid if r[g]["feasible"] == "True"]
+            if not xs:
+                none.setdefault(short, k)
+                continue
             ys = [float(r[g]["area_mm2"]) for g in xs]
             ax.plot(xs, ys, marker="o", ms=5, color=col, label=f"{short} (k = {k})", ls="--" if short == "TIC-VLA" else "-")
             for g in grid:
                 if r[g]["feasible"] != "True":
                     ax.plot([g], [1.0], marker="x", ms=7, color=col)
         ax.set_yscale("log")
-        ax.set_ylim(0.9, 200)
+        ax.set_ylim(0.9, 20)
         ax.set_xscale("symlog", linthresh=1, base=2)
-        ax.set_xticks([0, 1, 2, 4, 8, 16, 32], ["0", "1", "2", "4", "8", "16", "32"])
+        ax.set_xticks(grid, [f"{g:g}" for g in grid])
         ax.set_xlabel("L2 size (MB), fixed")
         ax.set_title(title + ", level all", loc="left")
     axes[0].set_ylabel("least feasible area (mm$^2$)")
     h, l = axes[0].get_legend_handles_labels()
     fig.legend(h, l, fontsize=9, loc="lower center", ncol=3, bbox_to_anchor=(0.5, 0.0))
-    fig.text(0.995, 0.125, "main point of each model; x: no feasible design at that L2 size. RoboDual (one NPU) overlaps TIC-VLA",
+    fig.text(0.995, 0.125, "usual time limit of each model. No design at any L2 size: " + ", ".join(f"{m} (k = {k})" for m, k in none.items()),
              ha="right", fontsize=8, color=S.INK2)
     fig.tight_layout(rect=(0, 0.17, 1, 1))
     save(fig, "mem_l2")
 
 
 def fig_contention():
-    d = [r for r in rd("designs.csv") if r["level"] == "checked" and r["options"] == ""
+    d = [r for r in rd("designs_supported.csv") if r["level"] == "checked" and r["options"] == ""
          and r["design"] == "two engines, one chip, S2 every k" and r["k"] == "8"]
     fig, axes = plt.subplots(1, 2, figsize=(13.5, 4.8), gridspec_kw={"width_ratios": [1.1, 1]})
     ax = axes[0]
@@ -135,7 +140,7 @@ def fig_contention():
     ax.set_xticks(range(len(cols)), [c[0] for c in cols], rotation=30, ha="right")
     ax.set_ylabel("time with contention / time alone")
     ax.set_title("Model: chosen two-engine designs, k = 8\n(each engine streams only part of the time)", loc="left", fontsize=11)
-    ax.set_ylim(0, 1.4)
+    ax.set_ylim(0, 2)
     ax.legend(fontsize=10, loc="upper right")
     ax = axes[1]
     c = [r for r in rd("check_two_core.csv") if r["variant"] == "full" and r["params"] == "fill"
@@ -259,9 +264,9 @@ def fig_intensity_main():
             ax.bar(mi + (ci - 1) * w, v, w, color=col, hatch=hatch, edgecolor=S.INK if hatch else "white",
                    linewidth=0.6, label=lab if mi == 0 or (hatch and key == "robodual") else None)
     ax.set_yscale("log")
-    ax.set_ylim(0.5, 400)
+    ax.set_ylim(0.5, 600)
     ax.axhline(be["ridge_macs_per_byte"], color=S.INK, lw=1, ls="--")
-    ax.text(len(names) - 0.5, be["ridge_macs_per_byte"] * 1.15, "above: compute sets the time (64×64, 51.2 GB/s)",
+    ax.text(len(names) - 0.5, be["ridge_macs_per_byte"] * 2, "above the line: compute sets the time (64×64, 51.2 GB/s)",
             ha="right", va="bottom", fontsize=9)
     ax.set_xticks(range(len(names)), [KEY_SHORT[k] for k in names], fontsize=10)
     ax.set_ylabel("MACs per DRAM byte")
@@ -284,7 +289,7 @@ def fig_tensor_map(singles=True, name="mem_tensor_map"):
     ax.text(x0, be["area_reads_per_s_run"] * 0.8, "L2 pays for area above this band\n(the band: how long System 1 "
             "runs per period)", fontsize=9, va="top")
     ax.axhline(be["power_reads_per_s"], color=ORANGE, lw=1.2, ls="--")
-    ax.text(x0, be["power_reads_per_s"] * 1.12, "L2 pays for power above", fontsize=9, color=ORANGE)
+    ax.text(12, be["power_reads_per_s"] * 1.12, "L2 pays for power above", fontsize=9, color=ORANGE)
     ax.axvline(be["l2_max_mb"], color=S.INK, lw=1, ls=":")
     ax.text(be["l2_max_mb"] * 1.1, 0.12, "largest L2\nin the sweep", fontsize=9)
     marks = {("S1", "weights"): ("o", "S1 weights"), ("S2", "weights"): ("s", "S2 weights"),
@@ -322,7 +327,7 @@ def fig_tensor_map(singles=True, name="mem_tensor_map"):
 
 
 def fig_objective():
-    rows = [r for r in rd("objective.csv") if r["level"] == "checked" and r["area_obj_area_mm2"]]
+    rows = [r for r in rd("objective_supported.csv") if r["level"] == "checked" and r["area_obj_area_mm2"]]
     fig, ax = plt.subplots(figsize=(9, 5.6))
     for r in rows:
         short = NAME_SHORT.get(r["model"], r["model"])
@@ -353,9 +358,9 @@ def fig_objective_main():
     """Deck version of fig_objective: per model, the least-power design over the least-area one (median and
     quartiles over the operating points at level checked), area on the left, power on the right."""
     import statistics as st
-    rows = [r for r in rd("objective.csv") if r["level"] == "checked" and r["area_obj_area_mm2"]
+    rows = [r for r in rd("objective_supported.csv") if r["level"] == "checked" and r["area_obj_area_mm2"]
             and r["power_obj_area_mm2"]]
-    models = [s for s in MODEL_COL if s != "TIC-VLA lean"]
+    models = [s for s in MODEL_COL if any(NAME_SHORT.get(r["model"], r["model"]) == s for r in rows)]
     data = {}
     for short in models:
         rs = [r for r in rows if NAME_SHORT.get(r["model"], r["model"]) == short]
@@ -373,7 +378,7 @@ def fig_objective_main():
             ax.text(med, yy + 0.36, f"×{med:.2f}", ha="center", va="bottom", fontsize=9)
         ax.axvline(1, color=S.INK, lw=1, ls="--")
         ax.set_title(f"{what}(P) / {what}(A)", fontsize=12)
-        ax.set_xlim(0, 2.9 if i == 0 else 1.25)
+        ax.set_xlim(0, 1.15 * max(st.quantiles(data[s][i], n=4)[2] for s in models))
     axes[0].set_yticks(y, [s + ("\n(L2 in every design)" if data[s][2] == data[s][3] else "") for s in models])
     axes[0].set_ylim(-0.6, len(models) - 0.2)
     fig.text(0.99, 0.01, "bar: median over the operating points; line: middle half", ha="right", fontsize=8.5,

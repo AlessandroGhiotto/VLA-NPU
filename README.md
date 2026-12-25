@@ -8,9 +8,12 @@
 
 ### 2. Continuous Report (`report/`)
 
-- Latest compiled report: [report.pdf](https://github.com/AlessandroGhiotto/VLA-NPU/releases/latest/download/report.pdf) (PDFs are attached to the [releases](https://github.com/AlessandroGhiotto/VLA-NPU/releases), not versioned; `p1`: part 1, SmolVLA profiling on PyTorchSim).
+- `report/main/`: the report on parts 1 to 3. `report/background/`: summaries of the papers.
+- Released PDF: [report.pdf](https://github.com/AlessandroGhiotto/VLA-NPU/releases/latest/download/report.pdf) (PDFs are attached to the [releases](https://github.com/AlessandroGhiotto/VLA-NPU/releases), not versioned; `p1`: part 1, SmolVLA profiling on PyTorchSim). The released PDF is an earlier version of the report.
 
 ### 3. Shared Figures (`figures/`)
+
+- `tikz/`: drawings used by the slides. `plots/`: written by the plot scripts. `papers/`: figures from the papers.
 
 ### 4. Code (`src/`), organised per project phase
 

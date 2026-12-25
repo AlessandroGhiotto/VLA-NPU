@@ -7,9 +7,10 @@ import matplotlib.pyplot as plt
 
 import style as S
 
+HEUR = {12.8: "sweep_bw_64x64_ch1", 51.2: "edge_64x64_lpddr5"}
 ORDER = ["heuristic", "forced", "fused (est)", "ideal"]
 LABEL = {"heuristic": "heuristic tiling (sim.)", "forced": "forced tiling (sim.)",
-         "fused (est)": "forced + no kernel round trips (est.)", "ideal": "roofline ideal"}
+         "fused (est)": "forced + no kernel round trips (est.)", "ideal": "ideal"}
 
 
 def main():
@@ -19,10 +20,12 @@ def main():
     for ax, bw in zip(axs, bws):
         sel = [r for r in rows if float(r["dram_gbs"]) == bw]
         scen = [s for s in ORDER if any(r["scenario"] == s for r in sel)]
-        shares = [{r["stage"]: float(r["share_pct"]) for r in sel if r["scenario"] == s} for s in scen]
+        ideal, ideal_ms = S.ideal(HEUR[bw])                  # scenarios.csv leaves the vector unit out of the ideal
+        shares = [ideal if s == "ideal" else {r["stage"]: float(r["share_pct"]) for r in sel if r["scenario"] == s}
+                  for s in scen]
         S.share_bars(ax, [LABEL[s] for s in scen], shares, f"64×64 NPU, {bw:g} GB/s")
         for i, s in enumerate(scen):
-            chunk = next(float(r["chunk_ms"]) for r in sel if r["scenario"] == s)
+            chunk = ideal_ms if s == "ideal" else next(float(r["chunk_ms"]) for r in sel if r["scenario"] == s)
             ax.text(101, i, f"{chunk:,.0f} ms", va="center", fontsize=7.5, color=S.INK2)
     S.stage_legend(fig, fontsize=8)
     fig.tight_layout(rect=(0, 0.08, 0.97, 1))

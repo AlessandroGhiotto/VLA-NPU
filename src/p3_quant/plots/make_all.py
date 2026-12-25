@@ -4,11 +4,11 @@
   quant_time_split  time split of S1 and S2 (pi0.5, RoboDual) per scheme, with the conversion share (part-1 edge NPU)
   quant_vec         least area against the vector-unit width 1 / 2 / 4, per model
   quant_spot        PyTorchSim check of the conversion kernels: model / simulator cycle ratio
-  quant_area_main   deck: least area at k = 8 per model, with conversions vs part 2's free int8 vs bf16 at least
+  quant_area_main   deck: least area at k = 8 per model: formats with evidence, any format, part 2's free int8, bf16
   quant_split_main  deck: time split of pi0.5 S2 and S1 for four schemes (part-1 edge NPU)
-  quant_common      least area against k with every model at a 100 ms deadline (RoboDual at its own 50 ms)
-quant_area reads by_scheme.csv (every NPU on one scheme), quant_vec reads vec_width.csv (vector width fixed), both
-written by src/p3_quant/dse_quant.py.
+  quant_common      least area against k with every model at a 100 ms deadline (RoboDual at its own 67 ms)
+quant_area reads by_scheme.csv (every NPU on one scheme), quant_vec reads vec_width_supported.csv (vector width
+fixed, formats with evidence), both written by src/p3_quant/dse_quant.py.
 """
 import csv
 import sys
@@ -114,11 +114,11 @@ def fig_split():
 
 
 def fig_vec():
-    """Least area with the vector width fixed to 1, 2 or 4 on every NPU (vec_width.csv), relative to the least of
+    """Least area with the vector width fixed to 1, 2 or 4 on every NPU (vec_width_supported.csv), relative to the least of
     the three widths of the same design; one line per model, operating point and k. Colour: model; line style: k;
     marker: GR00T's 10 Hz point (square) against every other point (circle)."""
     from matplotlib.lines import Line2D
-    rows = [r for r in rd("vec_width.csv") if "common" not in r["point"]]     # paper operating points
+    rows = [r for r in rd("vec_width_supported.csv") if "common" not in r["point"]]     # paper operating points
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.6), sharey=True)
     models = list(dict.fromkeys(r["model"] for r in rows))
     cols = dict(zip(models, ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#8a8984"]))
@@ -178,23 +178,24 @@ def fig_spot():
 
 MAIN_SETS = [("bf16 at least", "bf16 or fp32 only", "#eda100"),
              ("part 2 (no conversions)", "int8 without conversions (part 2)", "#8a8984"),
-             ("all schemes, mixing", "quantized, with conversions", "#2a78d6")]
-SHORT = {"TIC-VLA (130 CoT tokens, no K/V pass)": "TIC-VLA lean", "GR00T N1.7": "GR00T"}
+             ("supported schemes, mixing", "formats with evidence, with conversions", "#2a78d6"),
+             ("all schemes, mixing", "any format, with conversions", "#a9c9ef")]
+SHORT = {"TIC-VLA (130 CoT tokens, no K/V pass)": "TIC-VLA\nlean", "GR00T N1.7": "GR00T"}
 
 
 def fig_area_main():
-    """Deck figure: least area at k = 8 for each model and operating point, one NPU and two NPUs, for three scheme
+    """Deck figure: least area at k = 8 for each model and operating point, one NPU and two NPUs, for four scheme
     sets (designs.csv). Log scale; x = no feasible design."""
     rows = [r for r in rd("designs.csv") if r["k"] == "8" and "common" not in r["point"]]
     cols = list(dict.fromkeys((r["model"], r["point"]) for r in rows))
     fig, axes = plt.subplots(1, 2, figsize=(10, 3.6), sharey=True)
     for ax, design in zip(axes, ["one NPU, S2 every k", "two NPUs, S2 every k"]):
-        w = 0.27
+        w = 0.21
         for i, (sset, lab, col) in enumerate(MAIN_SETS):
             for j, (m, pt) in enumerate(cols):
                 r = next(r for r in rows if r["scheme_set"] == sset and r["design"] == design
                          and r["model"] == m and r["point"] == pt)
-                x = j + (i - 1) * w
+                x = j + (i - 1.5) * w
                 a = area(r)
                 if a is None:
                     ax.plot(x, 1.15, marker="x", color=col, ms=6, mew=1.6)
@@ -208,21 +209,22 @@ def fig_area_main():
         ax.grid(axis="x", visible=False)
     axes[0].set_ylabel("least area (mm$^2$, log)")
     h, l = axes[0].get_legend_handles_labels()
-    fig.legend(h, l, loc="upper center", ncol=3, fontsize=8)
+    fig.legend(h, l, loc="upper center", ncol=4, fontsize=8)
     fig.text(0.99, 0.01, "x: no feasible design", ha="right", fontsize=7, color=S.INK2)
     fig.tight_layout(rect=(0, 0.02, 1, 0.92))
     save(fig, "quant_area_main")
 
 
 def fig_split_main():
-    """Deck figure: time split of pi0.5 S2 and S1 on the part-1 edge NPU for four schemes (bounds.csv)."""
+    """Deck figure: time split of pi0.5 S2 and S1 on the part-1 edge NPU for five schemes (bounds.csv)."""
     rows = rd("bounds.csv")
     cols = [("array_pct", "array", "#2a78d6"), ("weight_wait_pct", "weight wait", "#8a8984"),
             ("vector_pct", "vector", "#eda100"), ("conversion_pct", "conversion", "#e87ba4"),
             ("dram_pct", "DRAM", "#1baf7a"), ("fixed_pct", "fixed", "#d8d6d0")]
     schemes = [("bf16", "bf16"), ("int8 (part 2)", "int8, no conversions (part 2)"),
-               ("W8A8 static attn-int8 rescale-array", "W8A8, rescale on the array"),
-               ("W8A8 static attn-int8 rescale-vector", "W8A8, rescale on the vector unit")]
+               ("W4A16", "W4A16"),
+               ("W8A8 dynamic attn-bf16 rescale-array", "W8A8, rescale on the array"),
+               ("W8A8 dynamic attn-bf16 rescale-vector", "W8A8, rescale on the vector unit")]
     fig, axes = plt.subplots(1, 2, figsize=(10, 2.9), width_ratios=(1.45, 1))
     for ax, sy in zip(axes, ["S2", "S1"]):
         sub = {r["scheme"]: r for r in rows if r["model"] == "π0.5" and r["system"] == sy
@@ -251,13 +253,13 @@ COMMON = [("SmolVLA", "s = 3 (100 ms, common)", "SmolVLA", "#2a78d6"),
           ("π0.5", "s = 5 (100 ms, common)", "π0.5", "#1baf7a"),
           ("TIC-VLA", "P1 = 100 ms", "TIC-VLA", "#e87ba4"),
           ("TIC-VLA (130 CoT tokens, no K/V pass)", "P1 = 100 ms", "TIC-VLA lean", "#8a8984"),
-          ("RoboDual", "P1 = 50 ms", "RoboDual (50 ms)", "#eda100")]
+          ("RoboDual", "P1 = 66.7 ms", "RoboDual (67 ms)", "#eda100")]
 
 
 def fig_common():
-    """Least area against k, every model at a 100 ms System-1 deadline (RoboDual at its own 50 ms, dashed), quantized
-    designs ("all schemes, mixing"); left one NPU, right two NPUs (designs.csv)."""
-    rows = [r for r in rd("designs.csv") if r["scheme_set"] == "all schemes, mixing"]
+    """Least area against k, every model at a 100 ms System-1 deadline (RoboDual at its own 67 ms, dashed), formats
+    with evidence ("supported schemes, mixing"); left one NPU, right two NPUs (designs.csv)."""
+    rows = [r for r in rd("designs.csv") if r["scheme_set"] == "supported schemes, mixing"]
     fig, axes = plt.subplots(1, 2, figsize=(10, 3.6), sharey=True)
     for ax, kinds, title in ((axes[0], ("one NPU, k = 1", "one NPU, S2 every k"), "one NPU"),
                              (axes[1], ("two NPUs, S2 every k",), "two NPUs")):
@@ -266,7 +268,7 @@ def fig_common():
                          if r["model"] == m and r["point"] == pt and r["design"] in kinds)
             k = [p[0] for p in pts if p[1] is not None]
             a = [p[1] for p in pts if p[1] is not None]
-            ax.plot(k, a, marker="o", ms=4, color=col, label=lab, ls="--" if "50 ms" in lab else "-")
+            ax.plot(k, a, marker="o", ms=4, color=col, label=lab, ls="--" if "67 ms" in lab else "-")
         ax.set_xscale("log", base=2)
         ax.set_yscale("log")
         ks = [1, 2, 4, 8, 16, 32]
@@ -275,8 +277,8 @@ def fig_common():
         ax.set_xlabel("k (System-2 runs every k System-1 runs)")
         ax.set_title(title, loc="left")
     axes[0].set_ylabel("least area (mm$^2$, log)")
-    axes[1].legend(fontsize=8, loc="upper right")
-    fig.tight_layout()
+    fig.legend(*axes[0].get_legend_handles_labels(), fontsize=8, loc="upper center", ncol=6)
+    fig.tight_layout(rect=(0, 0, 1, 0.93))
     save(fig, "quant_common")
 
 

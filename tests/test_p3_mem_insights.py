@@ -71,7 +71,7 @@ class TensorMap(unittest.TestCase):
         t = IN.tensor_map("pi05")
         g = [r for r in t if r["group"] and r["name"] == "S1 weights"]
         self.assertEqual(len(g), 1)
-        self.assertTrue(300 <= g[0]["mb"] <= 500)
+        self.assertTrue(200 <= g[0]["mb"] <= 225)               # the expert in W4A16: 0.516 bytes per weight
         self.assertGreater(g[0]["reads_per_s"], 0)
         items = sum(r["mb"] for r in t if not r["group"] and r["system"] == "S1" and r["kind"] == "weights")
         self.assertAlmostEqual(items, g[0]["mb"], places=3)

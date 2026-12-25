@@ -1,3 +1,10 @@
+% SOURCES (paths from the repo root; recomputed 2026-12-25). All designs: formats with evidence, level checked, no options.
+% At most 102.4 GB/s of DRAM and 8 MB of L2: results/p3_mem; no limit: p3_mem_unbounded; 51.2 GB/s: p3_mem_bw50_l2_8.
+% Areas, times, engines, clocks: designs_supported.csv. Least power: designs_supported_power.csv, objective_supported.csv.
+% Levels off / checked / all: designs_supported.csv, ablation_supported.csv. Fixed L2 size: l2_curve_supported.csv.
+% Reads per second and break-even: tensor_map.csv, breakeven.json (W4A16). Tokens per weight read: stage_intensity.csv.
+% Saving of the L2 alone: dse_mem.best_designs(l2_only=0, objective="power", supported=True) against the free choice.
+% Checks: check_tiles.csv, check_l2.csv, check_two_core.csv, refit_fill.csv. Times 10% longer: designs_supported_margin10.csv.
 \documentclass[light]{theme-beamer}
 
 \usepackage[english]{babel}
@@ -9,7 +16,7 @@
 % colours of the two systems in the diagrams (same as the plots)
 \definecolor{sysii}{HTML}{2A78D6}
 \definecolor{sysi}{HTML}{EDA100}
-% colours of the data-path figures (report/main.tex, fig_hierarchy.tex)
+% colours of the data-path figures (figures/tikz)
 \definecolor{visc}{HTML}{2A78D6}
 \definecolor{conc}{HTML}{EB6834}
 \definecolor{prec}{HTML}{1BAF7A}
@@ -38,7 +45,7 @@
 \subtitle{03b: Memory Hierarchy and Data Movement}
 \author{Alessandro Ghiotto}
 \institute{Politecnico di Milano, MSc in High Performance Computing Engineering}
-\date{November 2026}
+\date{November 2026, updated December 2026}
 \setdepartment{}
 
 \begin{document}
@@ -64,7 +71,7 @@
 % =================================================
 \begin{frame}{The Memory Hierarchy of One Engine}
     \begin{center}
-    \resizebox{!}{0.65\textheight}{\def\hieronlya{}\input{../report/sections/fig_hierarchy}}
+    \resizebox{!}{0.65\textheight}{\def\hieronlya{}\input{../figures/tikz/fig_hierarchy}}
     \end{center}
     \begin{itemize}
         \item Dashed: analytical terms, not checked in PyTorchSim.
@@ -73,7 +80,7 @@
 
 \begin{frame}{Two Engines on One Chip}
     \begin{center}
-    \resizebox{!}{0.65\textheight}{\def\hieronlyb{}\input{../report/sections/fig_hierarchy}}
+    \resizebox{!}{0.65\textheight}{\def\hieronlyb{}\input{../figures/tikz/fig_hierarchy}}
     \end{center}
     \begin{itemize}
         \item System 2 hands its output to System 1 through the L2 or the DRAM.
@@ -125,18 +132,18 @@
         \midrule
         Array & $32\times32$ to $512\times512$ (5 sizes) \\
         Scratchpad & 32 to 256~KB per lane (4 sizes) \\
-        DRAM bandwidth & 12.8 to 409.6~GB/s, 1 to 32 LPDDR5 channels (6) \\
+        DRAM bandwidth & 12.8 to 102.4~GB/s, 1 to 8 LPDDR5 channels (4) \\
         Clock & 0.5 to 1.5~GHz (4) \\
-        Number format & bf16, W8A8 (rescale on vector unit or array), W4A16 (4) \\
+        Number format & with evidence: bf16, W4A16, W8A8 (rescale on vector unit or array) (4) \\
         Tiling rule & PyTorchSim's, fewest DRAM bytes, fewest bytes with 1 or 2 buffers (3) \\
-        L2 & 0 to 32~MB (7 sizes) \\
+        L2 & 0 to 8~MB (5 sizes) \\
         Layout & one NPU; two engines on one chip, each with its own knobs \\
         \bottomrule
     \end{tabular}
     \end{center}
     \begin{itemize}
         \item 121 cases (model, operating point, $k$, layout); each gets the \textbf{smallest chip} that meets its deadlines.
-        \item Per case 0.65 million one-NPU chips or 38.7 million two-engine chips: about \textbf{2.2 billion} per level, under 2 minutes.
+        \item 102.4~GB/s and 8~MB are the most we find realistic for a small chip on a robot. \textbf{79 cases} have a chip; without the two limits 106.
     \end{itemize}
 \end{frame}
 
@@ -149,7 +156,7 @@
     \end{center}
     \begin{itemize}
         \item A weight read from DRAM is used once per token in the pass: LLM prefill and System 2 process hundreds of tokens at once, LLM decode one (Splitwise, DistServe).
-        \item System 1's denoising processes 50 to 410 action \textrightarrow \textbf{bandwidth-bound}.
+        \item System 1's denoising processes 50 to 410 tokens: \textbf{DRAM sets its time}, even with int4 weights.
         \item Can an L2 save those DRAM reads?
     \end{itemize}
 \end{frame}
@@ -162,14 +169,14 @@
         & LLM decode & System 1 \\
         \midrule
         Weights re-read & every token & every denoising step \\
-        Weight size & GBs & 40~MB to 1~GB \\
+        Weight size & GBs & 20 to 550~MB in int4 \\
         State re-read & its K/V cache, every token & System 2's output, every step \\
         \bottomrule
     \end{tabular}
     \end{center}
     \begin{itemize}
         \item An L2 makes a kernel faster, but the sweep keeps the \textbf{smallest chip}: 1~MB of L2 must replace 9.6~GB/s of DRAM interface.
-        \item Weights: read 10 to 150 times per second, too few for tens or hundreds of MB. LLM servers do not cache them either; they batch requests to get more tokens per read.
+        \item Weights: read 10 to 60 times per second, too few for tens or hundreds of MB. LLM servers do not cache them either; they batch requests to get more tokens per read.
         \item The difference: our ``K/V cache'' is small and fixed for $k$ runs, so it is the \textbf{only L2 candidate}.
     \end{itemize}
 \end{frame}
@@ -179,29 +186,29 @@
     \includegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{p3b/mem_tensor_map_main.pdf}
     \end{center}
     \begin{itemize}
-        \item Weights: right of the largest L2 and below both lines. System 2's output pays only where it is read hundreds of times per second (GR00T, RoboDual), and only for power.
+        \item Weights: right of the largest L2 and below both lines. System 2's output is read often enough only in GR00T, and in RoboDual at the limit, and only for power.
     \end{itemize}
 \end{frame}
 
 \begin{frame}{Area or Power}
     \centering {\small $A$ = the least-area chip, $P$ = the least-power chip.}\par\vspace{-0.5em}
     \begin{center}
-    \includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{p3b/mem_objective_main.pdf}
+    \includegraphics[width=\textwidth,height=0.46\textheight,keepaspectratio]{p3b/mem_objective_main.pdf}
     \end{center}
     \begin{itemize}
-        \item The lowest-power chips use slower clocks, larger arrays and more W4A16.
-        \item An L2 appears only in GR00T and RoboDual; it gives about a tenth of GR00T's power saving and an eighth to all of RoboDual's.
+        \item The least-power chips use slower clocks and larger arrays, and most run System 2 in W8A8. Median: 19\% less power, 69\% more area.
+        \item 36 of 79 have an L2, but most of the saving comes from the clock: without the L2, GR00T uses at most 0.02~W more.
     \end{itemize}
 \end{frame}
 
-\begin{frame}{One Chip or Two NPUs}
+\begin{frame}{One Engine or Two on One Chip}
     \begin{itemize}
-        \item Two engines on one chip are usually \textbf{smaller} than two separate NPUs.
-        \item The shared DRAM interface saves more area than the waiting costs.
-        \item System 1 is about 10\% slower than alone (median).
-        \item Against one NPU: two separate NPUs are smaller in 17 of 49 cases, two engines on one chip in 26 of 49, mostly at small $k$.
-        % \vspace{0.6em}
-        % \item Exception: TIC-VLA at $k = 8$ needs more bandwidth than the largest DRAM of the grid.
+        \item \textbf{One engine is usually smaller}: in 28 of the 37 cases where both have a chip. With two engines the chip is a median 1.15 times as large.
+        \item The second engine adds an array and a scratchpad, while one engine gives System 2 the time that System 1 leaves free.
+        \item Sharing the DRAM makes System 1 slower: by a median 14\%, at most 60\%.
+        \vspace{0.6em}
+        \item Two engines win when the time limit is short. $\pi_{0.5}$ at 100~ms, $k = 32$: 9.8 instead of 16.4~mm$^2$.
+        \item With the times of part 3a, two separate NPUs were smaller than one in 12 of the same 37 cases.
     \end{itemize}
 \end{frame}
 
@@ -211,19 +218,18 @@
 \begin{frame}{Design Rules and Limits}
     \small
     \begin{enumerate}
-        % \item The DRAM is off chip, but its interface is on chip, grows with the bandwidth and is about \textbf{half the chip area}: cut DRAM bytes first.
-        \item The DRAM interface grows with the bandwidth and is about \textbf{half the chip area}: cut DRAM bytes first.
-        \item Size the \textbf{System-1 engine for its deadline}; System 2 has $k$ periods and can use a smaller engine.
-        \item Put both engines on \textbf{one chip} and share the DRAM on demand.
-        \item Add an \textbf{L2 only for tensors read often for their size}; pin the System-2 output first.
+        \item Cut DRAM bytes first: the DRAM interface is a median \textbf{39\% of the chip area}.
+        \item Start with \textbf{one engine} for both systems, sized for the deadline of System 1.
+        \item Add a small engine for System 2 only if System 1 leaves it too little time.
+        \item \textbf{No L2 for area}: 77 of 79 chips have none. For power, 1~MB for GR00T.
         \item Avoid tiny tiles: the first load and the cost per tile are not hidden.
         \item Choose the \textbf{objective} first: least area gives fast clocks and small arrays, least power slow clocks and larger arrays.
     \end{enumerate}
     \textbf{Limits}
     \begin{itemize}
+        \item With all times 10\% longer, 51 of the 79 chips keep their area, 25 grow and 3 are lost.
         \item Prefetch, on-chip int32 sums and one buffer per operand are analytical.
-        \item PyTorchSim checks only two identical engines; area and power rest on assumed constants for engines of different sizes.
-        \item Energy is counted per useful MAC: idle PEs of a too-large array cost only leakage, so the power gain of engines sized for each system may be underestimated.
+        \item PyTorchSim checks only two identical engines. Area and power rest on assumed constants.
     \end{itemize}
 \end{frame}
 
@@ -260,7 +266,7 @@
 
 \begin{frame}{The L2: Rules and Constants}
     \begin{itemize}
-        \item One SRAM per chip, 0 to 32~MB. Whole tensors are pinned for the whole run, one static set per design; other tensors pass through.
+        \item One SRAM per chip, 0 to 8~MB. Whole tensors are pinned for the whole run, one static set per design; other tensors pass through.
         \item System 1's tensors first, because it has the deadline. Then by DRAM bytes saved per byte of L2.
         \item Every read of a pinned tensor uses L2 bandwidth instead of DRAM bandwidth, also the re-reads caused by tiling.
         \item If the System-2 output is pinned, System 1 reads it from the L2 at every step.
@@ -279,7 +285,7 @@
         \item $u_2$: fraction of System 1's period with System 2 running; $\rho_2$: fraction of System 2's time that uses the DRAM.
         \item System 2 is slowed by System 1 in the same way, with the roles swapped.
         \vspace{0.6em}
-        \item If the two systems use different formats, the System-2 output is converted once per System-1 run (14 of the 210 chosen designs).
+        \item If the two systems use different formats, the System-2 output is converted once per System-1 run. The least-area designs never need it: bf16 and W4A16 both pass bf16.
     \end{itemize}
 \end{frame}
 
@@ -300,7 +306,7 @@
         \small
         \item The two terms of the last level cannot be seen in PyTorchSim, where each kernel starts after the previous one ends and goes through DRAM.
         \item \textbf{Weight prefetch} (TPUv1, Stream): the next kernel's first weight tile loads while the current kernel computes, if the scratchpad has room for it.
-        \item \textbf{int32 sums on chip} (TPUv1, Gemmini): the rescale reads them from the scratchpad, if it is their only reader and they fit in half of it. In $\pi_{0.5}$'s denoising step this holds for 148 of 680 kernels and saves 8.9\% of the DRAM bytes.
+        \item \textbf{int32 sums on chip} (TPUv1, Gemmini): the rescale reads them from the scratchpad, if it is their only reader and they fit in half of it. In $\pi_{0.5}$'s denoising step with static int8 this holds for 148 of 680 kernels and saves 8.9\% of the DRAM bytes.
     \end{itemize}
 \end{frame}
 
@@ -332,10 +338,10 @@
     \begin{itemize}
         \item A \textbf{case} is one model, time limit, $k$ and layout, and gets its own smallest chip. There are 121: 9 with one NPU at $k = 1$, 56 with one NPU and System 2 every $k$, 56 with two engines.
         \item \textbf{One engine}: 5 arrays $\times$ 4 scratchpads $\times$ 3 tiling rules $\times$ 4 formats $\times$ 4 clocks = 960 choices.
-        \item \textbf{One NPU}: 60 hardware choices $\times$ 6 bandwidths $\times$ 7 L2 sizes $\times$ 16 format pairs $\times$ 16 clock pairs = 645,120 chips per case.
-        \item \textbf{Two engines}: $960 \times 960 \times 6 \times 7$ = 38.7 million chips per case.
-        \item The run takes under two minutes, because each engine is timed once and the ones worse in every respect are dropped before pairing.
-        \item Formats: the ones part 3a chose, with bf16 as reference. Vector unit as wide as the array. Two NPUs with separate DRAMs only at level off, as reference.
+        \item \textbf{One NPU}: 60 hardware choices $\times$ 4 bandwidths $\times$ 5 L2 sizes $\times$ 16 format pairs $\times$ 16 clock pairs = 307,200 chips per case.
+        \item \textbf{Two engines}: $960 \times 960 \times 4 \times 5$ = 18.4 million chips per case. Over all cases: about 1 billion chips per level.
+        \item The run takes about three minutes, because each engine is timed once and the ones worse in every respect are dropped before pairing.
+        \item Formats: bf16, W4A16, and W8A8 with dynamic scales and bf16 attention. Vector unit as wide as the array. Two NPUs with separate DRAMs only at level off, as reference.
         \item Least area wins; least power breaks ties.
     \end{itemize}
 \end{frame}
@@ -345,7 +351,7 @@
         \item The scratchpad holds a weight tile, an activation tile and an accumulator tile.
         \item Old rule: each has two buffers, and all three fit in half of the scratchpad.
         \item New rule: each has \textbf{one or two buffers}. One buffer leaves room for a larger tile, which moves fewer bytes, but the load of that operand is no longer hidden behind the computation.
-        \item The sweep tries both old tiling rules and the new one: the tile with the fewest DRAM bytes over all buffer choices. 193 of the 210 chosen designs use a single buffer somewhere.
+        \item The sweep tries both old tiling rules and the new one: the tile with the fewest DRAM bytes over all buffer choices. 73 of the 79 chosen designs use a single buffer somewhere.
         \item PyTorchSim always uses two buffers, so this is not checked on the simulator.
     \end{itemize}
 \end{frame}
@@ -356,52 +362,51 @@
         \vspace{0.4em}
         \item \textbf{$\pi_{0.5}$}: the norm modulation depends only on the denoising step, so it can be a table. The expert reads 27--28\% fewer weight bytes per step.
         \begin{itemize}
-            \item Smaller chip in 10 of 26 cases, e.g.\ 64.3 to 37.5~mm$^2$ at 100~ms and $k = 1$.
+            \item Smaller chip in 12 of 26 cases, e.g.\ 20.1 to 12.3~mm$^2$ at 100~ms and $k = 8$ with two engines.
         \end{itemize}
         \item \textbf{GR00T}: the cross-attention keys and values come from the VLM output alone, so they can be computed once per chunk.
         \begin{itemize}
-            \item Smaller chip in 14 of 26 cases, e.g.\ 3.8 to 2.6~mm$^2$ at 267~ms and $k = 8$ on one NPU.
+            \item Smaller chip in 13 of 26 cases, e.g.\ 3.8 to 2.6~mm$^2$ at 267~ms and $k = 8$ on one NPU.
         \end{itemize}
-        \item In the other cases the chip stays the same.
+        \item In the other cases the chip stays the same, or there is none.
     \end{itemize}
 \end{frame}
 
 % =================================================
 \section{Notes: Results}
 % =================================================
-\begin{frame}{With at Most 100~GB/s of DRAM and 8~MB of L2}
+\begin{frame}{What the Limits on DRAM and L2 Cost}
     \footnotesize
     \begin{center}
     \footnotesize
     \begin{tabular}{lrrr}
         \toprule
-        DRAM / L2 at most & no bound & 102.4~GB/s, 8~MB & 51.2~GB/s, 8~MB \\
+        DRAM / L2 at most & 409.6~GB/s, 32~MB & \textbf{102.4~GB/s, 8~MB} & 51.2~GB/s, 8~MB \\
         \midrule
-        Cases with a chip: one NPU / two engines (of 56) & 49 / 50 & 32 / 33 & 26 / 29 \\
-        Cases with a chip, one NPU at $k = 1$ (of 9) & 6 & 5 & 2 \\
-        L2 in least-area designs & 3 of 105 & 2 of 70 & 2 of 57 \\
-        DRAM interface share of area (median) & 56\% & 54\% & 45\% \\
-        Smaller chip: one NPU / two engines & 23 / 26 & 17 / 15 & 16 / 10 \\
+        Chips found: one NPU / two engines (of 56) & 50 / 50 & 37 / 37 & 28 / 28 \\
+        Chips found: one NPU at $k = 1$ (of 9) & 6 & 5 & 3 \\
+        L2 in least-area designs & 0 of 106 & 2 of 79 & 3 of 59 \\
+        DRAM interface share of area (median) & 45\% & 39\% & 32\% \\
+        Smaller chip: one NPU / two engines & 31 / 19 & 28 / 9 & 25 / 3 \\
         \bottomrule
     \end{tabular}
     \end{center}
     \begin{itemize}
-        \item The chips that remain are mostly identical, because they already used 51.2~GB/s or less.
-        \item Lost at both bounds: $\pi_{0.5}$ at 100~ms and TIC-VLA. RoboDual keeps only $k \ge 16$ (100~GB/s) or $k = 32$ (50~GB/s).
-        \item RoboDual's System 2 reads about 74~GB per run, or 185~GB/s at $k = 8$. An 8~MB L2 cannot hold weights of 40~MB to 1~GB.
-        \item With edge DRAM the limit is the \textbf{workload}: it needs fewer bytes per period (int4 weights, a smaller expert, fewer steps).
+        \item Most chips that remain keep their area: 69 of 79 against the first column, 43 of 59 against the second.
+        \item With 102.4~GB/s, TIC-VLA has no chip, RoboDual needs $k \ge 16$ and $\pi_{0.5}$ at 100~ms needs $k \ge 8$. With 51.2~GB/s, RoboDual needs $k \ge 24$ and $\pi_{0.5}$ at 100~ms has no chip.
+        \item At their trained $k$, without limits: RoboDual ($k = 8$) needs 204.8~GB/s on 22.5~mm$^2$, and TIC-VLA ($k = 20$) 409.6~GB/s on 41.7~mm$^2$.
     \end{itemize}
 \end{frame}
 
-\begin{frame}{Worked Example: $\pi_{0.5}$ at 100~ms, $k = 8$}
+\begin{frame}{Worked Example: $\pi_{0.5}$ at 100~ms, $k = 32$}
     \small
     \begin{itemize}
-        \item System 1: 10 denoising steps every 100~ms; 80~ms alone, 59 of them on DRAM. \\
-              $\to$ $128\times128$ engine, 4~MB, the chip's 204.8~GB/s set by System 1 (rules 1, 2).
-        \item System 2: 800~ms available. $\to$ $64\times64$ engine, 2~MB (rule 2).
-        \item One chip: System 1 92~ms, System 2 685~ms with sharing; one DRAM interface, 9.6 of 17.0~mm$^2$ (rules 1, 3).
-        \item No L2: the expert has 412~MB, read 100 times per second here (rule 4).
-        \item Least power instead: System-2 engine $128\times128$, 16~MB at 0.5~GHz; 25.7~mm$^2$, 4.16 instead of 4.69~W (rule 6).
+        \item System 1: 5 denoising steps every 100~ms. A $64\times64$ engine with 2~MB and 102.4~GB/s takes 85~ms, 67 of them on DRAM.
+        \item System 2: 3.2~s available. It needs 535~ms on the same engine, or 17~ms in each period, but only 15 are free.
+        \item \textbf{One engine} must grow to $128\times128$: 16.4~mm$^2$ (rules 1, 2).
+        \item \textbf{Two engines}: a $32\times32$ one for System 2 is enough: 9.8~mm$^2$, 4.8 of them DRAM interface (rule 3). With the shared DRAM, System 1 takes 96~ms and System 2 2,930~ms.
+        \item No L2: the expert has 212~MB in int4, read 50 times per second here (rule 4).
+        \item Least power instead: System-1 engine $128\times128$ at 0.75~GHz; 19.2~mm$^2$, 2.34 instead of 2.86~W (rule 6).
     \end{itemize}
 \end{frame}
 
@@ -414,35 +419,34 @@
         \cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
         Model & off & ch. & all & off & ch. & all & off & ch. & all \\
         \midrule
-        SmolVLA (500~ms) & 3.39 & 3.23 & 3.23 & 1.49 & 1.49 & 1.49 & 2.99 & 2.39 & 2.39 \\
-        SmolVLA (100~ms) & 14.65 & 14.97 & 14.65 & 4.59 & 4.59 & 4.43 & 4.87 & 4.35 & 4.27 \\
-        GR00T (267~ms) & 4.59 & 4.59 & 4.59 & 3.37 & 4.43 & 3.76 & 4.05 & 4.19 & 4.19 \\
-        GR00T (100~ms) & 14.65 & 14.65 & 14.65 & 6.99 & 6.99 & 6.83 & 7.64 & 7.72 & 7.72 \\
-        $\pi_{0.5}$ (500~ms) & 9.85 & 9.85 & 9.85 & 4.43 & 4.43 & 4.43 & 4.12 & 4.19 & 4.19 \\
-        $\pi_{0.5}$ (100~ms) & 64.26 & 64.26 & 64.26 & 14.97 & 24.25 & 14.97 & 19.08 & 17.00 & 16.68 \\
-        RoboDual (50~ms) & -- & -- & -- & 33.86 & 33.86 & 33.86 & 36.99 & 34.20 & 34.20 \\
-        TIC-VLA (100~ms) & -- & -- & -- & -- & -- & -- & 174.04 & -- & -- \\
-        TIC-VLA lean & -- & -- & -- & 33.86 & 64.26 & 33.86 & 40.96 & 39.23 & 38.59 \\
+        SmolVLA (500~ms) & 4.95 & 4.79 & 4.79 & 1.88 & 1.88 & 1.88 & 3.76 & 3.24 & 3.24 \\
+        SmolVLA (100~ms) & 16.39 & 44.37 & 16.39 & 6.15 & 6.15 & 6.15 & 5.64 & 7.36 & 7.36 \\
+        GR00T (267~ms) & 6.15 & 6.15 & 6.15 & 3.76 & 4.95 & 3.76 & 4.44 & 5.04 & 5.04 \\
+        GR00T (100~ms) & 16.39 & 44.82 & 16.39 & 8.55 & 8.55 & 8.55 & 8.03 & 9.83 & 9.83 \\
+        $\pi_{0.5}$ (500~ms) & 16.07 & 16.07 & 16.07 & 3.68 & 3.68 & 3.68 & 4.81 & 3.92 & 3.92 \\
+        $\pi_{0.5}$ (100~ms) & -- & -- & -- & 18.19 & 45.27 & 16.84 & 14.54 & 26.44 & 20.14 \\
+        RoboDual (67~ms) & -- & -- & -- & -- & -- & -- & 50.45 & -- & -- \\
         \bottomrule
     \end{tabular}
     \end{center}
     \begin{itemize}
         \footnotesize
-        \item mm$^2$. Two-engine columns: off = two NPUs with two DRAMs. --: no feasible design.
-        \item Checked against off, 121 cases: 35 smaller (one shared DRAM interface, single buffers), 39 larger (first-tile load, cost per tile), 32 equal, 15 without a chip. All is never larger than checked.
+        \item mm$^2$. Two-engine columns: off = two NPUs with two DRAMs. --: no feasible design, as for TIC-VLA.
+        \item Checked against off, 88 cases with a chip at off: 16 smaller (one shared DRAM interface, single buffers), 36 larger (first-tile load, cost per tile), 27 equal, 9 lost. All against checked: 20 of 79 smaller, none larger.
+        \item 16.4 to 44.8~mm$^2$ (GR00T, 100~ms): a $128\times128$ array misses the limit by 9\%, and the next array has four times the PEs.
     \end{itemize}
 \end{frame}
 
 \begin{frame}{The L2 Is Rarely Chosen}
     \begin{figure}
         \centering
-        \includegraphics[width=\textwidth,height=0.44\textheight,keepaspectratio]{p3b/mem_l2.pdf}
+        \includegraphics[width=\textwidth,height=0.38\textheight,keepaspectratio]{p3b/mem_l2.pdf}
     \end{figure}
     \footnotesize
     \begin{itemize}
-        \item With the L2 size fixed ($k = 8$, TIC-VLA $k = 20$, level all), the area grows by the L2's own area in 11 of 12 curves.
-        \item Only 4 of the 210 least-area designs have an L2, always for weights of System 1.
-        \item It pays only when it allows a slower DRAM. RoboDual at $k = 32$ (level checked): 8~MB of L2 (3.6~mm$^2$) halves the bandwidth to 102.4~GB/s, which saves 4.8~mm$^2$ of DRAM interface.
+        \item With the L2 size fixed ($k = 8$, level all), the area grows by the L2's own area in all six curves, except for 0.08~mm$^2$ in one.
+        \item Only 2 of the 79 least-area designs have an L2 (level checked): GR00T at 100~ms and $k = 1$ with 1~MB, $\pi_{0.5}$ at 100~ms and $k = 8$ on one NPU with 2~MB.
+        \item Both already use all the 102.4~GB/s we allow, so more bandwidth is not an option. Without the limits no chip has an L2.
     \end{itemize}
 \end{frame}
 
@@ -450,8 +454,8 @@
     \begin{itemize}
         \item Area: 1~MB of L2 (0.45~mm$^2$) = 9.6~GB/s of DRAM interface (0.6~mm$^2$ per 12.8~GB/s). A pinned MB pays if read about 9,200 times per second while System 1 runs.
         \item Power: 1~MB leaks 4.5~mW (0.01~W/mm$^2$) and saves 29~pJ per byte read (32~pJ DRAM, 3~pJ L2). It pays if read about 150 times per second on average.
-        \item Least power, level checked: L2 in 35 of 105 designs (every GR00T design, 1~MB; every RoboDual design, 16~MB), against 3 for least area.
-        \item L2 forced to zero: power up about 0.02~W for GR00T (saving 0.12--0.79~W) and 0.1~W for RoboDual (saving 0.09--0.79~W).
+        \item Least power, level checked: L2 in 36 of 79 designs (all 26 of GR00T, 1~MB; all 6 of RoboDual, 4~MB; 4 others at 100~ms), against 2 for least area.
+        \item L2 forced to zero: power up by at most 0.02~W for GR00T and 0.01~W for RoboDual. It matters where the DRAM is at its limit: 0.4 to 0.7~W for $\pi_{0.5}$ at 100~ms and $k = 8$.
     \end{itemize}
 \end{frame}
 
@@ -462,22 +466,21 @@
     \end{figure}
     \small
     \begin{itemize}
-        \item 100 feasible two-engine designs (checked, all): System 1 $\times1.02$--$1.49$ (median $\times1.10$), System 2 $\times1.03$--$1.50$ (median $\times1.14$).
+        \item 37 feasible two-engine designs (checked): System 1 $\times1.05$--$1.60$ (median $\times1.14$), System 2 $\times1.04$--$1.57$ (median $\times1.14$).
     \end{itemize}
 \end{frame}
 
 \begin{frame}{One Chip, Two NPUs or One NPU}
     \begin{itemize}
-        \item \textbf{Area, two engines on one chip against two separate NPUs} (56 cases, level checked): smaller at 32, larger at 19, no design at 5.
+        \item \textbf{Area, two engines on one chip against two separate NPUs}: smaller at 15, larger at 21, no design at 9 of 45 cases.
         \begin{itemize}
-            \item SmolVLA at $k = 8$: 2.4 instead of 3.0~mm$^2$. RoboDual at $k = 8$: 34.2 instead of 37.0.
-            \item TIC-VLA at $k = 8$ is lost: its two NPUs use 512~GB/s together, more than the largest DRAM of the grid.
+            \item The shared DRAM interface saves area, but the two NPUs have 102.4~GB/s each and are timed without the new memory costs, so the comparison favours them.
+            \item SmolVLA at $k = 8$: 3.2 instead of 3.8~mm$^2$. RoboDual at $k = 8$ is lost: its two NPUs together use more than 102.4~GB/s.
         \end{itemize}
         \vspace{0.5em}
-        \item \textbf{Power, two engines on one chip against one NPU} (49 cases, least-power chips): lower at 19, higher at 20, equal at 10. The median ratio is 1.00.
+        \item \textbf{Power, two engines on one chip against one NPU} (37 cases, least-power chips): lower at 11, higher at 21, equal at 5. The median ratio is 1.01, from 0.89 to 1.06.
         \begin{itemize}
-            \item Two engines save up to 8\% where one NPU needs a high clock to fit both systems (RoboDual at $k = 8$).
-            \item They cost up to 6\% more where both already run at 0.5~GHz (SmolVLA): the second array only adds leakage.
+            \item The second array only adds leakage when one NPU can already run at a low clock.
         \end{itemize}
     \end{itemize}
 \end{frame}
@@ -489,10 +492,10 @@
         \toprule
         Objective & Layout & Cases & S1 higher & Equal & S2 higher \\
         \midrule
-        Least area & two engines, one chip & 50 & 25 & 17 & 8 \\
-        Least area & one NPU & 49 & 9 & 31 & 9 \\
-        Least power & two engines, one chip & 50 & 20 & 20 & 10 \\
-        Least power & one NPU & 49 & 15 & 21 & 13 \\
+        Least area & two engines, one chip & 37 & 23 & 10 & 4 \\
+        Least area & one NPU & 37 & 17 & 15 & 5 \\
+        Least power & two engines, one chip & 37 & 6 & 28 & 3 \\
+        Least power & one NPU & 37 & 10 & 20 & 7 \\
         \bottomrule
     \end{tabular}
     \end{center}
@@ -550,9 +553,9 @@
         \item The rule for the shared DRAM rests on one point with partial overlap. The engines do not share the L2 bandwidth.
         \item The L2 was checked on one workload, with 64 lanes and 4 DRAM channels.
         \item The cost per tile misses narrow tiles by up to 24\%. The $32\times32$ NPU stays 15\% too fast.
-        \item The scratchpad energy uses the byte counts from before the new terms.
-        \vspace{0.6em}
-        \item These are the results of 2 December 2026. The report has the later ones: $\pi_{0.5}$ with 5 denoising steps, RoboDual at 15~Hz, only formats with evidence of keeping the accuracy, and at most 102.4~GB/s and 8~MB of L2.
+        \item The scratchpad energy uses the byte counts from before the new terms. Energy is counted per useful MAC: idle PEs of a too-large array cost only leakage.
+        \item The chips run at up to 1.5~GHz. Our own array (part 4) reaches about 0.8~GHz. With at most 0.75~GHz, 39 of the 42 one-NPU cases still have a chip, a median 1.36 times as large.
+        \item The rule uses the average DRAM traffic of System 2. In its busiest moment, 4 of the 37 two-engine chips would be up to 4\% late.
     \end{itemize}
 \end{frame}
 

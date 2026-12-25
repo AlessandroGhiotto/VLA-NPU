@@ -17,9 +17,9 @@ def main():
     y = range(len(cfgs))
     h = 0.36
     sim = [sm[c]["chunk_ms"] for c in cfgs]
-    ideal = [sm[c]["ideal_chunk_ms"] for c in cfgs]
+    ideal = [S.ideal(c)[1] for c in cfgs]
     ax.barh([i - h / 2 for i in y], sim, height=h, color=S.INK2, label="simulated (PyTorchSim)")
-    ax.barh([i + h / 2 for i in y], ideal, height=h, color="#c9c8c2", label="ideal (roofline bound per stage)")
+    ax.barh([i + h / 2 for i in y], ideal, height=h, color="#c9c8c2", label="ideal (longest of array, vector unit, DRAM)")
     for i, (a, b) in enumerate(zip(sim, ideal)):
         ax.text(a, i - h / 2, f" {a:,.0f} ms", va="center", fontsize=7.5, color=S.INK)
         ax.text(b, i + h / 2, f" {b:,.0f} ms", va="center", fontsize=7.5, color=S.INK2)
@@ -34,8 +34,8 @@ def main():
 
     fig, axs = plt.subplots(1, 2, figsize=(7.6, 2.6), sharey=True)
     S.share_bars(axs[0], labels, [{s: sm[c][f"{s}_pct"] for s in S.STAGES} for c in cfgs], "Simulated (PyTorchSim)")
-    S.share_bars(axs[1], labels, [{s: sm[c][f"ideal_{s}_pct"] for s in S.STAGES} for c in cfgs],
-                 "Ideal (perfect tiling)")
+    S.share_bars(axs[1], labels, [S.ideal(c)[0] for c in cfgs],
+                 "Ideal (no extra traffic)")
     S.stage_legend(fig)
     fig.suptitle("Stage shares vs array size", x=0.01, ha="left", fontsize=10)
     fig.tight_layout(rect=(0, 0.08, 1, 1))

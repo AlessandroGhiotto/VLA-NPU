@@ -15,9 +15,9 @@ def main():
 
     fig, ax = plt.subplots(figsize=(5.2, 3.4))
     sim = [sm[c]["chunk_ms"] for c in cfgs]
-    ideal = [sm[c]["ideal_chunk_ms"] for c in cfgs]
+    ideal = [S.ideal(c)[1] for c in cfgs]
     ax.plot(bw, sim, "-o", color=S.INK, ms=5, label="simulated (PyTorchSim, heuristic tiling)")
-    ax.plot(bw, ideal, "--s", color=S.MUTED, ms=5, label="ideal (each stage at its roofline bound)")
+    ax.plot(bw, ideal, "--s", color=S.MUTED, ms=5, label="ideal (longest of array, vector unit, DRAM)")
     for x, y in zip(bw, sim):
         ax.annotate(f"{y:,.0f}", (x, y), textcoords="offset points", xytext=(4, 5), fontsize=7.5, color=S.INK2)
     for x, y in zip(bw, ideal):
@@ -37,8 +37,8 @@ def main():
     labels = [f"{b:g} GB/s" for b in bw]
     S.share_bars(axs[0], labels, [{s: sm[c][f"{s}_pct"] for s in S.STAGES} for c in cfgs],
                  "Simulated (PyTorchSim)")
-    S.share_bars(axs[1], labels, [{s: sm[c][f"ideal_{s}_pct"] for s in S.STAGES} for c in cfgs],
-                 "Ideal (perfect tiling)")
+    S.share_bars(axs[1], labels, [S.ideal(c)[0] for c in cfgs],
+                 "Ideal (no extra traffic)")
     S.stage_legend(fig)
     fig.suptitle("Stage shares vs DRAM bandwidth (64×64 array)", x=0.01, ha="left", fontsize=10)
     fig.tight_layout(rect=(0, 0.07, 1, 1))

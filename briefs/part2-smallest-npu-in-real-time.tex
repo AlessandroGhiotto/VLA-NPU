@@ -249,7 +249,7 @@ The direction of the results is reliable: a larger $k$ never needs a larger NPU,
   \item GR00T uses NVIDIA's lightest documented input, two cameras with one image each. Three cameras with two images each would give System~2 about 3 times the work, and the whole model 2.4 times (est.). TIC-VLA was trained with varying delays, and its $k=20$ is the pace in simulation. On the real robot one run of System~2 took 34 to 48 periods.
   \item We assume that System~1 can interrupt System~2 between two operations, and we do not count the wait. For $\pi_{0.5}$, joining each new list of actions smoothly to the old one has a cost that we left out: on a desktop GPU it takes an inference from 76 to 97~ms.
 \end{itemize}
-The report and the slides still show older sizes for two models, for example 33.2~mm$^2$ for RoboDual and two NPUs for $\pi_{0.5}$ at $k=8$. The sizes in this brief are the right ones: $\pi_{0.5}$ now runs 5 steps of the action expert instead of 10, and RoboDual acts 15 times per second instead of 20, as in their papers.
+The sizes use the settings of the papers: 5 steps of the action expert for $\pi_{0.5}$, and 15 actions per second for RoboDual.
 
 \section{What comes next}
 Part 3 replaces the free 8-bit numbers with formats that have evidence of keeping the accuracy, and counts the time and the circuits for the conversions. It then puts both systems on one chip with a shared DRAM, and checks whether a second level of on-chip memory is worth its area.

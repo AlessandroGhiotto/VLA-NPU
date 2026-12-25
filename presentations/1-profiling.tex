@@ -34,7 +34,7 @@
 \subtitle{01 --- SmolVLA End-to-End Profiling on PyTorchSim}
 \author{Alessandro Ghiotto}
 \institute{Politecnico di Milano --- MSc in High Performance Computing Engineering}
-\date{October 2026}
+\date{October 2026, corrected December 2026}
 \setdepartment{}
 
 \begin{document}
@@ -70,7 +70,7 @@
 \begin{frame}{SmolVLA as a Workload}
     \begin{figure}
         \centering
-        \resizebox{0.9\textwidth}{!}{\input{../report/sections/fig_smolvla_workload}}
+        \resizebox{0.9\textwidth}{!}{\input{../figures/tikz/fig_smolvla_workload}}
     \end{figure}
     \vspace{-0.5em}
     \begin{itemize}
@@ -128,9 +128,9 @@
 \subsection{Method}
 \begin{frame}{Method: Roofline and Attribution}
     \begin{itemize}
-        \item \textbf{Roofline ideal} per stage ($F$ FLOPs, $Q$ compulsory bytes):
+        \item \textbf{Ideal time} per stage ($F$ FLOPs, $Q$ compulsory bytes, $P$ peak, $B$ bandwidth, $T_\text{vec}$ time of the vector unit):
         \[
-            T_\text{ideal} = \max\left(\frac{F}{P},\ \frac{Q}{B}\right)
+            T_\text{ideal} = \max\left(\frac{F}{P},\ \frac{Q}{B},\ T_\text{vec}\right)
         \]
         \item \textbf{Instruction-level replay} of every run (cycle-identical):
         \begin{itemize}
@@ -152,7 +152,7 @@
                 \item Chunk: \textbf{105 ms}.
                 \item Vision 60\%, prefix 8\%, denoise 32\%.
                 \item Layers far below their roofline bound.
-                \item Arrays busy only 15\% of the time.
+                \item The arrays compute for a third of the time, and reach 13\% of their peak.
             \end{itemize}
         \end{column}
         \begin{column}{0.6\textwidth}
@@ -166,12 +166,12 @@
 
 \begin{frame}{Edge NPUs: Where the Chunk Goes}
     \begin{itemize}
-        \item Chunk: \textbf{689 ms} on $64\times64$, \textbf{1030 ms} on $32\times32$.
-        \item Compute and bandwidth shrink together: what matters is the \textbf{ridge point}.
+        \item Chunk: \textbf{689 ms} on $64\times64$, \textbf{1028 ms} on $32\times32$.
+        \item $32\times32$ has a quarter of the compute and the same bandwidth: more time on the array and the vector unit, less waiting for DRAM.
     \end{itemize}
     \begin{figure}
         \centering
-        \includegraphics[width=0.95\textwidth]{p1/kernel_classes.pdf}
+        \includegraphics[width=0.85\textwidth]{p1/kernel_classes.pdf}
     \end{figure}
 \end{frame}
 
@@ -181,26 +181,26 @@
     \end{itemize}
     \begin{figure}
         \centering
-        \includegraphics[width=0.9\textwidth]{p1/kernel_timeline.pdf}
+        \includegraphics[width=0.86\textwidth]{p1/kernel_timeline.pdf}
     \end{figure}
 \end{frame}
 
 \subsection{Sweeps}
 \begin{frame}{Bandwidth Sweep ($64\times64$)}
     \begin{itemize}
-        \item Simulated: bandwidth-bound end to end (half the bandwidth, twice the time); vision dominates at every bandwidth.
+        \item Simulated: up to 51~GB/s, half the bandwidth means twice the time. Vision takes the most time at every bandwidth.
         \item Ideal: the action expert \textbf{takes over} as bandwidth drops.
     \end{itemize}
     \begin{figure}
         \centering
-        \includegraphics[width=0.85\textwidth]{p1/bandwidth_shares.pdf}
+        \includegraphics[width=0.78\textwidth]{p1/bandwidth_shares.pdf}
     \end{figure}
 \end{frame}
 
 \begin{frame}{Array-Size Sweep (51.2 GB/s)}
     \begin{itemize}
         \item Diminishing returns from $32\times32$ to $128\times128$.
-        \item Prefix and denoise stay pinned at the DRAM limit.
+        \item Denoise hardly gains (219, 193, 188 ms): it waits for DRAM.
     \end{itemize}
     \begin{figure}
         \centering
@@ -222,19 +222,19 @@
 
 \begin{frame}{Where the Time Goes}
     \begin{itemize}
-        \item The \textbf{array is not the bottleneck}: it streams at the ideal rate (up to padding).
-        \item Time is lost \textbf{waiting on DRAM} and on the vector unit.
+        \item $64\times64$ at 51~GB/s: two thirds of the time is only \textbf{waiting for DRAM}, a fifth is array time.
+        \item The \textbf{array} takes the largest share where bandwidth is high for its size: $32\times32$, and $64\times64$ at 205~GB/s.
     \end{itemize}
     \begin{figure}
         \centering
-        \includegraphics[width=0.92\textwidth]{p1/attribution_time.pdf}
+        \includegraphics[width=0.85\textwidth]{p1/attribution_time.pdf}
     \end{figure}
 \end{frame}
 
 \begin{frame}{Where the Traffic Comes From}
     \begin{itemize}
         \item \textbf{Vision}: weight re-reads, flash-attention K/V re-reads, kernel round trips.
-        \item \textbf{Denoise}: no tiling waste; extra traffic = round trips between small kernels.
+        \item \textbf{Denoise}: little tiling waste; three quarters of the extra traffic are round trips between small kernels.
     \end{itemize}
     \begin{figure}
         \centering
@@ -244,9 +244,9 @@
 
 \begin{frame}{Does the Action Expert Take Over?}
     \begin{itemize}
-        \item Forced tiling: helps prefix and vision, barely denoise.
-        \item No round trips (estimate): denoise gets close to its ideal.
-        \item Vision still far above compulsory traffic: 4 MB scratchpad, flash-attention tiling.
+        \item Forced tiling helps prefix and vision, not denoise. No round trips (estimate): denoise takes 1.4 to 1.6 times its ideal.
+        \item Vision still moves 14$\times$ its compulsory traffic: the attention tiling and the round trips do not change.
+        \item Our tiles left too much scratchpad free, so the gain (689 to 577~ms) is a lower limit.
     \end{itemize}
     \begin{figure}
         \centering
@@ -275,8 +275,8 @@
             \item Ideally: only memory-bound stages gain (denoise, connector, prefix above 124 FLOP/B).
             \item Simulated: vision gains too, its extra traffic made it memory-bound.
         \end{itemize}
-        \item \textbf{Array size} helps only compute-bound work: vision (and prefix), never denoise.
-        \item \textbf{Ridge point} sets the ideal split, not the NPU size: the higher the ridge, the larger the denoise share (ceiling: its share of the compulsory bytes).
+        \item \textbf{Array size} helps only compute-bound work: vision (and prefix), hardly denoise.
+        \item \textbf{Ridge point}: with one array, the higher the ridge, the larger the ideal denoise share. On the big NPU the vector unit sets vision's ideal time, so vision keeps 73\%.
     \end{itemize}
 \end{frame}
 
@@ -284,8 +284,8 @@
     \begin{itemize}
         \item \textbf{Scratchpad}:
         \begin{itemize}
-            \item \textit{Vision} needs capacity: best tiles reach its minimum GEMM traffic only at ${\approx}64$ MB.
-            \item The 16 MB big NPU still moves $10\times$: heuristic tiles (weights $4\times$), flash template (K/V $8\times$), kernel round trips $\Rightarrow$ the \textbf{mapping matters as much as the size}.
+            \item \textit{Vision} needs capacity: with the best tiles, its GEMMs move 1.3 to 1.8 times their minimum traffic at 4~MB, and almost the minimum at 16~MB (estimate).
+            \item The 16 MB big NPU still moves $10\times$: half of it are kernel round trips, the rest are re-reads by the tiles and by the attention template $\Rightarrow$ the \textbf{mapping matters as much as the size}.
             \item \textit{Action expert}: a bigger scratchpad does not help (working set $< 1$ MB); its cost is ${\approx}400$ MB of weights per step.
         \end{itemize}
         \vspace{0.5em}
@@ -302,8 +302,8 @@
     \begin{columns}[c]
         \begin{column}{0.4\textwidth}
             \begin{itemize}
-                \item Large vision GEMMs: good agreement.
-                \item Thin GEMMs (expert, VLM): SCALE-Sim much slower.
+                \item Large vision GEMMs: within 16\%.
+                \item Thin GEMMs (expert, VLM): SCALE-Sim needs up to $3.8\times$ the cycles.
                 \item Cause: per-fold weight load in SCALE-Sim vs double buffering in PyTorchSim.
             \end{itemize}
         \end{column}
@@ -322,13 +322,13 @@
 \begin{frame}{Takeaways and Next Steps}
     \begin{itemize}
         \item \textbf{Stage balance depends on the compiler as much as on the hardware}.
-        \item \textbf{The array is not the bottleneck}: DRAM traffic and vector work are.
+        \item \textbf{On most edge NPUs the time goes to DRAM}: the array is the largest share only at high bandwidth for its size.
         \item \textbf{Opposite demands}: vision $\to$ compute + capacity; action expert $\to$ bandwidth + precision.
         \vspace{0.8em}
-        \item \textbf{Part 2}: design-space exploration with SCALE-Sim
+        \item \textbf{Part 2}: the smallest NPU that runs a VLA in time
         \begin{itemize}
-            \item Array size, dataflow, scratchpad size, bandwidth, precision, one at a time.
-            \item Towards a heterogeneous edge NPU for VLAs.
+            \item Make the two simulators agree, add larger models, set a limit on the time.
+            \item Sweep array, scratchpad, bandwidth, clock and precision.
         \end{itemize}
     \end{itemize}
 \end{frame}

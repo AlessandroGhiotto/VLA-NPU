@@ -276,11 +276,11 @@ def best_by_scheme(space):
     return out
 
 
-def best_by_vec(space):
-    """Least-area designs under "all schemes, mixing" with the vector width fixed to 1, 2 or 4 on every NPU."""
+def best_by_vec(space, schemes=ALL):
+    """Least-area designs with mixing over `schemes` and the vector width fixed to 1, 2 or 4 on every NPU."""
     space, out = _margin(space), []
     for v in VEC_MULTS:
-        rows = [r for r in space if r["scheme"] in set(ALL) and r["vec_mult"] == v]
+        rows = [r for r in space if r["scheme"] in set(schemes) and r["vec_mult"] == v]
         out += [{"vec_mult_fixed": v, **d} for d in _best(rows, True)]
     return out
 
@@ -457,6 +457,7 @@ def main():
     write("designs_margin10.csv", best_designs(space, margin=1.1))
     write("by_scheme.csv", best_by_scheme(space))
     write("vec_width.csv", best_by_vec(space))
+    write("vec_width_supported.csv", best_by_vec(space, SUPPORTED))
     DS.write_sizes(OUT / "space_size.csv", space_sizes())
     shown = {m["k_trained"] for m in RT.MODELS.values()} | {1, 8}
     print(f"\n{'scheme set':25s} {'model':17s} {'point':13s} {'k':>2s} {'design':21s} {'area':>7s} {'W':>6s} "

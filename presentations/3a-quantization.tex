@@ -1,3 +1,9 @@
+% SOURCES (paths from the repo root; recomputed 2026-12-25). "Formats with evidence" = SUPPORTED in src/p3_quant/formats.py.
+% Chosen formats, areas, ratios: results/p3_quant/designs.csv, sets "supported schemes, mixing", "all schemes, mixing",
+%   "part 2 (no conversions)", "bf16 at least"; 107 cases with a design, 81 without the "common" points.
+% Time split: bounds.csv, "part-1 edge NPU". One format everywhere: by_scheme.csv. Vector width: vec_width_supported.csv.
+% Wait for a running System-2 kernel: blocking.csv. 8 and 20 of 20 observations: results/p4_ideas/accuracy_gate.csv.
+% Checks on PyTorchSim: spot_conversions.csv.
 \documentclass[light]{theme-beamer}
 
 \usepackage[english]{babel}
@@ -9,7 +15,7 @@
 % colours of the two systems in the diagrams (same as the plots)
 \definecolor{sysii}{HTML}{2A78D6}
 \definecolor{sysi}{HTML}{EDA100}
-% format colours of the data-path figures (report/main.tex)
+% format colours of the data-path figures (figures/tikz)
 \definecolor{visc}{HTML}{2A78D6}
 \definecolor{conc}{HTML}{EB6834}
 \definecolor{prec}{HTML}{1BAF7A}
@@ -37,7 +43,7 @@
 \subtitle{03a: Quantization in the Cost Model}
 \author{Alessandro Ghiotto}
 \institute{Politecnico di Milano, MSc in High Performance Computing Engineering}
-\date{November 2026}
+\date{November 2026, updated December 2026}
 \setdepartment{}
 
 \begin{document}
@@ -54,7 +60,8 @@
         \item Part 2 treated int8 as one byte per element and a smaller PE, with no conversions.
         \item Part 3a \textbf{models quantization}: every tensor has a format, and every conversion is an operation with its own cost.
         \vspace{0.8em}
-        \item Accuracy is not evaluated; we use schemes the literature reports to work.
+        \item We keep the formats with \textbf{evidence that the robot still works}: from papers, and from our check on SmolVLA.
+        \item ``Any format'' is shown only as the best case.
         \item The conversions are checked on PyTorchSim.
     \end{itemize}
 \end{frame}
@@ -67,7 +74,7 @@
         \item Every $s$ steps a new inference starts. Its chunk arrives $d$ steps later.
     \end{itemize}
     \begin{center}
-    \resizebox{!}{0.45\textheight}{\input{../report/sections/fig_rtc_timing}}
+    \resizebox{!}{0.45\textheight}{\input{../figures/tikz/fig_rtc_timing}}
     \end{center}
     \begin{itemize}
         \item The first $d$ actions of the new chunk are fixed to what the robot already executed.
@@ -131,7 +138,7 @@
 % =================================================
 \begin{frame}{The Data Path of One NPU}
     \begin{center}
-    \resizebox{!}{0.75\textheight}{\input{../report/sections/fig_datapath_hw}}
+    \resizebox{!}{0.75\textheight}{\input{../figures/tikz/fig_datapath_hw}}
     \end{center}
 \end{frame}
 
@@ -143,7 +150,7 @@
         \vspace{0.8em}
         \item Rescale on the vector unit: the int32 output goes \textbf{to DRAM and back}.
         \item Rescale unit at the array output: the int32 sums \textbf{stay on chip}.
-        \item In $\pi_{0.5}$'s action expert the conversions add about three vector kernels per layer.
+        \item In $\pi_{0.5}$'s action expert the conversions add up to seven kernels per layer, to the 34 it has.
     \end{itemize}
 \end{frame}
 
@@ -169,7 +176,8 @@
             \item attention in int8 or in bf16;
             \item rescale on the vector unit or on a rescale unit at the array output.
         \end{itemize}
-        \item One NPU may run its two systems under different schemes.
+        \item \textbf{With evidence}: all rows of the table, W8A8 only with dynamic scales and bf16 attention.
+        \item Our check: does the format change SmolVLA's actions less than its random start does? Static W8A8: yes on 8 of 20 observations; dynamic with bf16 attention: 20 of 20.
     \end{itemize}
 \end{frame}
 
@@ -188,11 +196,12 @@
 % =================================================
 \begin{frame}{Which Scheme for Which System}
     \begin{itemize}
-        \item System 2: \textbf{W8A8}, static scales, \textbf{int8 attention}, almost everywhere.
-        \item System 1: the same, except GR00T, whose large expert takes \textbf{W4A16}.
-        \item Rescale on the vector unit or on the array: both are chosen often; which one depends on the design point.
+        \item Among the formats with evidence, the search picks \textbf{W4A16} and \textbf{bf16}, never W8A8.
+        \item System 1: W4A16 in 58 of 107 cases. It reads its weights again at every denoising step, so smaller weights save DRAM time.
+        \item System 2: W4A16 in 60 of 107. bf16 wins where bandwidth is not the limit, because it needs no unit to expand the weights.
         \vspace{0.8em}
-        \item Not chosen at any design point: dynamic scales, bf16 attention, W8A16.
+        \item Why not W8A8: its array must multiply both int8 and bf16, and its weights take twice the bytes of int4.
+        \item If any format were accurate enough, W8A8 with static scales and int8 attention would win almost everywhere.
     \end{itemize}
 \end{frame}
 
@@ -203,22 +212,22 @@
     \end{figure}
     \small
     \begin{itemize}
-        \item With conversions, the NPUs are \textbf{about as small} as with part 2's free int8, and about half the size of bf16 ones.
-        \item Smaller than part 2 only with int4 weights: GR00T's System 1 on two NPUs.
-        \item The exception is TIC-VLA on two NPUs.
+        \item Formats with evidence: a median \textbf{1.3 times} the area of part 2's free int8, and 0.73 times that of bf16 or fp32 only.
+        \item With int4 weights a few NPUs are smaller than in part 2: GR00T on two NPUs, RoboDual on one.
+        \item Any format: about the area of part 2, except TIC-VLA on two NPUs.
     \end{itemize}
 \end{frame}
 
 \begin{frame}{What the Conversions Cost: Time}
     \begin{figure}
         \centering
-        \includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{p3/quant_split_main.pdf}
+        \includegraphics[width=\textwidth,height=0.45\textheight,keepaspectratio]{p3/quant_split_main.pdf}
     \end{figure}
     \small
     \begin{itemize}
         \item $\pi_{0.5}$ on the part-1 NPU ($64 \times 64$, 4~MB, 51.2~GB/s, 1~GHz).
-        \item The rescale on the array \textbf{halves} the conversion time.
-        \item On the chosen one-NPU designs at $k = 1$, conversions take a few percent to a fifth of a system's time.
+        \item W8A8: the rescale on the array cuts the conversion time to \textbf{about a quarter}.
+        \item System 1 waits for DRAM: W4A16 is the fastest with evidence. System 2 is limited by the array: W4A16 and bf16 take the same time.
     \end{itemize}
 \end{frame}
 
@@ -227,13 +236,13 @@
 % =================================================
 \begin{frame}{Takeaways and Limits}
     \begin{itemize}
-        \item With the conversions counted, \textbf{integer weights} still give the smallest NPUs.
-        \item W8A8 with static scales and int8 attention for most systems; W4A16 for a large, weight-bound expert.
+        \item With the conversions and only formats with evidence, the NPUs are about \textbf{1.3 times} as large as in part 2.
+        \item \textbf{W4A16} where the weights limit the time, bf16 elsewhere. W8A8 is never the smallest.
         \item A vector unit as wide as the array is usually enough.
         \vspace{0.6em}
         \item Limits
         \begin{itemize}
-            \item Byte widths and operation counts come from the literature; no accuracy evaluation.
+            \item The evidence is papers and 20 observations, not a robot. For int4 weights, only papers.
             \item Every kernel goes through DRAM, also the int32 output of the vector rescale.
             \item A higher clock costs no area.
         \end{itemize}
@@ -284,17 +293,18 @@
 
 \begin{frame}{One Layer of $\pi_{0.5}$'s Action Expert}
     \begin{center}
-    \resizebox{!}{0.74\textheight}{\input{../report/sections/fig_datapath_layer}}
+    \resizebox{!}{0.68\textheight}{\input{../figures/tikz/fig_datapath_layer}}
     \end{center}
+    \footnotesize Drawn for W8A8 with static scales and int8 attention, 37 kernels. W8A8 with evidence has 39, W4A16 has 34.
 \end{frame}
 
 \begin{frame}{Sweep and Tiling in Detail}
     \begin{itemize}
-        \item Array 32 to 512, scratchpad 32 to 256~KB per lane, DRAM 12.8 to 409.6~GB/s, clock 0.5 to 1.5~GHz, 13 schemes for each system, vector unit 1, 2 or 4 times as wide as the array.
+        \item Array 32 to 512, scratchpad 32 to 256~KB per lane, DRAM 12.8 to 409.6~GB/s, clock 0.5 to 1.5~GHz, 12 formats with conversions for each system (6 of them with evidence), vector unit 1, 2 or 4 times as wide as the array.
         \item Least area wins; least average power breaks ties. The clock costs no area, so it only trades time for power.
         \vspace{0.6em}
         \item Weight-stationary array. The tiles of inputs, weights and accumulators must fit in half of the scratchpad (PyTorchSim's rule).
-        \item Two tiling rules: PyTorchSim's (the largest tile that fits) or the tile with the fewest DRAM bytes. All 80 chosen designs use the second.
+        \item Two tiling rules: PyTorchSim's (the largest tile that fits) or the tile with the fewest DRAM bytes. All 107 chosen designs use the second.
     \end{itemize}
 \end{frame}
 
@@ -305,10 +315,10 @@
         \begin{itemize}
             \item Each NPU has its own array, scratchpad, DRAM, scheme, vector width and clock.
             \item The System-2 output crosses a link; its traffic is reported, not costed.
-            \item In about half of these designs the clocks differ, and System 2 is then the slower one.
+            \item In 28 of these 51 designs the clocks differ: System 2 has the slower one in 16, the faster in 12.
         \end{itemize}
         \vspace{0.6em}
-        \item On one NPU, System 1 must wait for the running System-2 kernel. We checked the 49 chosen designs with this wait added: none misses its deadline. The wait takes 6\% of System 1's spare time (median), at most 31\%.
+        \item On one NPU, System 1 must wait for the running System-2 kernel. We checked the 50 chosen designs with this wait added: none misses its deadline. The wait takes 7\% of System 1's spare time (median), at most 35\%.
     \end{itemize}
 \end{frame}
 
@@ -325,13 +335,10 @@
 \begin{frame}{All Limits}
     \begin{itemize}
         \item Byte widths and operation counts come from the literature, not from a simulator.
-        \item No accuracy evaluation; int8 attention goes beyond what was validated on VLAs.
-        \item The PE for int8 and bf16 is charged as two PEs, an upper bound.
+        \item The evidence on accuracy comes from papers and from 20 observations of SmolVLA, not from a robot. Static W8A8 and int8 attention have none.
+        \item The PE for int8 and bf16 is charged as two PEs, an upper bound. At the area of a bf16 PE, W8A8 would make 3 of the 42 one-engine chips of part 3b smaller, by at most 3\%.
         \item The conversion between two systems with different schemes is not counted (at most 18~MB per System-2 output).
-        \item With the int32 sums stored in 2 bytes instead of 4, 9 of 80 designs change (area down by up to 16\%).
         \item The model is optimistic on wide fused conversion kernels.
-        \vspace{0.6em}
-        \item These are the results of November 2026. The report has the later ones: $\pi_{0.5}$ with 5 denoising steps, RoboDual at 15~Hz, and only formats with evidence of keeping the accuracy.
     \end{itemize}
 \end{frame}
 
@@ -346,20 +353,20 @@
         \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
         Model & part 2 & quant. & part 2 & quant. & part 2 & quant. \\
         \midrule
-        SmolVLA & 2.6 & 3.4 & 1.5 & 1.5 & 3.0 & 3.0 \\
-        GR00T N1.7 (267~ms) & 4.4 & 4.6 & 3.3 & 3.4 & 4.7 & 4.1 \\
-        GR00T N1.7 (100~ms) & 14.7 & 14.7 & 6.8 & 7.0 & 8.3 & 7.6 \\
-        $\pi_{0.5}$ & 7.5 & 9.9 & 4.4 & 4.4 & 3.6 & 4.1 \\
-        RoboDual & -- & -- & 33.2 & 33.9 & 36.5 & 36.9 \\
-        TIC-VLA & -- & -- & -- & -- & 43.1 & 174.0 \\
-        TIC-VLA lean & -- & -- & 33.2 & 33.9 & 33.5 & 36.0 \\
+        SmolVLA & 2.6 & 4.0 & 1.5 & 1.9 & 3.0 & 3.8 \\
+        GR00T N1.7 (267~ms) & 4.4 & 6.1 & 3.3 & 3.8 & 4.7 & 4.4 \\
+        GR00T N1.7 (100~ms) & 14.6 & 16.4 & 6.8 & 8.5 & 8.3 & 8.0 \\
+        $\pi_{0.5}$ & 7.4 & 16.1 & 2.1 & 3.7 & 3.0 & 4.8 \\
+        RoboDual & -- & -- & 23.6 & 21.2 & 16.1 & 23.7 \\
+        TIC-VLA & -- & -- & -- & -- & 43.1 & 180.4 \\
+        TIC-VLA lean & -- & -- & 33.2 & 58.8 & 33.5 & 47.3 \\
         \bottomrule
     \end{tabular}
     \vspace{0.5em}
     \begin{itemize}
         \small
-        \item Area in mm$^2$. Part 2: int8 without conversions. Quant.: least area over all other schemes. --: no feasible design.
-        \item 79 points: median ratio 1.02; equal at 16, smaller at 18. TIC-VLA, $k = 20$: 23.6 vs 28.4 (one NPU), 24.5 vs 25.1 (two).
+        \item Area in mm$^2$. Part 2: int8 without conversions. Quant.: least area over the formats with evidence. --: no feasible design.
+        \item 81 points: median ratio 1.32, smaller at 18. Over any format: 1.02. TIC-VLA, $k = 20$: 23.6 vs 32.1 (one NPU), 24.5 vs 37.7 (two).
     \end{itemize}
 \end{frame}
 
@@ -372,31 +379,31 @@
 
 \begin{frame}{Scheme Statistics}
     \begin{itemize}
-        \item 80 cases with a design. System 2: W8A8 static with int8 attention at 71 (rescale on the vector unit 43, on the array 28), W4A16 at 9.
-        \item System 1: W8A8 with the rescale on the array 39, on the vector unit 23, W4A16 18.
-        \item Area against the same scheme with one change (median):
+        \item 107 cases with a design, formats with evidence. One NPU (56): W4A16 for both systems in 40, bf16 for both in 16.
+        \item Two NPUs (51): each system picks its own. W4A16 for System 2 and bf16 for System 1 in 17, the reverse in 15, bf16 for both in 16, W4A16 for both in 3.
+        \item The same format on every NPU, median area:
         \begin{itemize}
-            \item bf16 attention instead of int8: $1.32\times$;
-            \item dynamic scales instead of static: $1.00\times$ (rescale on the array), $1.08\times$ (on the vector unit);
-            \item only fp32 and bf16: $1.9\times$ (from $1.1$ to $2.4\times$).
+            \item W4A16 over bf16: $0.80\times$;
+            \item W8A8 with evidence (rescale on the array) over W4A16: $1.15\times$, and never below $1.02\times$;
+            \item W8A8 with evidence over bf16: $1.06\times$, from $0.65$ to $1.29\times$;
+            \item bf16 attention over int8 attention (static scales, rescale on the array): $1.35\times$.
         \end{itemize}
-        \item On the part-1 NPU, with W8A8 static and int8 attention, the conversions take 5.5 to 37\% of a system's time with the rescale on the vector unit, 1.8 to 21\% on the array.
-        \item No one-NPU design mixes two schemes: its PEs would need both formats, charged as the sum of the two PEs. With two NPUs each picks its own, e.g.\ W8A8 for System 2 and W4A16 for GR00T's System 1.
+        \item On the part-1 NPU, the conversions of W8A8 with evidence take 5 to 25\% of a system's time with the rescale on the vector unit, 1 to 7\% on the array.
+        \item Any format: W8A8 with static scales and int8 attention at 96 of 107 (System 2) and 86 of 107 (System 1), W4A16 at the others.
     \end{itemize}
 \end{frame}
 
 \begin{frame}{The One Large Change: TIC-VLA at $k = 8$}
     \begin{itemize}
-        \item On two NPUs, System 2 has $8 \times 100$~ms. In part 2 it took 796~ms on a $256\times256$ array.
-        \item With the conversions no W8A8 NPU of the grid fits: it needs a $512\times512$ W4A16 array, and the area grows about four times.
+        \item On two NPUs, System 2 has $8 \times 100$~ms. In part 2 it took 796~ms on a $256\times256$ array with 409.6~GB/s, the largest bandwidth of the grid.
+        \item With the conversions, that array is too slow in every format. It needs a $512\times512$ W4A16 array, and the area goes from 43.1 to 180.4~mm$^2$.
         \vspace{0.6em}
-        \item On the part-1 NPU, TIC-VLA's System 2 goes from 5.08~s to 6.16~s with the best W8A8 scheme:
+        \item On the part-1 NPU, TIC-VLA's System 2 goes from 5.08~s (part 2) to:
         \begin{itemize}
-            \item $+634$~ms of DRAM time, because the non-linear operations use bf16, twice the bytes;
-            \item $+426$~ms of conversions, about 330 of them for the int8 attention;
-            \item $+22$~ms of start-up time of the added kernels.
+            \item 5.51~s with W4A16: 0.42~s more of DRAM time, because all activations are in bf16, twice the bytes;
+            \item 6.70~s with W8A8 with evidence, rescale on the array: 1.27~s more of DRAM time, 0.14~s of conversions, 0.15~s to find the largest value for the dynamic scales.
         \end{itemize}
-        \item At its trained $k = 20$ the difference is small: 28.4 instead of 23.6~mm$^2$ on one NPU.
+        \item At its trained $k = 20$ the difference is smaller: 32.1 instead of 23.6~mm$^2$ on one NPU.
     \end{itemize}
 \end{frame}
 
@@ -407,8 +414,8 @@
     \end{figure}
     \small
     \begin{itemize}
-        \item In most designs, as wide as the array: x1 gives the least area at 71 of 80 points; x4 costs up to $1.64\times$.
-        \item Exceptions: TIC-VLA and GR00T at 10~Hz, where the vector work is large. There a wider unit saves up to a third of the area.
+        \item In most designs, as wide as the array: x1 gives the least area at 92 of 107 points; x4 costs up to $1.51\times$.
+        \item Exceptions: mostly TIC-VLA. At $k = 20$ on one NPU, a unit twice as wide allows a smaller array: 32.1 instead of 58.1~mm$^2$.
     \end{itemize}
 \end{frame}
 
@@ -419,9 +426,9 @@
     \end{figure}
     \small
     \begin{itemize}
-        \item The papers' deadlines go from 50 to 500~ms. Here System 1 has 100~ms everywhere: SmolVLA replans every 3 actions, $\pi_{0.5}$ every 5. RoboDual keeps its 50~ms.
-        \item At large $k$, $\pi_{0.5}$ then needs about as much area as RoboDual and TIC-VLA lean; SmolVLA and GR00T stay the smallest.
-        \item From $k = 8$, $\pi_{0.5}$'s area stops falling: its System 1 alone sets it.
+        \item The usual limits go from 67 to 500~ms. Here System 1 has 100~ms everywhere: SmolVLA replans every 3 actions, $\pi_{0.5}$ every 5. RoboDual keeps its 67~ms.
+        \item At $k = 32$ on one NPU: SmolVLA 3.8, GR00T and RoboDual 6.1, $\pi_{0.5}$ 8.5, TIC-VLA lean 21.2, TIC-VLA 30.5~mm$^2$.
+        \item On two NPUs the area of SmolVLA and GR00T stops falling at $k = 8$: System 1 alone sets it.
     \end{itemize}
 \end{frame}
 

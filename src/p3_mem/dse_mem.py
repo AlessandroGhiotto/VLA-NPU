@@ -57,7 +57,7 @@ L2, clock, with the partner scheme equal to the own scheme (the selection uses e
   python3 src/p3_mem/dse_mem.py
   -> results/p3_mem/space.csv, designs.csv, ablation.csv
      designs_supported.csv (only formats.SUPPORTED), designs_margin10.csv and designs_supported_margin10.csv (every
-     predicted time 10% longer)
+     predicted time 10% longer), and *_supported versions of ablation, designs_power and objective
   MEM_BW_MAX=inf MEM_L2_MAX=inf MEM_OUT=p3_mem_unbounded python3 src/p3_mem/dse_mem.py   (without the limits)
 """
 import csv
@@ -909,8 +909,9 @@ def main():
     t0 = time.time()
     space = sweep(option_sets=OPTION_SETS)
     t1 = time.time()
-    designs, supported, margin10, supported10, designs_pw = select(space, [
-        {}, {"supported": True}, {"margin": 1.1}, {"supported": True, "margin": 1.1}, {"objective": "power"}])
+    designs, supported, margin10, supported10, designs_pw, supported_pw = select(space, [
+        {}, {"supported": True}, {"margin": 1.1}, {"supported": True, "margin": 1.1}, {"objective": "power"},
+        {"supported": True, "objective": "power"}])
     print(f"  designs: {time.time() - t1:.0f} s", flush=True)
     write("designs.csv", add_worst_window(designs))
     write("designs_supported.csv", add_worst_window(supported))
@@ -919,7 +920,10 @@ def main():
     DS.write_sizes(OUT / "space_size.csv", space_sizes())
     abl = ablation(designs)
     write("ablation.csv", abl)
+    write("ablation_supported.csv", ablation(supported))
     write("designs_power.csv", designs_pw)
+    write("designs_supported_power.csv", supported_pw)
+    write("objective_supported.csv", objective_table(supported, supported_pw))
     obj = objective_table(designs, designs_pw)
     write("objective.csv", obj)
     t2 = time.time()

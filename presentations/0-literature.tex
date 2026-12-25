@@ -56,7 +56,7 @@
 % \end{frame}
 
 % =================================================
-% Efficeint processing of DNNs
+% Efficient processing of DNNs
 % =================================================
 \section{Foundations of DNN accelerators}
 \subsection{Efficient Processing of DNNs}
@@ -108,7 +108,7 @@
             \begin{figure}
                 \centering
                 \includegraphics[width=1.1\textwidth]{dnns-5.15.png}
-                \caption{Datalow architectures}
+                \caption{Dataflow architectures}
             \end{figure}
         \end{column}
     \end{columns}
@@ -254,7 +254,7 @@
 % =================================================
 % Transformer
 % =================================================
-\section{Transfomers}
+\section{Transformers}
 \begin{frame}{Transformer Architecture}
     \vspace{-1cm}
     \begin{columns}[c]
@@ -393,7 +393,7 @@
     \end{columns}
 \end{frame}
 
-\begin{frame}{$\pi_0$: Training}
+\begin{frame}{$\pi_0$: Inference and Training}
     \begin{columns}[c]
         \begin{column}{0.55\textwidth}
             \begin{itemize}
@@ -503,7 +503,7 @@
                 \vspace{0.5em}
                 \item \textbf{MolmoAct (Action Reasoning Model)}:
                 \begin{itemize}
-                    \item Multi-stage: depth tokenization $\to$ spatial planning (visual CoT waypoints) $\to$ flow-matching action expert.
+                    \item Multi-stage: depth tokenization $\to$ spatial planning (visual CoT waypoints) $\to$ action tokens. MolmoAct2 uses a flow-matching action expert instead.
                 \end{itemize}
             \end{itemize}
         \end{column}
@@ -599,7 +599,7 @@
                     \item \textit{Primary Bottleneck}: Autoregressive generation (CoT reasoning) accounts for $\approx 75\%$ of full-model latency.
                     \item \textit{Memory-Bandwidth Bound}: Thor provides $5\times$ the compute of Orin, but latency improves by only $1.4\times$.
                 \end{itemize}
-                \item \textbf{Simulated 100B Parameter Scaling}: GDDR7 and PIM improve control frequency.
+                \item \textbf{Simulated 100B Parameter Scaling}: GDDR7 and PIM improve control frequency, but it stays below the 10--20~Hz needed.
             \end{itemize}
         \end{column}
 

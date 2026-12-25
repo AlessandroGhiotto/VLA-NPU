@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Least feasible area against the L2 size, with the L2 size fixed (host) -> results/p3_mem/l2_curve.csv.
+"""Least feasible area against the L2 size, with the L2 size fixed (host) -> results/p3_mem/l2_curve.csv (any
+format) and l2_curve_supported.csv (only formats.SUPPORTED).
 
 Runs dse_mem's own selection (both systems, all period and deadline constraints, the kinds "one NPU, S2 every k"
 and "two engines, one chip, S2 every k", areas from hw_cost / configs/p2/energy.json) once per L2 size of
@@ -26,8 +27,10 @@ COLS = ["model", "point", "k", "design", "level", "l2_mb", "feasible", "area_mm2
 
 def main():
     space = M.sweep(models=list(POINTS), levels=("checked", "all"))
-    out = []
-    for l2, designs in zip(M.L2_GRID, M.select(space, [{"l2_only": l2} for l2 in M.L2_GRID])):
+    variants = [(name, l2, {"l2_only": l2, "supported": sup}) for name, sup in
+                (("l2_curve.csv", False), ("l2_curve_supported.csv", True)) for l2 in M.L2_GRID]
+    out = {}
+    for (name, l2, _), designs in zip(variants, M.select(space, [kw for _, _, kw in variants])):
         for d in designs:
             if d["options"] or d["design"] not in KINDS:
                 continue
@@ -36,12 +39,13 @@ def main():
                 continue
             row = {c: d.get(c, "") for c in COLS}
             row["l2_mb"] = l2
-            out.append(row)
-    with (M.OUT / "l2_curve.csv").open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=COLS)
-        w.writeheader()
-        w.writerows(out)
-    print(len(out), "rows")
+            out.setdefault(name, []).append(row)
+    for name, rows in out.items():
+        with (M.OUT / name).open("w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=COLS)
+            w.writeheader()
+            w.writerows(rows)
+        print(name, len(rows), "rows")
 
 
 if __name__ == "__main__":

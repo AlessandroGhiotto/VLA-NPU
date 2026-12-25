@@ -5,7 +5,7 @@
   tensor_map.csv       every L2 candidate (hierarchy.l2_items) and per-model groups: size (MB) and reads per second
   breakeven.json       when 1 MB of L2 pays: in area (reads/s during the System-1 run) and in power (average reads/s),
                        from configs/p2/energy.json; the largest L2 of the sweep; the ridge of the 64x64 edge NPU;
-                       the range of System 1's duty T_S1 / P1 in the least-area designs (needs designs.csv)
+                       the range of System 1's duty T_S1 / P1 in the least-area designs (needs designs_supported.csv)
 """
 import csv
 import json
@@ -23,7 +23,7 @@ import realtime as RT  # noqa: E402
 import stages as ST  # noqa: E402
 
 OUT = DM.OUT                             # results/p3_mem, or results/$MEM_OUT (dse_mem)
-SCHEME = "W8A8 static attn-int8 rescale-vector"     # the scheme the sweep chooses most often
+SCHEME = "W4A16"                                     # the supported scheme the sweep chooses most often
 RIDGE_LANES, RIDGE_GBS = 64, 51.2                    # edge 64x64 NPU, 1 GHz, LPDDR5 x4
 
 
@@ -89,7 +89,7 @@ def breakeven():
             "ridge_macs_per_byte": RIDGE_LANES * RIDGE_LANES / RIDGE_GBS}
 
 
-def s1_duty_range(designs="designs.csv"):
+def s1_duty_range(designs="designs_supported.csv"):
     """(min, max) of T_S1 / P1 over the feasible least-area designs at level checked without workload options, each
     row divided by the period of its own operating point (dse_quant.operating_points)."""
     import dse_quant as DQ

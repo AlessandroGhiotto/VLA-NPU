@@ -210,7 +210,7 @@ The simulated shares are less general. They describe SmolVLA with PyTorchSim's c
   \item Everything is in 32-bit. With 16 or 8 bits an NPU moves less data and waits less for DRAM.
   \item PyTorchSim cannot keep results on chip between operations. If it could, we estimate about 360~ms instead of 577 on the $64\times64$ NPU with 51~GB/s and our rule.
   \item Our rule kept too much scratchpad free, for two extra output blocks that PyTorchSim does not reserve. With the right amount, the vision encoder would move about 0.9~GB less per image, out of 4.8 (est.). We did not repeat the simulation, so the gain from 689 to 577~ms is a lower limit. The conclusion stays the same: at 12.8~GB/s the action expert would reach about 38\% (est.).
-  \item The ideal time uses the vector work as PyTorchSim compiles it, and assumes that the three units overlap perfectly. The report leaves the vector unit out of the ideal time. For the large NPU it has 21~ms instead of 46, and 51\% vision and 41\% action expert instead of 73\% and 21\%.
+  \item The ideal time uses the vector work as PyTorchSim compiles it, and assumes that the three units overlap perfectly.
   \item The two simulators agree within 16\% on the large matrix products of the vision encoder, but on those of the action expert SCALE-Sim needs up to 3.8 times the cycles. It loads the weights and computes in sequence, while PyTorchSim loads the next weights during the computation. PyTorchSim is also slightly optimistic: with only 50 tokens, a real $64\times64$ array would need up to 1.24 times its array cycles. In part 1 this hardly matters, because the action expert mostly waits for DRAM.
 \end{itemize}
 

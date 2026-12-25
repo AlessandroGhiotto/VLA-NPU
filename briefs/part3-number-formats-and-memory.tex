@@ -235,7 +235,6 @@ The comparisons between chips are more reliable than the areas themselves. These
   \item We compared our rule for the shared DRAM with a simulation of two equal engines that both run all the time, and it was wrong by about 15\%. The rule uses the average traffic of System~2. In the busiest moment, 4 of the 37 chips with two engines would be up to 4\% late.
   \item We tried the L2 only for weights and for the data between the two systems. Results that pass from one operation to the next still go through DRAM, so an L2 or a compiler that keeps them on chip could help more than we show.
 \end{itemize}
-The report and the slides of part 3 still have older numbers. They chose static 8-bit and allowed up to 409.6~GB/s and 32~MB of L2. The numbers here replace them.
 
 \section{What comes next}
 Part 4 writes the array and the rescale unit in Verilog to check their area and clock, and tests on SmolVLA how 8-bit numbers and hardware faults change the actions. Then it moves to a real board, with a much smaller VLA on an FPGA. For part 3, the most useful addition would be to let the search keep results on chip between operations, because it would lower the bandwidth they need, and the DRAM interface takes a median 39\% of the chip.

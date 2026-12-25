@@ -183,7 +183,7 @@
         \item Real-Time Chunking: every $s$ steps a new inference starts. Its chunk arrives $d$ steps later.
     \end{itemize}
     \begin{center}
-    \resizebox{!}{0.42\textheight}{\input{../report/sections/fig_rtc_timing}}
+    \resizebox{!}{0.42\textheight}{\input{../figures/tikz/fig_rtc_timing}}
     \end{center}
     \begin{itemize}
         \item The first $d$ actions of the new chunk are fixed to what the robot already executed.
@@ -266,7 +266,7 @@
         \item System 2 runs in the background: it computes the next output while System 1 uses the current one.
     \end{itemize}
     \begin{center}
-    \resizebox{0.9\textwidth}{!}{\input{../report/sections/fig_reuse_timing}}
+    \resizebox{0.9\textwidth}{!}{\input{../figures/tikz/fig_reuse_timing}}
     \end{center}
     \begin{itemize}
         \item RoboDual at $k = 8$: images up to 1.0~s old. SmolVLA would reach 1.5~s already at $k = 2$.

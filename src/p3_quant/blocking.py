@@ -25,7 +25,7 @@ import dse_quant as DQ  # noqa: E402
 
 RT, ST = DQ.RT, DQ.ST
 OUT = DQ.OUT
-SETS = ("all schemes, mixing", "part 2 (no conversions)")
+SETS = ("supported schemes, mixing", "all schemes, mixing", "part 2 (no conversions)")
 LABEL = re.compile(r"^(\d+)x\d+ .* vec x(\d+) ([\d.]+) MB ([\d.]+) GB/s (\S+)$")
 
 
